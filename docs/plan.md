@@ -41,7 +41,7 @@ Changes to your default:
 1. **Don't run Whisper yourself. Call Groq's hosted Whisper on the free plan** (`whisper-large-v3-turbo`, word timestamps supported). Running Whisper on a free server is slow and needs a lot of memory. Avoid OpenAI `whisper-1`: it is paid, and it shuts down on 26 Feb 2027.
 2. **Tonality is judged by a free Groq model too** (`openai/gpt-oss-120b`, with `qwen/qwen3.8-27b` as the fallback), not Claude. One Groq API key covers transcription and judgement.
 3. **Host the Python service on a free Hugging Face Space (Docker), not on Vercel.** ffmpeg plus parselmouth plus librosa is too big and too slow for serverless functions. The free Space CPU is reported as 2 vCPU and 16 GB RAM, sleeping after 48 hours idle (**verify**). Render's free plan is the backup, but its 512 MB of memory is tight for librosa (**verify**).
-4. **Delete the raw audio after analysis.** Keep the transcript, features and pitch track, plus only the last 5 recordings per user for playback. This keeps Supabase's free 1 GB of file storage from ever filling.
+4. **Audio lives on the user's device, not on our server.** The server only holds a recording long enough to analyse it, then deletes it, and keeps the transcript, features and pitch track. If the user turns on "Save recordings on this device" (on by default), the app keeps each recording in the browser's own storage and plays it back from there. Our file storage stays near zero at any number of users, and voice recordings stay with the person who made them. Details in section 1.3a.
 
 ## 1.2 Scope
 
@@ -56,6 +56,7 @@ Changes to your default:
 - One daily exercise for the focus metric, with an automatic check.
 - Streak: a day counts if you pass today's exercise.
 - Progress: each metric's score over time.
+- Recordings saved on the user's device for playback, with "Save a copy" (section 1.3a). The server keeps no audio.
 
 **Later (not in v1):**
 
@@ -81,7 +82,8 @@ How a recording becomes a scorecard:
 ```
  Phone / laptop browser
    │ 1. MediaRecorder captures audio (webm/opus on Chrome, mp4/aac on iPhone Safari, verify)
-   │ 2. Upload file to Supabase Storage: recordings/{user_id}/{recording_id}.webm
+   │ 2. If "Save on this device" is on: store the audio in the browser (IndexedDB), keyed by recording_id
+   │    Upload a temporary copy to Supabase Storage: tmp/{user_id}/{recording_id}.webm
    │ 3. Insert row in `recordings` (status = uploaded)
    │ 4. POST /api/analyze {recording_id} with the user's Supabase login token
    ▼
@@ -96,7 +98,7 @@ How a recording becomes a scorecard:
    │ 7. Features: WPM, pauses, filler rate, semitone spread, phrase loudness, end-of-sentence pitch
    │ 8. Score rate, pause, melody, volume with fixed formulas (section 1.4)
    │ 9. Send transcript + per-sentence pitch/loudness + your 5 words to Groq (gpt-oss-120b) → tonality score + reasons
-   │10. Save `analyses` + `scores`, set status = done, delete the raw audio unless it is one of your last 5
+   │10. Save `analyses` + `scores`, set status = done, delete the uploaded audio from Storage
    ▼
  Browser shows the scorecard (target: under 30 seconds for a 2-minute clip, verify)
 ```
@@ -106,6 +108,26 @@ Plain-words notes:
 - **Synchronous for v1.** The browser waits on one request with a "listening back..." screen. With 2 users there is no need for a job queue. The `status` column makes a retry button easy if it fails.
 - **Scoring is pure functions** (`features → score`) with an `analyzer_version` saved on every result. When we change a threshold we can re-score old recordings and know which version produced which number.
 - **Ready for live feedback.** The pitch line on the scorecard is drawn from a saved pitch track (semitones relative to your own median voice). Live feedback later means computing the same semitone line in the browser (Web Audio plus a pitch detector such as YIN) and feeding it into the same chart component. Because the line uses the same semitone units, the live line and the post-recording line will match.
+
+## 1.3a Saving recordings on the device
+
+What the user sees: a setting **"Save recordings on this device"** (on by default), a play button on every scorecard whose audio is on this device, and a **"Save a copy"** button that sends the file to the phone's Files app or the laptop's Downloads.
+
+How it works, in plain words:
+
+- **Where it's kept:** the browser's built-in database (IndexedDB), inside the Mic Drop app on that phone or laptop. Each file is stored under its `recording_id`, so the scorecard can find its audio. A small library (`idb-keyval` or Dexie) keeps this to a few lines of code.
+- **Asking the browser to keep it:** the app calls `navigator.storage.persist()` so the browser treats the recordings as data to keep rather than cache it can clear when space runs low.
+- **The server never keeps audio.** The temporary copy in Supabase Storage is deleted as soon as the analysis finishes (and a daily clean-up job removes any copy older than 24 hours, in case an analysis failed).
+- **The database records where the audio is:** each recording stores the id of the device that saved it, so the scorecard can say "Audio saved on your iPhone" when you're looking at it from your laptop.
+- **Re-scoring old recordings:** when the scoring rules change, the app can re-upload recordings from the device for a fresh analysis. Recordings that aren't on the device keep their old scores.
+- **Space used:** about 0.5 to 1 MB per minute, so roughly 100 to 200 MB a month for a daily user. Settings shows the space used (`navigator.storage.estimate()`) and has "Delete recordings older than 30 / 90 days" and "Delete all".
+
+Limits to know (all **verify**):
+
+- **The audio is only on the device that recorded it.** Record on your phone, and your laptop shows the scores but can't play the audio.
+- **It disappears if the browser's site data is cleared,** the app is uninstalled, or the phone is reset. "Save a copy" is the way to keep anything permanently.
+- **iPhone Safari can delete a website's storage after 7 days without a visit**, unless the app is added to the home screen. Onboarding asks iPhone users to add Mic Drop to the home screen, which also gives it the full-screen app feel.
+- **"Save a copy" on iPhone** uses the share sheet (Web Share API with files); on laptops it's a normal download.
 
 ## 1.4 Scoring rubric
 
@@ -259,7 +281,7 @@ Lowest score wins. On a tie, measured metrics come before tonality (they're more
 
 ## 1.6 Data model (Supabase / Postgres)
 
-Every table has `user_id` with a row-level security rule `user_id = auth.uid()`. Storage bucket `recordings` is private; paths start with the user's id.
+Every table has `user_id` with a row-level security rule `user_id = auth.uid()`. Storage bucket `recordings` is private and only ever holds temporary copies (under `tmp/{user_id}/`) until analysis finishes.
 
 ```sql
 profiles (
@@ -294,7 +316,9 @@ recordings (
   kind text,                      -- 'baseline' | 'daily' | 'exercise'
   prompt_id text references prompts,
   exercise_id text references exercises,
-  audio_path text,                -- null once the raw audio is deleted (only the last 5 are kept)
+  tmp_audio_path text,            -- temporary server copy; null once analysis deletes it
+  saved_device_id text,           -- which device kept the audio (random id per browser install); null if not saved
+  saved_device_label text,        -- "iPhone", "MacBook", for display
   duration_s numeric,
   device text,                    -- user agent, for iPhone vs laptop comparisons
   status text,                    -- 'uploaded' | 'processing' | 'done' | 'failed'
@@ -350,7 +374,7 @@ exercise_sessions (
 | Day | Build | What you can test at the end of the day |
 |---|---|---|
 | **Mon 14** | Free accounts: Supabase, Vercel Hobby, Groq, Hugging Face (note the real free limits from the Groq console's limits page). Monorepo (`web/` Next.js PWA, `analysis/` FastAPI), magic-link login, schema plus security rules, seed prompts and exercises | Sign in on your phone and laptop; see an empty home screen |
-| **Tue 15** | Recorder (timer, level meter, auto gain off), upload to Storage, `recordings` row, playback. `/analyze` stub: download, ffmpeg, duration | Record on iPhone Safari and laptop Chrome, play it back, see the server report the right duration |
+| **Tue 15** | Recorder (timer, level meter, auto gain off), save to the device (IndexedDB) and play back from there, temporary upload to Storage, `recordings` row. `/analyze` stub: download, ffmpeg, duration, delete the temporary copy | Record on iPhone Safari and laptop Chrome; play it back after closing and reopening the app; see the server report the right duration and the temporary file disappear from Storage |
 | **Wed 16** | Groq transcript, WPM, pauses, fillers, parselmouth pitch, librosa loudness, the 4 measured scores, unit tests. Record 6 test clips on purpose: fast, slow, monotone, lively, trailing off, filler-heavy | Run the analyzer on the 6 clips from the command line; each clip's bad metric scores lowest. Hand-check fillers on 10 clips |
 | **Thu 17** | Tonality call, save analyses and scores, scorecard screen (weakest highlighted, transcript with fillers, pitch line, agree taps) | Record on your phone and get a full scorecard in under 30 seconds |
 | **Fri 18** | Focus week, exercise screen, the checks for one exercise per metric (R1, P1, M1, V2, T2), streak view | Do today's exercise, see pass or fail, streak shows 1 |
@@ -380,7 +404,7 @@ Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 t
 | Service | Free plan (verify) | 2 users | 100 users |
 |---|---|---|---|
 | Vercel Hobby (web app) | Free for non-commercial use | Fits | Fits while the app is free and non-commercial |
-| Supabase Free (login, database, files) | 500 MB database, 1 GB files, 2 projects; pauses after 7 days without activity | Fits for years (about 4 MB of data a month, audio deleted after analysis) | Database grows about 170 MB a month: drop pitch tracks older than 30 days to stay under 500 MB |
+| Supabase Free (login, database, files) | 500 MB database, 1 GB files, 2 projects; pauses after 7 days without activity | Fits for years (about 4 MB of data a month; audio is kept on devices, not here) | Database grows about 170 MB a month: drop pitch tracks older than 30 days to stay under 500 MB |
 | Hugging Face Space (analysis) | Free CPU Space; sleeps after 48 hours idle; first request after sleep is slow | Fits; daily use keeps it awake | One CPU handles about 1 analysis at a time; fine for a few at once, slow at peaks |
 
 **Bottom line:**
@@ -399,7 +423,8 @@ Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 t
 | **Scores don't match how a person hears it** | The app says melody 4, your ear says flat | Agree/disagree taps on every metric; blind ear-vs-app calibration on Day 7; thresholds live in one config file with a version number, so re-scoring is a single command |
 | **Tonality judgement wobbles** | Same clip, different score on a re-run | Labelled "Judgement" with reasons; a fixed test set of 10 clips re-run after every prompt change |
 | **Pitch tracking errors** | Laughs, creaky voice and breathy endings produce octave jumps | Two-pass pitch range per speaker; drop frames that jump more than an octave in 20 ms |
-| **Voice data privacy** | Recordings are personal | Private bucket, row-level security, a delete-my-recordings button before opening to others |
+| **Voice data privacy** | Recordings are personal | Audio is kept only on the user's own device; the server's temporary copy is deleted after analysis; row-level security on scores and transcripts; "Delete all" in settings |
+| **Losing recordings on the device** | Cleared browser data, an uninstall, or iPhone's 7-day rule for sites not on the home screen wipes the audio | Ask the browser for persistent storage; onboarding asks iPhone users to add the app to the home screen; "Save a copy" to Files or Downloads; scores and transcripts are on the server, so only the audio is ever lost |
 
 ---
 
@@ -418,7 +443,7 @@ Screens:
 7. Exercise (instructions, record, pass or fail)
 8. Record (daily answer to a prompt)
 9. Progress (scores over time)
-10. Settings (5 words, sign out, delete recordings)
+10. Settings (5 words, "Save recordings on this device", space used, delete old recordings, sign out)
 
 First open:
 
@@ -521,7 +546,9 @@ Day 7 of the focus week → re-test recording → new weakest → new focus week
 │  on a rise, like questions."     │
 │                                  │
 │  [ Transcript (fillers marked) ] │
-│  [ Play recording ▶ ]            │
+│  [ Play ▶ ]  [ Save a copy ⤓ ]   │
+│  (or: "Audio saved on your       │
+│   iPhone")                       │
 └──────────────────────────────────┘
 ```
 
