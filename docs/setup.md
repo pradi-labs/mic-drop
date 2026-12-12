@@ -1,0 +1,76 @@
+# Day 1 setup (Mon 14 Dec)
+
+The code for day 1 is in the repo. What's left are the steps only a person can do: making the free accounts and pasting keys. Do them in this order. Anything marked **verify** is from memory of how these dashboards looked, so the button names may have moved.
+
+Budget rule: free plans only, no card on file.
+
+## 1. Supabase (about 10 minutes)
+
+1. Sign up at supabase.com and create a project named `mic-drop`. Region: **Mumbai** (closest to you both). Save the database password in your password manager. You won't need it for the app.
+2. **Run the schema:** open SQL Editor → New query → paste all of [`supabase/migrations/20261214000000_init.sql`](../supabase/migrations/20261214000000_init.sql) → Run. It should say "Success. No rows returned".
+3. **Load prompts and exercises:** new query → paste all of [`supabase/seed.sql`](../supabase/seed.sql) → Run. Check under Table Editor: `prompts` has 20 rows and `exercises` has 20.
+4. **Copy two values** from Project Settings → API Keys (**verify** the menu name): the Project URL and the **publishable** key (starts with `sb_publishable_`). Both are safe in a browser. Do **not** copy the secret / service-role key anywhere in `web/`.
+5. **Allowed sign-in addresses:** Authentication → URL Configuration.
+   - Site URL: `http://localhost:3000` for now. Change it to the Vercel URL after step 3 below.
+   - Redirect URLs: add `http://localhost:3000/**`. Add the Vercel URL with `/**` later.
+6. **Make the magic link work when it opens in another browser** (Gmail's in-app browser, for example). Authentication → Email Templates → Magic Link. Replace the link in the template with:
+
+   ```
+   <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Mic Drop</a>
+   ```
+
+   Without this, the link only works in the same browser that asked for it. **Verify** after the change by asking for a link on your laptop and opening it on your phone.
+7. **Email limits (verify):** Supabase's built-in email sender is meant for testing. It sends only a few emails an hour, and it may only send to people on the project's team. If Prashasti's link never arrives, invite her to the Supabase organisation (Organization → Team), or set up a free SMTP sender later.
+
+## 2. Run it on your laptop
+
+```bash
+cd ~/Desktop/LFG/mic-drop/web && cp .env.example .env.local
+```
+
+Open `web/.env.local` and paste the Project URL and the publishable key. Then:
+
+```bash
+cd ~/Desktop/LFG/mic-drop/web && npm install && npm run dev
+```
+
+Open http://localhost:3000. You should land on Sign in. Ask for a link, open it, and you should see Home with "Hey aditya." You'll find your row in the `profiles` table.
+
+## 3. Vercel (about 5 minutes)
+
+1. Sign in to vercel.com with GitHub (Hobby plan). Give Vercel access to the `pradi-labs` org.
+2. Add New → Project → import `pradi-labs/mic-drop`.
+3. **Root Directory: `web`** (important: the repo holds other folders too).
+4. Environment Variables: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, same values as `.env.local`.
+5. Deploy. Copy the `*.vercel.app` URL and add it in Supabase (step 1.5): set it as the Site URL, and add it with `/**` to Redirect URLs.
+
+## 4. Groq (2 minutes, used from Wednesday)
+
+1. Sign up at console.groq.com. Free plan, no card.
+2. Create an API key named `mic-drop`. Keep it in your password manager; it goes into the analysis service on Wednesday, never into `web/`.
+3. Open the console's Limits page and write down the real free limits for `whisper-large-v3-turbo`, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` (requests per day, tokens per day, audio seconds per hour). The plan's numbers come from third parties; these replace them.
+
+## 5. Hugging Face (2 minutes, used from Tuesday)
+
+1. Sign up at huggingface.co.
+2. Create an access token with **read** access (Settings → Access Tokens). The web app uses it to reach the private Space.
+3. Don't create the Space yet: Tuesday's work deploys `analysis/` to it.
+
+## Day 1 is done when
+
+- [ ] You sign in on your laptop (localhost or Vercel) and see Home.
+- [ ] You sign in on your phone using the Vercel URL and see Home.
+- [ ] Prashasti signs in on her phone and sees Home with her own name.
+- [ ] After both of you have signed in: Authentication → Sign In / Providers → turn off **Allow new users to sign up** (**verify** the name), so nobody else can join.
+
+## What's in the repo for day 1
+
+| Path | What it is |
+| --- | --- |
+| `web/` | Next.js 16 app: magic-link sign-in, an empty Home, install-to-home-screen manifest and icons, design tokens from `design/tokens.css` |
+| `web/src/proxy.ts` | Sends signed-out visitors to Sign in and keeps the login fresh (Next.js 16 renamed `middleware.ts` to `proxy.ts`) |
+| `supabase/migrations/` | All 8 tables, security rules, the streak view and the private `recordings` bucket |
+| `supabase/seed/*.json` | The 20 prompts and 20 exercises. Edit these, then run `node scripts/build-seed.mjs` to rebuild `seed.sql` |
+| `analysis/` | FastAPI service: health check and the `/analyze` contract, plus the Dockerfile for the Hugging Face Space. Real analysis starts Tuesday |
+
+Security rules, in plain words: each person sees only their own rows. The app can create recordings and tap agree or disagree, but only the analysis service can write scores, so nobody can give themselves a 5.

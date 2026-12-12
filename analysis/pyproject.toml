@@ -1,0 +1,18 @@
+[project]
+name = "mic-drop-analysis"
+version = "0.1.0"
+description = "Mic Drop voice analysis service (FastAPI). Scores rate, pause, melody, volume and tonality."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

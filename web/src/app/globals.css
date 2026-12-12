@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Expose the design tokens to Tailwind: bg-paper, text-ink, font-display, etc. */
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-card: var(--color-card);
+  --color-subtle: var(--color-subtle);
+  --color-muted: var(--color-muted);
+  --color-line: var(--color-line);
+  --color-line-strong: var(--color-line-strong);
+  --color-off: var(--color-off);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-spotlight: var(--color-spotlight);
+  --color-coral: var(--color-coral);
+  --color-coral-text: var(--color-coral-text);
+  --color-violet: var(--color-violet);
+  --color-violet-text: var(--color-violet-text);
+  --color-up: var(--color-up);
+  --color-error: var(--color-error);
+  --color-error-tint: var(--color-error-tint);
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+  --font-voice: var(--font-instrument-serif), Georgia, serif;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Numbers never jump while they change. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

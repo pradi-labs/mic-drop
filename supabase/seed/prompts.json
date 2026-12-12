@@ -1,0 +1,25 @@
+[
+  { "id": "wb-why", "category": "warmup", "source": "workbook p.03", "text": "Introduce yourself, and say why you want to improve the way you speak." },
+  { "id": "wb-free-time", "category": "warmup", "source": "workbook p.03", "text": "What do you do in your free time?" },
+  { "id": "wb-best-friend", "category": "warmup", "source": "workbook p.03", "text": "Who is your best friend, and why?" },
+  { "id": "wb-food", "category": "warmup", "source": "workbook p.03", "text": "What is your favourite food, and why?" },
+  { "id": "wb-superpower", "category": "warmup", "source": "workbook p.03", "text": "If you could have one superpower, what would it be and why?" },
+
+  { "id": "iv-tell-me", "category": "interview", "source": "common interview question", "text": "Tell me about yourself." },
+  { "id": "iv-why-role", "category": "interview", "source": "common interview question", "text": "Why do you want this role?" },
+  { "id": "iv-failure", "category": "interview", "source": "common interview question", "text": "Tell me about a time you failed, and what you did next." },
+  { "id": "iv-conflict", "category": "interview", "source": "common interview question", "text": "Describe a disagreement with a teammate and how you handled it." },
+  { "id": "iv-proud", "category": "interview", "source": "common interview question", "text": "What is the piece of work you are most proud of?" },
+  { "id": "iv-weakness", "category": "interview", "source": "common interview question", "text": "What is one weakness you are working on right now?" },
+  { "id": "iv-five-years", "category": "interview", "source": "common interview question", "text": "Where do you see yourself in five years?" },
+
+  { "id": "pt-project", "category": "pitch", "source": "Mic Drop", "text": "Pitch a project you worked on to someone who has never heard of it." },
+  { "id": "pt-app", "category": "pitch", "source": "Mic Drop", "text": "Convince a friend to try an app you use every day." },
+  { "id": "pt-change", "category": "pitch", "source": "Mic Drop", "text": "Your college or office can change one rule. Argue for the change." },
+  { "id": "pt-explain", "category": "pitch", "source": "Mic Drop", "text": "Explain something you know well to a 12-year-old." },
+
+  { "id": "st-travel", "category": "story", "source": "Mic Drop", "text": "Tell the story of a trip that did not go to plan." },
+  { "id": "st-lesson", "category": "story", "source": "Mic Drop", "text": "Tell me about a person who taught you something important." },
+  { "id": "st-first-day", "category": "story", "source": "Mic Drop", "text": "Describe your first day at a new school, college or job." },
+  { "id": "st-decision", "category": "story", "source": "Mic Drop", "text": "Tell me about a hard decision you made, and how it turned out." }
+]

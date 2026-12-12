@@ -1,0 +1,345 @@
+[
+  {
+    "id": "R1-pace-lock",
+    "metric": "rate",
+    "title": "Pace lock",
+    "source": "Public-speaking drill",
+    "instruction": "Read the passage at a steady 140 words a minute.",
+    "steps": [
+      "Read the passage aloud at a calm, steady pace.",
+      "Watch the bar: it shows where you should be at 140 words a minute.",
+      "If you get ahead of the bar, slow down. If you fall behind, pick it up."
+    ],
+    "duration_s": 120,
+    "script": "Most people think good speakers talk fast because they are confident. The opposite is usually true. Confident speakers are not in a hurry. They know the room will wait for them, so they give each idea the time it needs to land. When you rush, the listener has to work harder, and after a minute they stop trying. When you slow down, something changes. Your breathing gets deeper, your voice drops a little, and the words start to sound like you mean them. Slowing down does not mean dragging. It means leaving a small gap after each important point so the other person can catch it. Try it in your next meeting. Say one sentence, pause, and look at the person you are speaking to. You will notice that they lean in rather than drift away. That is what a steady pace buys you: attention, without asking for it.",
+    "goal": "Goal: 125 to 155 words a minute.",
+    "check_type": "wpm_band",
+    "check_params": { "min_wpm": 125, "max_wpm": 155 }
+  },
+  {
+    "id": "R2-three-gears",
+    "metric": "rate",
+    "title": "Three gears",
+    "source": "Acting and voice drill",
+    "instruction": "Say the same lines slow, normal, then fast.",
+    "steps": [
+      "Read the three lines slowly, as if explaining to someone new.",
+      "Read them again at your normal pace.",
+      "Read them a third time, fast but still clear."
+    ],
+    "duration_s": 120,
+    "script": "The train was late again this morning. I had a meeting at nine and a deadline at noon. So I opened my laptop on the platform and started typing.",
+    "goal": "Goal: each take at least 20% faster than the one before.",
+    "check_type": "three_gears",
+    "check_params": { "takes": 3, "min_step_ratio": 1.2 }
+  },
+  {
+    "id": "R3-slow-key-line",
+    "metric": "rate",
+    "title": "Slow the key line",
+    "source": "Public-speaking practice",
+    "instruction": "Answer a prompt, and say your most important sentence slower.",
+    "steps": [
+      "Answer the prompt shown for about 90 seconds.",
+      "Pick the one sentence that matters most.",
+      "When you reach it, slow right down. Then end the answer with it."
+    ],
+    "duration_s": 120,
+    "script": null,
+    "goal": "Goal: your last sentence at least 20% slower than the rest.",
+    "check_type": "key_line_slower",
+    "check_params": { "max_ratio": 0.8, "position": "last_sentence" }
+  },
+  {
+    "id": "R4-breath-per-idea",
+    "metric": "rate",
+    "title": "Breath per idea",
+    "source": "Voice-training practice",
+    "instruction": "Breathe only at each / mark.",
+    "steps": [
+      "Read the passage aloud.",
+      "Take a breath only where you see /.",
+      "Keep going smoothly between marks, without rushing."
+    ],
+    "duration_s": 120,
+    "script": "Every good answer has three parts. / First, say what happened. / Then say what you did about it. / Finally, say what changed because of you. / Most people skip the last part, / and it is the part the listener remembers. / So practise ending on the result, / not on the effort. / The effort is how you got there. / The result is why it mattered.",
+    "goal": "Goal: a pause at 8 or more of every 10 marks.",
+    "check_type": "pause_at_marks",
+    "check_params": { "marks": { "/": 0.25 }, "min_hit_rate": 0.8 }
+  },
+  {
+    "id": "P1-swap-the-um",
+    "metric": "pause",
+    "title": "Swap the um",
+    "source": "Filler-elimination practice (Toastmasters' Ah-Counter role)",
+    "instruction": "Every time an um is coming, close your mouth and stay silent.",
+    "steps": [
+      "Answer the prompt shown.",
+      "When you feel an um, uh or like coming, close your lips.",
+      "Stay silent for a beat, then carry on. Silence is allowed."
+    ],
+    "duration_s": 90,
+    "script": null,
+    "goal": "Goal: 2 or fewer fillers a minute, or half your usual.",
+    "check_type": "filler_rate",
+    "check_params": { "max_per_min": 2, "or_below_baseline_ratio": 0.5 }
+  },
+  {
+    "id": "P2-marked-script",
+    "metric": "pause",
+    "title": "Marked script",
+    "source": "Public-speaking practice",
+    "instruction": "Pause short at / and long at //.",
+    "steps": [
+      "Read the script aloud.",
+      "At /, pause briefly, like a comma.",
+      "At //, pause for a full second, as if letting it sink in."
+    ],
+    "duration_s": 120,
+    "script": "Last year, / I applied to forty companies. // Thirty-eight said no. / One never replied. // And one said yes. // I used to think the forty applications were the hard part. / They were not. // The hard part was sending the forty-first / after thirty-eight people / had told me no.",
+    "goal": "Goal: a pause at every mark: / at least 0.4 s, // at least 1 s.",
+    "check_type": "pause_at_marks",
+    "check_params": { "marks": { "/": 0.4, "//": 1.0 }, "min_hit_rate": 1.0 }
+  },
+  {
+    "id": "P3-power-pause",
+    "metric": "pause",
+    "title": "Power pause",
+    "source": "Public-speaking practice",
+    "instruction": "Tell a short story and pause before the punchline.",
+    "steps": [
+      "Tell a 30-second story with a punchline or key point at the end.",
+      "Just before the last sentence, stop.",
+      "Hold the silence for 2 full seconds, then deliver it."
+    ],
+    "duration_s": 60,
+    "script": null,
+    "goal": "Goal: a pause of 1.5 to 3 seconds right before your last sentence.",
+    "check_type": "power_pause",
+    "check_params": { "min_s": 1.5, "max_s": 3.0, "position": "before_last_sentence" }
+  },
+  {
+    "id": "P4-comma-full-stop",
+    "metric": "pause",
+    "title": "Comma and full stop beats",
+    "source": "Reading-aloud drill",
+    "instruction": "One beat at a comma, two beats at a full stop.",
+    "steps": [
+      "Read the paragraph aloud.",
+      "At each comma, pause for one beat.",
+      "At each full stop, pause for two beats."
+    ],
+    "duration_s": 120,
+    "script": "When I started my first job, I said yes to everything. Extra projects, late calls, weekend fixes. I thought it showed commitment. It did, for a while. Then my work got worse, my sleep got shorter, and my manager noticed. She told me something I still remember. Saying no to the small things, she said, is how you say yes to the important ones.",
+    "goal": "Goal: full-stop pauses at least 1.5 times as long as comma pauses.",
+    "check_type": "pause_ratio",
+    "check_params": { "full_stop_to_comma_min": 1.5 }
+  },
+  {
+    "id": "M1-siren",
+    "metric": "melody",
+    "title": "Siren",
+    "source": "Singing and voice-therapy warm-up",
+    "instruction": "Glide from your lowest note to your highest and back.",
+    "steps": [
+      "Make an \"ng\" sound (as in sing) or \"oo\".",
+      "Slide from your lowest comfortable note up to your highest, then back down.",
+      "Do it 5 times, like a siren. Keep it smooth, no jumps."
+    ],
+    "duration_s": 60,
+    "script": null,
+    "goal": "Goal: 10 or more semitones of range.",
+    "check_type": "pitch_range",
+    "check_params": { "min_semitones": 10, "low_pct": 10, "high_pct": 90 }
+  },
+  {
+    "id": "M2-move-the-stress",
+    "metric": "melody",
+    "title": "Move the stress",
+    "source": "Acting and ESL drill",
+    "instruction": "Say one sentence 7 times, stressing a different word each time.",
+    "steps": [
+      "Say the sentence 7 times.",
+      "Each time, stress the next word: I, then didn't, then say, and so on.",
+      "Notice how the meaning changes with each one."
+    ],
+    "duration_s": 120,
+    "script": "I didn't say she took the money.",
+    "goal": "Goal: the high point lands on a different word in 5 or more of the 7.",
+    "check_type": "stress_peaks",
+    "check_params": { "repeats": 7, "min_distinct": 5 }
+  },
+  {
+    "id": "M3-read-to-a-child",
+    "metric": "melody",
+    "title": "Read it to a child",
+    "source": "Storytelling and voice practice",
+    "instruction": "Read a short story as if to a 6-year-old.",
+    "steps": [
+      "Picture a 6-year-old in front of you.",
+      "Read the story aloud and exaggerate: go high when it's exciting, low when it's scary.",
+      "It should feel a bit too much. That's the point."
+    ],
+    "duration_s": 120,
+    "script": "Once upon a time, a tiny frog lived at the bottom of a very deep well. Every day he looked up at the little circle of sky and thought, that must be the whole world. One morning, a bird landed on the edge of the well. \"Come up!\" said the bird. \"The sky is much bigger than you think!\" The frog laughed. \"Bigger than my circle? Impossible!\" So he climbed, and climbed, and climbed. And when he finally reached the top, he saw the sky stretching on and on and on, further than he could ever hop. \"Oh,\" said the frog, very quietly. \"Oh my.\"",
+    "goal": "Goal: 1.5 semitones more variation than your usual.",
+    "check_type": "spread_vs_baseline",
+    "check_params": { "min_delta_semitones": 1.5 }
+  },
+  {
+    "id": "M4-pitch-steps",
+    "metric": "melody",
+    "title": "Pitch steps",
+    "source": "Singing warm-up",
+    "instruction": "Say \"ma\" on 5 rising steps, then 5 falling.",
+    "steps": [
+      "Say \"ma\" five times, each one a step higher than the last.",
+      "Then say it five times coming back down.",
+      "Make each step clearly different, like climbing stairs."
+    ],
+    "duration_s": 60,
+    "script": "ma ma ma ma ma (going up) / ma ma ma ma ma (coming down)",
+    "goal": "Goal: 5 clear steps going up and 5 coming down.",
+    "check_type": "pitch_steps",
+    "check_params": { "levels": 5, "min_step_semitones": 1 }
+  },
+  {
+    "id": "V1-volume-ladder",
+    "metric": "volume",
+    "title": "Volume ladder",
+    "source": "Voice-training drill",
+    "instruction": "Count 1 to 10, louder on every number.",
+    "steps": [
+      "Say 1 in a whisper.",
+      "Get a little louder on each number.",
+      "Say 10 as if to someone across a room. Don't shout from your throat: push from your belly."
+    ],
+    "duration_s": 60,
+    "script": "1 2 3 4 5 6 7 8 9 10",
+    "goal": "Goal: louder on at least 8 of the 10 numbers.",
+    "check_type": "loudness_ladder",
+    "check_params": { "numbers": 10, "min_rising": 8 }
+  },
+  {
+    "id": "V2-land-the-last-word",
+    "metric": "volume",
+    "title": "Land the last word",
+    "source": "Voice-coaching practice",
+    "instruction": "Keep full energy to the very last word of each sentence.",
+    "steps": [
+      "Read the 8 sentences aloud.",
+      "Hit the last word of each one as firmly as the first.",
+      "Imagine the last word is the one they'll write down."
+    ],
+    "duration_s": 120,
+    "script": "We finished the project two weeks early.\nThe client renewed for another year.\nI led a team of five people.\nOur sign-ups doubled in a month.\nI fixed the bug that had been open since March.\nThe new process saved us ten hours a week.\nMy manager asked me to train the next batch.\nI would do it again without changing a thing.",
+    "goal": "Goal: sentence endings drop 2 dB or less.",
+    "check_type": "end_drop",
+    "check_params": { "max_db": 2, "sentences": 8 }
+  },
+  {
+    "id": "V3-back-wall",
+    "metric": "volume",
+    "title": "Back wall",
+    "source": "Theatre projection drill",
+    "instruction": "Speak as if to someone at the back of a room.",
+    "steps": [
+      "Stand up if you can, and keep the phone where it usually is.",
+      "Read the paragraph to an imaginary person at the back of a big room.",
+      "Project, don't shout: open your mouth wider and breathe low."
+    ],
+    "duration_s": 60,
+    "script": "Good morning, everyone. Thank you for coming. I know it's early, so I'll keep this short. In the next ten minutes I want to show you one idea, one number and one decision we need to make today. If you can't hear me at the back, wave, and I'll come closer.",
+    "goal": "Goal: at least 4 dB louder than your usual on this device.",
+    "check_type": "level_vs_baseline",
+    "check_params": { "min_delta_db": 4, "same_device": true }
+  },
+  {
+    "id": "V4-whisper-to-stage",
+    "metric": "volume",
+    "title": "Whisper to stage",
+    "source": "Acting contrast drill",
+    "instruction": "Alternate hushed lines and full-voice lines.",
+    "steps": [
+      "Read the scene aloud.",
+      "Lines marked (hushed) are quiet, almost a whisper.",
+      "Lines marked (full) are big and clear. Make the jump obvious."
+    ],
+    "duration_s": 120,
+    "script": "(hushed) Did you hear that?\n(full) Hear what? There's nothing there.\n(hushed) Something moved behind the door.\n(full) It's the wind. It's always the wind.\n(hushed) Then why is the door opening?\n(full) Okay. Okay. Everybody out!",
+    "goal": "Goal: at least 6 dB between hushed and full lines.",
+    "check_type": "alternating_contrast",
+    "check_params": { "min_db": 6, "lines": 6 }
+  },
+  {
+    "id": "T1-one-line-five-intents",
+    "metric": "tonality",
+    "title": "One line, five intents",
+    "source": "Acting drill",
+    "instruction": "Say one line five ways: warm, firm, excited, worried, curious.",
+    "steps": [
+      "Say the line warmly, as to a friend.",
+      "Then firmly, as if setting a boundary.",
+      "Then excited, then worried, then curious. Pause between each."
+    ],
+    "duration_s": 120,
+    "script": "We need to talk about this.",
+    "goal": "Goal: the judge names 4 or more of the 5 intents correctly.",
+    "check_type": "llm_intents",
+    "check_params": { "intents": ["warm", "firm", "excited", "worried", "curious"], "min_correct": 4 },
+    "basis": "judgement"
+  },
+  {
+    "id": "T2-land-it-down",
+    "metric": "tonality",
+    "title": "Land it down",
+    "source": "Voice-coaching practice for upspeak",
+    "instruction": "End every statement with a falling pitch.",
+    "steps": [
+      "Read the 8 statements aloud.",
+      "Let your voice step down on the last word of each, like closing a door.",
+      "No rise at the end: these are facts, not questions."
+    ],
+    "duration_s": 60,
+    "script": "My name is on the report.\nI can start on Monday.\nThe budget is fifty thousand.\nI have done this before.\nThe answer is no.\nWe ship on Friday.\nI'm the right person for this.\nThat's my final offer.",
+    "goal": "Goal: 7 of 8 endings fall by 1 semitone or more.",
+    "check_type": "falling_endings",
+    "check_params": { "statements": 8, "min_falling": 7, "min_fall_semitones": 1 }
+  },
+  {
+    "id": "T3-audible-smile",
+    "metric": "tonality",
+    "title": "Audible smile",
+    "source": "Voice and call-centre training",
+    "instruction": "Read a welcome twice: neutral, then smiling.",
+    "steps": [
+      "Read the message once with a neutral face.",
+      "Pause, then read it again with a real smile.",
+      "The smile should be on your face, not just in your words."
+    ],
+    "duration_s": 60,
+    "script": "Hi, thanks for calling. My name is ___, and I'm happy to help. What can I do for you today?",
+    "goal": "Goal: the smiling take is higher and livelier, and the judge hears it as warmer.",
+    "check_type": "smile_compare",
+    "check_params": { "takes": 2, "llm_confirm": true },
+    "basis": "judgement"
+  },
+  {
+    "id": "T4-be-your-five-words",
+    "metric": "tonality",
+    "title": "Be your 5 words",
+    "source": "Based on workbook p.05",
+    "instruction": "Introduce yourself so you sound like your 5 words.",
+    "steps": [
+      "Look at your 5 words.",
+      "Introduce yourself in about 45 seconds.",
+      "Aim to sound like those words, not just say them."
+    ],
+    "duration_s": 60,
+    "script": null,
+    "goal": "Goal: the judge rates the match to your 5 words at 3 or more.",
+    "check_type": "llm_five_words",
+    "check_params": { "min_score": 3 },
+    "basis": "judgement"
+  }
+]
