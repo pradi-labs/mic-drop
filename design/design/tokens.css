@@ -1,0 +1,87 @@
+/* Mic Drop · Encore design tokens
+   Light, minimal. Colour only where it carries meaning.
+   Fonts (Google Fonts): Archivo 400..700, Instrument Sans 400/500/600, Instrument Serif italic. */
+
+:root {
+  /* Surfaces */
+  --color-paper: #FAF8F5;        /* app background */
+  --color-card: #FFFFFF;         /* cards, sheets, bottom nav */
+  --color-subtle: #F4F1EC;       /* inset panels (expanded row details) */
+  --color-muted: #F1EEE9;        /* segmented control track, pressed vote, offline banner */
+  --color-line: #ECE7DF;         /* hairlines between rows */
+  --color-line-strong: #D9D4CC;  /* input and ghost-button borders, dashed word-choice border */
+  --color-off: #E6E1D9;          /* unfilled score bars, tracks, silent meter */
+
+  /* Text */
+  --color-ink: #1C1A20;          /* primary text, primary buttons. 16.3:1 on paper */
+  --color-ink-2: #6B6670;        /* secondary text. 5.3:1 on paper */
+  --color-on-ink: #FFFFFF;       /* text on ink buttons. 17.2:1 */
+
+  /* Meaning colours: use ONLY for their meaning */
+  --color-spotlight: #FFC83D;    /* Record button and streak flame ONLY. Ink on it 11.2:1 */
+  --color-coral: #E5533F;        /* weakest metric: border, bars, pitch line (graphics, 3.5:1) */
+  --color-coral-text: #C2412E;   /* weakest metric text. 4.8:1 on paper */
+  --color-coral-tint: #FCEBE7;   /* filler highlight in transcript */
+  --color-violet: #8B6CFF;       /* judgement: badge border, Tonality bars */
+  --color-violet-text: #5B36D6;  /* judgement text and quote. 6.8:1 */
+  --color-violet-tint: #F1EDFF;  /* hedge and vague-word highlight */
+  --color-up: #08784E;           /* score went up, pass. 5.3:1 */
+  --color-up-tint: #E3F4EA;      /* pass badge, pitch target zones */
+  --color-error: #C21E3A;        /* errors, always with an icon. 5.7:1 */
+  --color-error-tint: #FBE9EC;
+  --color-warn: #8A5A00;         /* warning banner text and icon */
+  --color-warn-tint: #FFF4D6;    /* warning banner, tapped word highlight */
+  --color-warn-line: #E8C766;
+
+  /* Type */
+  --font-display: 'Archivo', system-ui, sans-serif;            /* headings and big numbers, weight 500 */
+  --font-body: 'Instrument Sans', system-ui, sans-serif;       /* everything else */
+  --font-voice: 'Instrument Serif', Georgia, serif;            /* italic, the playful line only */
+
+  --text-display-xl: 56px;  /* hero numbers: 1:34, 11.4 */
+  --text-display-l: 40px;   /* weakest metric value, focus reveal */
+  --text-display-m: 28px;   /* screen titles */
+  --text-display-s: 20px;   /* card titles, Melody */
+  --text-display-xs: 16px;  /* metric names */
+  --text-prompt: 26px;      /* prompts and scripts read aloud (spec: 20px or more) */
+  --text-voice: 20px;       /* serif italic line (18 to 30) */
+  --text-body: 15px;
+  --text-small: 13px;
+  --text-caption: 12px;
+  --text-eyebrow: 11px;     /* uppercase, letter-spacing 0.08em */
+  --leading-tight: 1.1;
+  --leading-body: 1.5;
+  /* Always use font-variant-numeric: tabular-nums on numbers. */
+
+  /* Space (4px grid) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --screen-pad-x: 20px;     /* 24px on onboarding and full-screen messages */
+  --safe-top: 52px;         /* room for the notch in the installed PWA */
+  --nav-height: 84px;       /* 64 + 20 for the home indicator */
+
+  /* Shape */
+  --radius-s: 8px;
+  --radius-m: 14px;         /* inputs, banners */
+  --radius-l: 16px;         /* cards */
+  --radius-xl: 24px;        /* bottom sheets */
+  --radius-full: 999px;     /* buttons, chips, badges */
+
+  /* Sizes */
+  --tap-min: 44px;
+  --button-height: 52px;
+  --record-button: 88px;
+  --meter-height: 160px;    /* full-width band; becomes the live pitch line later */
+  --score-bar-w: 4px;       /* five bars, heights 6/9/12/15/18, gap 3 */
+
+  /* Motion: 200ms ease-out, nothing bounces. Off under prefers-reduced-motion. */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 400ms;
+  --stagger-score: 80ms;    /* score bars fill bottom up, one by one */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --stagger-score: 0ms; }
+}
