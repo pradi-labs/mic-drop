@@ -101,7 +101,8 @@ These pieces repeat across screens; designing them first makes every screen fast
 | **Exercise card** | Exercise name, metric, duration, one-line instruction, Start button | Not started, passed today, failed (try again) |
 | **Streak** | Flame plus count, and a row of 7 dots for this week | 0 days, active, today done, today not yet done, streak just broken |
 | **Prompt card** | The question you'll answer while recording | Default, "new prompt" shuffle |
-| **Transcript view** | Your words with fillers (um, uh, like, basically) highlighted and pauses shown as small gaps | Normal, no fillers found, fillers marked "beta" when detection is unreliable |
+| **Transcript view** | Your words with fillers (um, uh, like, basically) highlighted, hedges and vague words highlighted in a second colour, and pauses shown as small gaps | Normal, no fillers found, fillers marked "beta" when detection is unreliable |
+| **Word choice card** | A card on the Scorecard, below the five metrics. Not scored and never the focus metric, so it must look lighter than the metric rows: no score dots, no Weakest highlight. Shows four counts with the words behind them: word variety (e.g. "Variety: 62%"), your top 3 overused words, vague words (stuff, things, kind of) and hedges per minute (I think, maybe, probably), with a note that one or two hedges is fine. Tapping a word highlights it in the transcript in its own colour, separate from fillers. Later: a Grammar (beta) section inside this card | Normal; nothing notable ("Clean word choice today"); recording too short (counts hidden); a word tapped (its uses highlighted in the transcript) |
 | **Audio player** | Play / pause, scrub bar, duration, "Save a copy" | Playing, paused, audio on another device ("Saved on your iPhone"), audio deleted |
 | **Pass / fail result** | The verdict after an exercise, with the measured number vs the goal | Pass, fail, couldn't measure (too short, too noisy) |
 | **Waiting state** | The "Listening back..." screen while analysis runs (up to about 30 s) | Progressing, slow (over 30 s), failed with retry |
@@ -198,9 +199,10 @@ Purpose: show the 5 scores, make the weakest impossible to miss, and point strai
 3. **Five metric rows** in a fixed order: Rate of speech, Pause, Melody, Volume, Tonality. Each row: name, score dots, the measured value in plain words ("158 words/min", "6 fillers a minute", "1.9 semitones of variation", "endings drop 2.5 dB"), a basis badge, agree / disagree taps.
 4. **The weakest metric** is expanded in place, not moved: coral border, a "Weakest" label, a one-line explanation, its visual (the pitch line for Melody), and a button "Fix it: Siren, 1 min".
 5. **Tonality row** looks different: violet "Judgement" badge, no measured number, a quoted reason ("Your claims end on a rise, like questions"). If it couldn't be judged today: "Tonality: back tomorrow".
-6. Tap any row to expand it: what was measured, what a 5 looks like, and the key moment in your recording ("Fastest stretch: 1:10 to 1:25").
-7. **Transcript** (collapsed by default): your words, fillers highlighted, pauses shown as gaps.
-8. **Audio player:** play, scrub, and "Save a copy". If the audio was recorded on another device: "Audio saved on your iPhone".
+6. **Word choice card** (not scored), under the five rows: word variety, top overused words, vague words and hedges, each with its count and the words. Visually quieter than the metric rows so nobody reads it as a sixth score. Tap a word to see it highlighted in the transcript.
+7. Tap any row to expand it: what was measured, what a 5 looks like, and the key moment in your recording ("Fastest stretch: 1:10 to 1:25").
+8. **Transcript** (collapsed by default): your words, fillers highlighted, pauses shown as gaps.
+9. **Audio player:** play, scrub, and "Save a copy". If the audio was recorded on another device: "Audio saved on your iPhone".
 
 States: first scorecard (adds the "Your focus this week" reveal card); normal; low confidence ("Noisy room, scores may be off" banner); one metric couldn't be measured; analysis failed with retry.
 
@@ -295,7 +297,7 @@ These are where speaking apps feel broken, so each needs a designed screen or ba
 
 - [ ] Colours, type scale and the shared components (section above)
 - [ ] Record screen and the waiting state (needed Tue 15 Dec)
-- [ ] Scorecard, including the Judgement variant and the weakest highlight (needed Thu 17 Dec)
+- [ ] Scorecard, including the Judgement variant, the weakest highlight and the Word choice card (needed Thu 17 Dec)
 - [ ] Home and Exercise (needed Fri 18 Dec)
 - [ ] Onboarding, Progress and Settings (needed Sat 19 Dec)
 - [ ] Edge states
