@@ -21,4 +21,4 @@ Feel: modern, confident, a little playful. Not corporate, not a school app.
 
 ## Status
 
-Planning. See [docs/plan.md](docs/plan.md) for the v1 build plan and UI.
+Planning. See [docs/plan.md](docs/plan.md) for the v1 build plan and [docs/ui-spec.md](docs/ui-spec.md) for the screen-by-screen UI spec.
