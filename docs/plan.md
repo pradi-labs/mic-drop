@@ -34,10 +34,14 @@ Design change this suggests: the workbook says work on **one thing per week** (p
 - **Python (FastAPI) is the only sensible home for the analysis**, because Praat (via parselmouth) and librosa are Python libraries; FastAPI is the thinnest wrapper around them.
 - **Supabase** gives login, Postgres and private file storage in one free service, with row-level security so each user only ever sees their own recordings.
 
-Two changes to your default:
+**Budget rule: $0 per month.** Every service below is used on its free plan only, with no card on file where the service allows it.
 
-1. **Don't run Whisper yourself. Call Groq's hosted Whisper** (`whisper-large-v3-turbo`, word timestamps supported, $0.04 per audio hour). Running Whisper on a cheap server is slow and needs a lot of memory. Avoid OpenAI `whisper-1`: it is the only OpenAI model with word timestamps and it shuts down on 26 Feb 2027.
-2. **Host the Python service on Railway or Render, not on Vercel.** ffmpeg plus parselmouth plus librosa is too big and too slow for serverless functions (**verify** size limits if you want one host).
+Changes to your default:
+
+1. **Don't run Whisper yourself. Call Groq's hosted Whisper on the free plan** (`whisper-large-v3-turbo`, word timestamps supported). Running Whisper on a free server is slow and needs a lot of memory. Avoid OpenAI `whisper-1`: it is paid, and it shuts down on 26 Feb 2027.
+2. **Tonality is judged by a free Groq model too** (`openai/gpt-oss-120b`, with `qwen/qwen3.8-27b` as the fallback), not Claude. One Groq API key covers transcription and judgement.
+3. **Host the Python service on a free Hugging Face Space (Docker), not on Vercel.** ffmpeg plus parselmouth plus librosa is too big and too slow for serverless functions. The free Space CPU is reported as 2 vCPU and 16 GB RAM, sleeping after 48 hours idle (**verify**). Render's free plan is the backup, but its 512 MB of memory is tight for librosa (**verify**).
+4. **Delete the raw audio after analysis.** Keep the transcript, features and pitch track, plus only the last 5 recordings per user for playback. This keeps Supabase's free 1 GB of file storage from ever filling.
 
 ## 1.2 Scope
 
@@ -68,9 +72,9 @@ Components:
 
 1. **Web app** (Next.js PWA on Vercel): screens, mic recording (`MediaRecorder`), charts.
 2. **Supabase**: Auth, Postgres (tables in 1.5), Storage bucket `recordings` (private).
-3. **Analysis service** (FastAPI on Railway or Render): one endpoint, `POST /analyze`.
-4. **Groq Whisper API**: transcript with per-word timestamps.
-5. **Claude API**: the tonality judgement only.
+3. **Analysis service** (FastAPI in a private Hugging Face Space, Docker): one endpoint, `POST /analyze`. The browser never calls it directly: a small Next.js server route forwards the request and adds the Space's access token, so the Space can stay private (**verify** token access to a private Space).
+4. **Groq Whisper API** (free plan): transcript with per-word timestamps.
+5. **Groq LLM API** (free plan, `openai/gpt-oss-120b`): the tonality judgement only.
 
 How a recording becomes a scorecard:
 
@@ -79,9 +83,11 @@ How a recording becomes a scorecard:
    │ 1. MediaRecorder captures audio (webm/opus on Chrome, mp4/aac on iPhone Safari, verify)
    │ 2. Upload file to Supabase Storage: recordings/{user_id}/{recording_id}.webm
    │ 3. Insert row in `recordings` (status = uploaded)
-   │ 4. POST /analyze {recording_id} with the user's Supabase login token
+   │ 4. POST /api/analyze {recording_id} with the user's Supabase login token
    ▼
- Analysis service (FastAPI)
+ Next.js server route (Vercel): checks login, forwards to the Space with the HF token
+   ▼
+ Analysis service (FastAPI in a Hugging Face Space)
    │ 5. Check the token, download the file, ffmpeg → 16 kHz mono WAV
    │ 6. Run in parallel:
    │      a. Groq Whisper → words + start/end times (prompt seeded with fillers)
@@ -89,8 +95,8 @@ How a recording becomes a scorecard:
    │      c. librosa → loudness every 10 ms, silences, noise floor
    │ 7. Features: WPM, pauses, filler rate, semitone spread, phrase loudness, end-of-sentence pitch
    │ 8. Score rate, pause, melody, volume with fixed formulas (section 1.4)
-   │ 9. Send transcript + per-sentence pitch/loudness + your 5 words to Claude → tonality score + reasons
-   │10. Save `analyses` + `scores`, set status = done
+   │ 9. Send transcript + per-sentence pitch/loudness + your 5 words to Groq (gpt-oss-120b) → tonality score + reasons
+   │10. Save `analyses` + `scores`, set status = done, delete the raw audio unless it is one of your last 5
    ▼
  Browser shows the scorecard (target: under 30 seconds for a 2-minute clip, verify)
 ```
@@ -182,21 +188,21 @@ Recording checks, not part of the score: median level below −35 dBFS ("move cl
 
 Tonality is whether your voice carries the intent: warm, sure, curious, serious. There is no formula for that, so it is a judgement, shown as one.
 
-Input to Claude:
+Input to the LLM:
 
 - the transcript, split into sentences;
 - per sentence: pitch direction in the last 500 ms (falling, flat or rising, in semitones), average loudness, pace;
 - **upspeak ratio**: share of statements that end on a rising pitch of 2 semitones or more (measured);
 - the prompt you answered and **your 5 words** from onboarding (p.05).
 
-Claude returns JSON: a score from 0 to 5, two reasons each quoting a sentence, and one thing to try next time. Rubric given to the model:
+The model returns JSON: a score from 0 to 5, two reasons each quoting a sentence, and one thing to try next time. Rubric given to the model:
 
 - 5: the voice clearly matches the intent and your 5 words; statements land with a downward finish; key words are stressed.
 - 3: mostly neutral; intent is readable from the words more than from the voice.
 - 1: tone works against the content (upspeak on claims, flat on a story that should be exciting).
 - 0: not enough speech to judge.
 
-Model: `claude-opus-5-5`, about $0.02 per call. `claude-haiku-5-5` would be about 40 times cheaper per call; whether the quality holds is worth testing on your own clips, and it's your call. The same clip can get a slightly different score on a re-run, which is one more reason to label it a judgement.
+Model: `openai/gpt-oss-120b` on Groq's free plan, asked for JSON output (**verify** Groq's JSON mode on this model). Fallback when it hits its daily limit: `qwen/qwen3.8-27b`, which has its own separate limit. If both are out, the scorecard shows the 4 measured scores and "Tonality: back tomorrow". The same clip can get a slightly different score on a re-run, which is one more reason to label it a judgement.
 
 ### Picking the weakest metric
 
@@ -246,10 +252,10 @@ Lowest score wins. On a tie, measured metrics come before tonality (they're more
 
 | # | Exercise | Steps | Time | How the app checks it |
 |---|---|---|---|---|
-| T1 | **One line, five intents** (acting drill) | Say "We need to talk about this" as warm, firm, excited, worried, curious | 2 min | Claude labels at least 4 of the 5 intents correctly from audio features plus transcript (judgement) |
+| T1 | **One line, five intents** (acting drill) | Say "We need to talk about this" as warm, firm, excited, worried, curious | 2 min | The LLM labels at least 4 of the 5 intents correctly from audio features plus transcript (judgement) |
 | T2 | **Land it down** (voice-coaching practice for upspeak) | Read 8 statements, ending each with a falling pitch | 1 min | Measured: at least 7 of 8 sentence endings fall by 1 semitone or more |
-| T3 | **Audible smile** (voice and call-centre training) | Read a welcome message twice, neutral then smiling | 1 min | Measured: the smiling take has a higher median pitch and more spread; Claude confirms it sounds warmer (judgement) |
-| T4 | **Be your 5 words** (based on workbook p.05) | Introduce yourself in 45 seconds, aiming to sound like your 5 words | 1 min | Claude rates the match to your 5 words at 3 or more (judgement) |
+| T3 | **Audible smile** (voice and call-centre training) | Read a welcome message twice, neutral then smiling | 1 min | Measured: the smiling take has a higher median pitch and more spread; the LLM confirms it sounds warmer (judgement) |
+| T4 | **Be your 5 words** (based on workbook p.05) | Introduce yourself in 45 seconds, aiming to sound like your 5 words | 1 min | The LLM rates the match to your 5 words at 3 or more (judgement) |
 
 ## 1.6 Data model (Supabase / Postgres)
 
@@ -288,7 +294,7 @@ recordings (
   kind text,                      -- 'baseline' | 'daily' | 'exercise'
   prompt_id text references prompts,
   exercise_id text references exercises,
-  audio_path text,
+  audio_path text,                -- null once the raw audio is deleted (only the last 5 are kept)
   duration_s numeric,
   device text,                    -- user agent, for iPhone vs laptop comparisons
   status text,                    -- 'uploaded' | 'processing' | 'done' | 'failed'
@@ -343,31 +349,44 @@ exercise_sessions (
 
 | Day | Build | What you can test at the end of the day |
 |---|---|---|
-| **Mon 14** | Monorepo (`web/` Next.js PWA, `analysis/` FastAPI), Supabase project, magic-link login, schema plus security rules, seed prompts and exercises | Sign in on your phone and laptop; see an empty home screen |
+| **Mon 14** | Free accounts: Supabase, Vercel Hobby, Groq, Hugging Face (note the real free limits from the Groq console's limits page). Monorepo (`web/` Next.js PWA, `analysis/` FastAPI), magic-link login, schema plus security rules, seed prompts and exercises | Sign in on your phone and laptop; see an empty home screen |
 | **Tue 15** | Recorder (timer, level meter, auto gain off), upload to Storage, `recordings` row, playback. `/analyze` stub: download, ffmpeg, duration | Record on iPhone Safari and laptop Chrome, play it back, see the server report the right duration |
 | **Wed 16** | Groq transcript, WPM, pauses, fillers, parselmouth pitch, librosa loudness, the 4 measured scores, unit tests. Record 6 test clips on purpose: fast, slow, monotone, lively, trailing off, filler-heavy | Run the analyzer on the 6 clips from the command line; each clip's bad metric scores lowest. Hand-check fillers on 10 clips |
 | **Thu 17** | Tonality call, save analyses and scores, scorecard screen (weakest highlighted, transcript with fillers, pitch line, agree taps) | Record on your phone and get a full scorecard in under 30 seconds |
 | **Fri 18** | Focus week, exercise screen, the checks for one exercise per metric (R1, P1, M1, V2, T2), streak view | Do today's exercise, see pass or fail, streak shows 1 |
 | **Sat 19** | Progress screen, onboarding (5 words, mic check, baseline), error states (too short, noisy, upload failed), remaining exercises | Prashasti signs up fresh on her phone and gets through onboarding without help |
-| **Sun 20** | Deploy (Vercel plus Railway or Render). Calibration: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds | Both of you use it on real phones; v1 done |
+| **Sun 20** | Deploy (Vercel Hobby plus the Hugging Face Space). Calibration: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds | Both of you use it on real phones; v1 done |
 
 **Cut line if the deadline is Fri 18:** keep Mon to Thu, merge Fri and Sat into one day with only R1, P1, M1, V2 and T2 and no progress chart, and deploy Friday night. Calibration moves to the following week.
 
-## 1.8 Costs
+## 1.8 Costs: $0, and where the free limits bite
 
-Usage assumptions per active user per month: 30 daily recordings of 90 s, 40 exercise recordings of about 75 s, so about 95 minutes (1.6 hours) of audio; 45 Claude calls (daily recordings plus tonality exercises).
+Every service is on its free plan, so the bill is **$0 a month**. The real constraint is free-plan limits, not money.
 
-| Item | Unit price | 2 users / month | 100 users / month |
+Usage per active user per day: 1 daily recording (90 s) plus about 1.3 exercise attempts (about 75 s each), so about 190 s of audio, 2.3 transcription requests and 1.5 tonality calls of about 3,400 tokens each.
+
+**Groq free plan.** Groq's docs page only renders the paid Developer table; the free numbers below are third-party reports that match it. **Verify all of them** on your Groq console's limits page (Settings, Limits) on Day 1. One unconfirmed blog also reports a cut to 100 requests per model per day from 14 Dec 2026.
+
+| Groq model | Reported free limit | 2 users need per day | 100 users need per day |
 |---|---|---|---|
-| Transcription: Groq `whisper-large-v3-turbo` | $0.04 per audio hour, 10 s minimum per request | about $0.15 | about $7 |
-| Tonality: Claude Opus 5.5 | $4 in / $20 out per million tokens; about 3,000 in plus 400 out = about $0.02 per call | about $2 | about $90 |
-| (option) Tonality: Claude Haiku 5.5 | $0.10 / $0.50 per million tokens; about $0.0005 per call | under $0.10 | about $2 |
-| Web hosting: Vercel | Hobby free (non-commercial only); Pro $20 per month | $0 | $20 (once public, verify) |
-| Database and storage: Supabase | Free: 0.5 GB database, 1 GB files, pauses after 7 idle days; Pro $25 per month | $0 | $25 plus storage overage, or delete raw audio after 30 days (verify) |
-| Analysis server: Railway or Render | about $5 to $7 per month for a small always-on instance; free tiers sleep (30 to 60 s cold start) | $5 to $7 | $7 to $25 (verify) |
-| **Total** | | **about $7 to $10** | **about $150 with Opus, about $60 with Haiku** |
+| `whisper-large-v3-turbo` | 2,000 requests/day; 7,200 audio s/hour; 28,800 audio s/day | 5 requests, 380 s | 230 requests, 19,000 s: fits, but a busy morning hour could pass 7,200 s |
+| `openai/gpt-oss-120b` | 1,000 requests/day; 8,000 tokens/min; 200,000 tokens/day | 3 calls, about 10,000 tokens | 150 calls, about 510,000 tokens: **does not fit** |
+| `qwen/qwen3.8-27b` (fallback) | same as above, separate allowance | not needed | together with gpt-oss, still short |
 
-Audio storage: opus is roughly 0.5 MB per minute and iPhone's AAC is roughly 1 MB per minute (verify), so 50 to 100 MB per user per month. Two users fit in the free 1 GB for about 5 months; 100 users need a retention rule (keep the scores and features, delete the raw audio after 30 days).
+Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 tonality calls a minute. With 2 users that never matters; with many users the service must queue and retry on "429 too many requests".
+
+**Everything else, free plans:**
+
+| Service | Free plan (verify) | 2 users | 100 users |
+|---|---|---|---|
+| Vercel Hobby (web app) | Free for non-commercial use | Fits | Fits while the app is free and non-commercial |
+| Supabase Free (login, database, files) | 500 MB database, 1 GB files, 2 projects; pauses after 7 days without activity | Fits for years (about 4 MB of data a month, audio deleted after analysis) | Database grows about 170 MB a month: drop pitch tracks older than 30 days to stay under 500 MB |
+| Hugging Face Space (analysis) | Free CPU Space; sleeps after 48 hours idle; first request after sleep is slow | Fits; daily use keeps it awake | One CPU handles about 1 analysis at a time; fine for a few at once, slow at peaks |
+
+**Bottom line:**
+
+- **2 users: $0, comfortably inside every free limit.**
+- **About 100 users: $0 is not realistic with the tonality judge on every recording.** Free tonality capacity is roughly 50 to 60 calls a day per model (the token limit runs out before the request limit), so about 100 to 120 a day across both models. To stay at $0 near 100 users: judge tonality only on the daily recording (not exercises), shrink the prompt to about 1,500 tokens by sending per-sentence numbers instead of raw pitch, and show "Tonality: back tomorrow" when both models are out. Past that, the cheapest step up is Groq's pay-as-you-go Developer plan, which is a cost decision for later.
 
 ## 1.9 Risks
 
@@ -567,6 +586,6 @@ Backstage at an open mic: a near-black stage background, a warm spotlight yellow
 ## Open questions (defaults used above)
 
 1. Deadline: Sun 20 Dec assumed. If Fri 18, use the cut line in 1.7.
-2. Tonality model: Opus 5.5 assumed (about $90 a month at 100 users); Haiku 5.5 is about $2. Test both on your clips before deciding.
+2. Budget: $0. Tonality uses Groq's free `openai/gpt-oss-120b`, with `qwen/qwen3.8-27b` as the fallback.
 3. Focus: locked for a week (workbook p.13), not re-picked daily.
 4. English only for v1; Hinglish later.
