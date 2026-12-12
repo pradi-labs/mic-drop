@@ -21,4 +21,4 @@ Feel: modern, confident, a little playful. Not corporate, not a school app.
 
 ## Status
 
-Repo set up. Stack not chosen yet.
+Planning. See [docs/plan.md](docs/plan.md) for the v1 build plan and UI.

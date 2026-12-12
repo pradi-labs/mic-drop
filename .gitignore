@@ -23,3 +23,6 @@ __pycache__/
 *.m4a
 *.webm
 recordings/
+
+# Reference material (third-party, not ours to redistribute)
+*.pdf
