@@ -52,6 +52,7 @@ Changes to your default:
 - Record an answer to a prompt (60 to 120 seconds), audio only.
 - Scorecard: 5 metrics from 0 to 5, weakest highlighted, the measured number behind each score, transcript with fillers highlighted (p.10), a static pitch line.
 - One "agree / sounds wrong" tap per metric. This is how we calibrate thresholds with only 2 users.
+- Word choice card (not scored): word variety, overused words, vague words and hedges, all counted from the transcript in code (section 1.4).
 - Focus week: the weakest metric becomes this week's focus (p.13).
 - One daily exercise for the focus metric, with an automatic check.
 - Streak: a day counts if you pass today's exercise.
@@ -64,6 +65,7 @@ Changes to your default:
 - Next-day "listen back" review with your own self-rating, as in p.04 and p.06.
 - Weekly 5-minute full review (p.03) and the 4-week plan view.
 - Body language from video (p.08).
+- Grammar feedback (beta): added to the tonality call, at most 2 to 3 clear errors with the corrected version, never marking normal spoken patterns or Indian English usage as wrong. Not scored. See "Word choice" in section 1.4 for why it waits.
 - More users: invites, onboarding polish, usage limits, paid plan, Hinglish support.
 - Reminders and notifications.
 
@@ -95,7 +97,8 @@ How a recording becomes a scorecard:
    │      a. Groq Whisper → words + start/end times (prompt seeded with fillers)
    │      b. parselmouth (Praat) → pitch every 10 ms
    │      c. librosa → loudness every 10 ms, silences, noise floor
-   │ 7. Features: WPM, pauses, filler rate, semitone spread, phrase loudness, end-of-sentence pitch
+   │ 7. Features: WPM, pauses, filler rate, semitone spread, phrase loudness, end-of-sentence pitch,
+   │    word choice counts (variety, overused, vague, hedges)
    │ 8. Score rate, pause, melody, volume with fixed formulas (section 1.4)
    │ 9. Send transcript + per-sentence pitch/loudness + your 5 words to Groq (gpt-oss-120b) → tonality score + reasons
    │10. Save `analyses` + `scores`, set status = done, delete the uploaded audio from Storage
@@ -226,6 +229,19 @@ The model returns JSON: a score from 0 to 5, two reasons each quoting a sentence
 
 Model: `openai/gpt-oss-120b` on Groq's free plan, asked for JSON output (**verify** Groq's JSON mode on this model). Fallback when it hits its daily limit: `qwen/qwen3.8-27b`, which has its own separate limit. If both are out, the scorecard shows the 4 measured scores and "Tonality: back tomorrow". The same clip can get a slightly different score on a re-run, which is one more reason to label it a judgement.
 
+### Word choice (measured, not scored)
+
+The workbook reviews how you speak, not what you say, so word choice is not one of the 5 scores and never becomes the focus metric. It is a card on the scorecard, counted from the transcript in code (no LLM call, so it costs nothing):
+
+- **Word variety**: distinct words ÷ total words, over a moving window of 50 words so long and short answers compare fairly (moving-average type-token ratio). Fillers and common function words (the, a, is, and...) are excluded.
+- **Overused words**: your top 3 content words used 3 or more times per minute ("very", "really", "good", "thing").
+- **Vague words**: stuff, things, something, kind of, sort of, a lot, etc.
+- **Hedges**: I think, maybe, probably, I guess, I feel like, just. Shown as hedges per minute, with a note that one or two is fine and a string of them sounds unsure.
+
+Each item shows the count and the words, highlighted in the transcript in their own colour (separate from fillers). No bands or scores in v1: we look at real numbers from both of you first. All word lists live in the same config file as the thresholds.
+
+**Why no grammar in v1:** Whisper tidies speech as it transcribes (it often fixes small slips and drops repeated words), so a grammar check would read a cleaner version than what you said. Spoken English also isn't written English: half-sentences and "so what I did was..." are normal, and Indian English usage ("do the needful", "I am having a doubt") is easy to mark wrong unfairly. And it would need an LLM call, which is the tightest free limit (section 1.8). Grammar is on the "Later" list as a beta add-on to the tonality call.
+
 ### Picking the weakest metric
 
 Lowest score wins. On a tie, measured metrics come before tonality (they're more reliable), in this order: pause, rate, melody, volume, tonality. The pick becomes the **focus for 7 days** (p.13), then a fresh recording re-picks.
@@ -329,7 +345,7 @@ recordings (
 analyses (
   recording_id uuid primary key references recordings,
   transcript jsonb,               -- words with start/end, fillers flagged
-  features jsonb,                 -- wpm, pauses, semitone SD, end drops, upspeak ratio, noise floor
+  features jsonb,                 -- wpm, pauses, semitone SD, end drops, upspeak ratio, noise floor, word choice counts
   pitch_track jsonb,              -- semitones every 20 ms, for charts (and later live feedback)
   analyzer_version text,
   created_at timestamptz default now()
@@ -375,8 +391,8 @@ exercise_sessions (
 |---|---|---|
 | **Mon 14** | Free accounts: Supabase, Vercel Hobby, Groq, Hugging Face (note the real free limits from the Groq console's limits page). Monorepo (`web/` Next.js PWA, `analysis/` FastAPI), magic-link login, schema plus security rules, seed prompts and exercises | Sign in on your phone and laptop; see an empty home screen |
 | **Tue 15** | Recorder (timer, level meter, auto gain off), save to the device (IndexedDB) and play back from there, temporary upload to Storage, `recordings` row. `/analyze` stub: download, ffmpeg, duration, delete the temporary copy | Record on iPhone Safari and laptop Chrome; play it back after closing and reopening the app; see the server report the right duration and the temporary file disappear from Storage |
-| **Wed 16** | Groq transcript, WPM, pauses, fillers, parselmouth pitch, librosa loudness, the 4 measured scores, unit tests. Record 6 test clips on purpose: fast, slow, monotone, lively, trailing off, filler-heavy | Run the analyzer on the 6 clips from the command line; each clip's bad metric scores lowest. Hand-check fillers on 10 clips |
-| **Thu 17** | Tonality call, save analyses and scores, scorecard screen (weakest highlighted, transcript with fillers, pitch line, agree taps) | Record on your phone and get a full scorecard in under 30 seconds |
+| **Wed 16** | Groq transcript, WPM, pauses, fillers, word choice counts, parselmouth pitch, librosa loudness, the 4 measured scores, unit tests. Record 6 test clips on purpose: fast, slow, monotone, lively, trailing off, filler-heavy | Run the analyzer on the 6 clips from the command line; each clip's bad metric scores lowest. Hand-check fillers on 10 clips |
+| **Thu 17** | Tonality call, save analyses and scores, scorecard screen (weakest highlighted, transcript with fillers, pitch line, agree taps, word choice card) | Record on your phone and get a full scorecard in under 30 seconds |
 | **Fri 18** | Focus week, exercise screen, the checks for one exercise per metric (R1, P1, M1, V2, T2), streak view | Do today's exercise, see pass or fail, streak shows 1 |
 | **Sat 19** | Progress screen, onboarding (5 words, mic check, baseline), error states (too short, noisy, upload failed), remaining exercises | Prashasti signs up fresh on her phone and gets through onboarding without help |
 | **Sun 20** | Deploy (Vercel Hobby plus the Hugging Face Space). Calibration: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds | Both of you use it on real phones; v1 done |
@@ -419,6 +435,7 @@ Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 t
 | **Mic quality and device differences** | iPhone and laptop give different loudness and pitch quality; phone auto gain flattens volume variety | Store the device per recording; compare scores per device; volume only uses relative measures; mic check at onboarding |
 | **Background noise** | Fans, traffic and hostel chatter confuse pitch and silence detection | Measure the noise floor in the first half-second and in silences; if signal-to-noise is under about 15 dB (verify), warn "too noisy" and mark the scores low-confidence instead of showing a confident wrong number |
 | **Accents and Hinglish** | Whisper makes more mistakes on Indian English, mangles Hindi words, and drops fillers; US pace norms may not fit | Set language to English for v1; add Indian fillers to the list; calibrate rate bands on your own clips; Hinglish support is a later item |
+| **Whisper tidies the transcript** | Word choice counts miss repeats and slips Whisper cleaned up; a later grammar check would read a cleaner version than what was said | Word choice is not scored; grammar stays out of v1; hand-check transcripts on the same 10 clips as fillers |
 | **Whisper hides fillers** | Filler count reads near zero even when you said "um" 10 times | Filler-seeded prompt; hand-check 10 clips on Day 3; fall back to showing fillers as "beta" |
 | **Scores don't match how a person hears it** | The app says melody 4, your ear says flat | Agree/disagree taps on every metric; blind ear-vs-app calibration on Day 7; thresholds live in one config file with a version number, so re-scoring is a single command |
 | **Tonality judgement wobbles** | Same clip, different score on a re-run | Labelled "Judgement" with reasons; a fixed test set of 10 clips re-run after every prompt change |
@@ -544,6 +561,10 @@ Day 7 of the focus week → re-test recording → new weakest → new focus week
 │  Tonality        ●●●○○  3        │
 │  JUDGEMENT · "Your claims end    │
 │  on a rise, like questions."     │
+│                                  │
+│  Word choice     not scored      │
+│  Variety 0.68 · "really" ×7      │
+│  Hedges 3/min · "I think" ×5     │
 │                                  │
 │  [ Transcript (fillers marked) ] │
 │  [ Play ▶ ]  [ Save a copy ⤓ ]   │
