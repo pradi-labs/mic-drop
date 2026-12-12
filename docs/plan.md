@@ -405,13 +405,13 @@ Every service is on its free plan, so the bill is **$0 a month**. The real const
 
 Usage per active user per day: 1 daily recording (90 s) plus about 1.3 exercise attempts (about 75 s each), so about 190 s of audio, 2.3 transcription requests and 1.5 tonality calls of about 3,400 tokens each.
 
-**Groq free plan.** Groq's docs page only renders the paid Developer table; the free numbers below are third-party reports that match it. **Verify all of them** on your Groq console's limits page (Settings, Limits) on Day 1. One unconfirmed blog also reports a cut to 100 requests per model per day from 14 Dec 2026.
+**Groq free plan.** Confirmed on 12 Dec 2026 in the Groq console (organisation Pradi Labs, Settings, Limits); they match the third-party reports. The limits are set per organisation and can be split per project. One unconfirmed blog reports a cut to 100 requests per model per day from 14 Dec 2026: **check the limits page again on Mon 14 Dec**.
 
-| Groq model | Reported free limit | 2 users need per day | 100 users need per day |
+| Groq model | Free limit (console, 12 Dec 2026) | 2 users need per day | 100 users need per day |
 |---|---|---|---|
-| `whisper-large-v3-turbo` | 2,000 requests/day; 7,200 audio s/hour; 28,800 audio s/day | 5 requests, 380 s | 230 requests, 19,000 s: fits, but a busy morning hour could pass 7,200 s |
-| `openai/gpt-oss-120b` | 1,000 requests/day; 8,000 tokens/min; 200,000 tokens/day | 3 calls, about 10,000 tokens | 150 calls, about 510,000 tokens: **does not fit** |
-| `qwen/qwen3.8-27b` (fallback) | same as above, separate allowance | not needed | together with gpt-oss, still short |
+| `whisper-large-v3-turbo` | 20 requests/min; 2,000 requests/day; 7,200 audio s/hour; 28,800 audio s/day | 5 requests, 380 s | 230 requests, 19,000 s: fits, but a busy morning hour could pass 7,200 s |
+| `openai/gpt-oss-120b` | 30 requests/min; 1,000 requests/day; 8,000 tokens/min; 200,000 tokens/day | 3 calls, about 10,000 tokens | 150 calls, about 510,000 tokens: **does not fit** |
+| `qwen/qwen3.8-27b` (fallback) | same as gpt-oss-120b, separate allowance | not needed | together with gpt-oss, still short |
 
 Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 tonality calls a minute. With 2 users that never matters; with many users the service must queue and retry on "429 too many requests".
 
