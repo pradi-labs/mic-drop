@@ -196,6 +196,7 @@ export function useRecorder() {
         const type = recorder.mimeType || mimeType || "audio/webm";
         setElapsed(durationS);
         setTake({
+          id: crypto.randomUUID(),
           blob: new Blob(chunks, { type }),
           mimeType: type,
           durationS: Math.round(durationS * 10) / 10,

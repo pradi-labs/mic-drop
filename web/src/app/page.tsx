@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { MicIcon } from "@/components/MicIcon";
+import { LastTake } from "./LastTake";
 import { createClient } from "@/lib/supabase/server";
 
 // Home: for now a way into Record. Streak, focus and exercise cards arrive later in the week.
@@ -37,6 +38,7 @@ export default function Home() {
           Record
         </Link>
       </section>
+      <LastTake />
     </main>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { extensionFor, formatShort, type Take } from "@/lib/recorder/take";
+import { extensionFor, formatShort, type PlayableAudio } from "@/lib/recorder/take";
 
 // Play / pause, scrub bar, duration, "Save a copy" (ui-spec: Audio player).
-// The Scorecard will reuse this with audio loaded from IndexedDB (#4).
-export function AudioPlayer({ take }: { take: Take }) {
+// Plays a take straight after recording, or a recording loaded back from this device.
+export function AudioPlayer({ take }: { take: PlayableAudio }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -62,8 +62,18 @@ export function AudioPlayer({ take }: { take: Take }) {
     else a.pause();
   }
 
-  // "Save a copy": a download of the recording, made on tap so no URL lingers.
-  function saveCopy() {
+  // "Save a copy": the share sheet where the browser can share files (iPhone → Save to Files),
+  // otherwise a normal download (laptops). Plan 1.3a.
+  async function saveCopy() {
+    const file = new File([take.blob], fileName, { type: take.mimeType.split(";")[0] });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Mic Drop recording" });
+        return;
+      } catch (e) {
+        if ((e as DOMException)?.name === "AbortError") return; // closed the sheet
+      }
+    }
     const url = URL.createObjectURL(take.blob);
     const link = document.createElement("a");
     link.href = url;
