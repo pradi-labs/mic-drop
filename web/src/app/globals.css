@@ -18,6 +18,7 @@
   --color-violet: var(--color-violet);
   --color-violet-text: var(--color-violet-text);
   --color-up: var(--color-up);
+  --color-up-tint: var(--color-up-tint);
   --color-error: var(--color-error);
   --color-error-tint: var(--color-error-tint);
   --color-warn: var(--color-warn);

@@ -1,0 +1,84 @@
+// Send a take for analysis (#5). Plan 1.3, steps 2 to 4:
+//   upload a temporary copy → insert the `recordings` row → POST /api/analyze.
+// The analysis service deletes the temporary copy when it's done; audio stays on the device.
+
+import { createClient } from "@/lib/supabase/client";
+import type { Device } from "@/lib/device/store";
+import { extensionFor, type Take } from "@/lib/recorder/take";
+
+const BUCKET = "recordings";
+
+export type Kind = "baseline" | "daily" | "exercise" | "mic_check";
+
+export class SubmitError extends Error {
+  constructor(
+    message: string,
+    public step: "auth" | "upload" | "row" | "analyze",
+    public status?: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Upload the temporary copy and create the `recordings` row (status 'uploaded').
+ * Safe to call again after a failure: an upload that already happened counts as done (the
+ * storage rules allow insert but not overwrite), and the row is upserted.
+ */
+export async function uploadTake(
+  take: Take,
+  opts: { kind?: Kind; device: Device | null; savedOnDevice: boolean },
+): Promise<void> {
+  const supabase = createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) throw new SubmitError("You're signed out. Sign in again.", "auth");
+
+  // The bucket accepts plain MIME types only ("audio/webm", not "audio/webm;codecs=opus").
+  const contentType = take.mimeType.split(";")[0].trim();
+  const path = `tmp/${userId}/${take.id}.${extensionFor(take.mimeType)}`;
+  const up = await supabase.storage
+    .from(BUCKET)
+    .upload(path, take.blob, { contentType, upsert: false, cacheControl: "0" });
+  if (up.error && !alreadyUploaded(up.error)) throw new SubmitError(up.error.message, "upload");
+
+  const row = await supabase.from("recordings").upsert({
+    id: take.id,
+    kind: opts.kind ?? "daily",
+    prompt_id: take.promptId,
+    tmp_audio_path: path,
+    saved_device_id: opts.savedOnDevice ? (opts.device?.id ?? null) : null,
+    saved_device_label: opts.savedOnDevice ? (opts.device?.label ?? null) : null,
+    duration_s: take.durationS,
+    mime_type: take.mimeType,
+    device: navigator.userAgent,
+    status: "uploaded",
+    error: null,
+  });
+  if (row.error) throw new SubmitError(row.error.message, "row");
+}
+
+function alreadyUploaded(err: { message: string; statusCode?: string; status?: number }): boolean {
+  return err.statusCode === "409" || err.status === 409 || /already exists|duplicate/i.test(err.message);
+}
+
+export type AnalyzeResult = Record<string, unknown>;
+
+/** Ask the server route to run the analysis. Resolves with the service's JSON. */
+export async function requestAnalysis(recordingId: string): Promise<AnalyzeResult> {
+  let res: Response;
+  try {
+    res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recording_id: recordingId }),
+    });
+  } catch {
+    throw new SubmitError("No connection. Your take is still on this device.", "analyze");
+  }
+  const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
+  if (!res.ok) {
+    throw new SubmitError(body.error ?? body.detail ?? `Analysis failed (${res.status})`, "analyze", res.status);
+  }
+  return body as AnalyzeResult;
+}

@@ -32,3 +32,19 @@ def test_no_token_configured_refuses_everyone(monkeypatch):
     monkeypatch.delenv("ANALYSIS_TOKEN", raising=False)
     r = client.post("/analyze", json={"recording_id": "x"}, headers={"Authorization": "Bearer "})
     assert r.status_code == 401
+
+
+def test_analyze_token_in_x_header_with_hf_authorization(monkeypatch):
+    monkeypatch.setenv("ANALYSIS_TOKEN", "secret")
+    ok = client.post(
+        "/analyze",
+        json={"recording_id": "x"},
+        headers={"Authorization": "Bearer hf_abc", "X-Analysis-Token": "secret"},
+    )
+    assert ok.status_code == 501
+    bad = client.post(
+        "/analyze",
+        json={"recording_id": "x"},
+        headers={"Authorization": "Bearer secret", "X-Analysis-Token": "nope"},
+    )
+    assert bad.status_code == 401

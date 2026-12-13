@@ -20,6 +20,7 @@ import {
   type SavedRecording,
 } from "@/lib/device/store";
 import { AudioPlayer } from "./AudioPlayer";
+import { SubmitMessage, Waiting, useSubmit } from "./submit";
 
 export type Prompt = { id: string; text: string };
 
@@ -32,7 +33,6 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
   const rec = useRecorder();
   const [promptIndex, setPromptIndex] = useState(0);
   const [confirmShort, setConfirmShort] = useState(false);
-  const [notice, setNotice] = useState("");
   const prompt = prompts[promptIndex % prompts.length];
 
   const recording = rec.status === "recording";
@@ -43,7 +43,6 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
       if (rec.elapsed < MIN_SECONDS) setConfirmShort(true);
       else rec.stop();
     } else {
-      setNotice("");
       rec.start(prompt.id || null);
     }
   }
@@ -56,13 +55,10 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
         key={rec.take.id}
         take={rec.take}
         onRerecord={() => {
-          setNotice("");
           // A take you re-record over was never scored: don't keep it on the device.
           void deleteRecording(rec.take!.id);
           rec.reset();
         }}
-        onAnalyse={() => handOff(rec.take!, setNotice)}
-        notice={notice}
       />
     );
   }
@@ -146,12 +142,6 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
       )}
     </main>
   );
-}
-
-// #4 (save on this device) and #5 (upload and analyse) plug in here.
-function handOff(take: Take, setNotice: (s: string) => void) {
-  void take;
-  setNotice("Scoring isn't switched on yet. It arrives with the upload step.");
 }
 
 function tipLine(status: string, hint: string, error: string): string {
@@ -269,13 +259,9 @@ function TooShortSheet({
 function Stopped({
   take,
   onRerecord,
-  onAnalyse,
-  notice,
 }: {
   take: Take;
   onRerecord: () => void;
-  onAnalyse: () => void;
-  notice: string;
 }) {
   const d = take.durationS;
   const tooShort = d < MIN_SECONDS;
@@ -287,6 +273,11 @@ function Stopped({
         ? "over 2 min"
         : "in range";
   const saved = useSavedOnDevice(take);
+  const submit = useSubmit(take, saved.state === "saved");
+
+  if (submit.phase === "uploading" || submit.phase === "analysing") {
+    return <Waiting phase={submit.phase} />;
+  }
   const line = tooShort
     ? "Too short to score. Have another go?"
     : d < TARGET_MIN_SECONDS
@@ -315,18 +306,27 @@ function Stopped({
         <SaveStatus state={saved.state} />
       </div>
       <div className="flex-1" />
-      {notice && (
-        <p role="status" className="mb-3 rounded-[14px] bg-muted px-4 py-3 text-[13px] text-ink-2">
-          {notice}
-        </p>
-      )}
+      <SubmitMessage submit={submit} />
       <div className="flex flex-col gap-2.5">
-        <button type="button" onClick={onAnalyse} disabled={tooShort} className={primary}>
-          Analyse
-        </button>
-        <button type="button" onClick={onRerecord} className={ghost}>
-          Re-record
-        </button>
+        {submit.phase !== "done" && (
+          <button
+            type="button"
+            onClick={submit.run}
+            disabled={tooShort || saved.state === "saving"}
+            className={primary}
+          >
+            {submit.phase === "failed" ? "Retry" : "Analyse"}
+          </button>
+        )}
+        {submit.phase === "done" ? (
+          <Link href="/" className={primary}>
+            Done
+          </Link>
+        ) : (
+          <button type="button" onClick={onRerecord} className={ghost}>
+            Re-record
+          </button>
+        )}
       </div>
     </main>
   );
