@@ -1,0 +1,370 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { MicIcon } from "@/components/MicIcon";
+import {
+  MIN_SECONDS,
+  TARGET_MAX_SECONDS,
+  TARGET_MIN_SECONDS,
+  formatShort,
+  formatTimer,
+  type Take,
+} from "@/lib/recorder/take";
+import { useRecorder } from "@/lib/recorder/useRecorder";
+import { AudioPlayer } from "./AudioPlayer";
+
+export type Prompt = { id: string; text: string };
+
+const button =
+  "flex h-[52px] w-full items-center justify-center gap-2 rounded-full border px-[22px] text-[15px] font-medium disabled:opacity-50";
+const primary = `${button} border-ink bg-ink text-white`;
+const ghost = `${button} border-line-strong bg-card text-ink`;
+
+export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
+  const rec = useRecorder();
+  const [promptIndex, setPromptIndex] = useState(0);
+  const [confirmShort, setConfirmShort] = useState(false);
+  const [notice, setNotice] = useState("");
+  const prompt = prompts[promptIndex % prompts.length];
+
+  const recording = rec.status === "recording";
+  const stopped = rec.status === "stopped" && rec.take;
+
+  function onRecordButton() {
+    if (recording) {
+      if (rec.elapsed < MIN_SECONDS) setConfirmShort(true);
+      else rec.stop();
+    } else {
+      setNotice("");
+      rec.start(prompt.id || null);
+    }
+  }
+
+  if (rec.status === "blocked") return <MicBlocked />;
+
+  if (stopped && rec.take) {
+    return (
+      <Stopped
+        take={rec.take}
+        onRerecord={() => {
+          setNotice("");
+          rec.reset();
+        }}
+        onAnalyse={() => handOff(rec.take!, setNotice)}
+        notice={notice}
+      />
+    );
+  }
+
+  return (
+    <main className="relative flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+      <header className="-mx-2.5 flex items-center justify-between gap-2">
+        <BackLink />
+        <Timer elapsed={rec.elapsed} active={recording || rec.status === "starting"} />
+      </header>
+
+      {recording && (
+        <p className="flex items-center gap-2 pt-1 text-xs font-medium uppercase tracking-[0.06em]">
+          <span className="size-2 rounded-full bg-error" aria-hidden="true" />
+          Recording
+        </p>
+      )}
+
+      <section className="flex flex-col gap-3 pt-5">
+        <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
+          Your prompt
+        </p>
+        <p className="font-display text-[26px] font-medium leading-[1.25]" aria-live="polite">
+          {prompt.text}
+        </p>
+        {!recording && rec.status !== "starting" && prompts.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setPromptIndex((i) => i + 1)}
+            className="-my-3 inline-flex h-11 items-center gap-1.5 self-start text-[13px] font-medium underline underline-offset-[3px]"
+          >
+            <ShuffleIcon />
+            New prompt
+          </button>
+        )}
+      </section>
+
+      <div className="flex-1" />
+      <LevelMeter levels={rec.levels} live={recording} />
+      <div className="flex-1" />
+
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={onRecordButton}
+          disabled={
+            rec.status === "starting" || rec.status === "checking" || rec.status === "unsupported"
+          }
+          aria-label={recording ? "Stop recording" : "Start recording"}
+          className={`flex size-[88px] items-center justify-center rounded-full bg-spotlight disabled:opacity-50 ${
+            recording ? "motion-safe:animate-[record-pulse_1.6s_ease-out_infinite] shadow-[0_0_0_10px_rgba(255,200,61,0.28)]" : ""
+          }`}
+        >
+          {recording ? (
+            <span className="size-[26px] rounded-md bg-ink" aria-hidden="true" />
+          ) : (
+            <MicIcon size={30} />
+          )}
+        </button>
+      </div>
+      <p
+        className={`pt-3.5 text-center text-[13px] leading-[1.3] ${
+          rec.status === "error" || rec.status === "unsupported" ? "text-error" : "text-ink-2"
+        }`}
+        role={rec.status === "error" ? "alert" : undefined}
+        aria-live="polite"
+      >
+        {tipLine(rec.status, rec.hint, rec.error)}
+      </p>
+
+      {/* Only while recording, so it closes itself if the take ends some other way. */}
+      {confirmShort && recording && (
+        <TooShortSheet
+          elapsed={rec.elapsed}
+          onKeepGoing={() => setConfirmShort(false)}
+          onStopAnyway={() => {
+            setConfirmShort(false);
+            rec.stop();
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+// #4 (save on this device) and #5 (upload and analyse) plug in here.
+function handOff(take: Take, setNotice: (s: string) => void) {
+  void take;
+  setNotice("Scoring isn't switched on yet. It arrives with the upload step.");
+}
+
+function tipLine(status: string, hint: string, error: string): string {
+  if (status === "unsupported")
+    return "This browser can't record audio. Open Mic Drop in Safari or Chrome.";
+  if (status === "error") return error;
+  if (status === "starting") return "Allow the microphone to start.";
+  if (status === "recording") {
+    if (hint === "loud") return "Too loud. Move the phone back a little.";
+    if (hint === "quiet") return "Can't hear you. Move a little closer.";
+    return "Tap to stop when you're done.";
+  }
+  return "Quiet room, phone about 20 cm away.";
+}
+
+function BackLink() {
+  return (
+    <div className="min-w-11">
+      <Link href="/" aria-label="Back" className="flex size-11 items-center justify-center rounded-full">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </Link>
+    </div>
+  );
+}
+
+function Timer({ elapsed, active }: { elapsed: number; active: boolean }) {
+  let label = "Aim for 60 to 120 s";
+  let tone = "text-ink-2";
+  if (active && elapsed >= TARGET_MAX_SECONDS) {
+    label = "Wrap it up";
+    tone = "text-warn";
+  } else if (active && elapsed >= TARGET_MIN_SECONDS) {
+    label = "In range · 60 to 120 s";
+    tone = "text-ink";
+  } else if (active && elapsed >= 1) {
+    label = elapsed < MIN_SECONDS ? "Under the minimum" : "Aim for 60 to 120 s";
+  }
+  return (
+    <div className="flex min-w-11 flex-col items-end gap-0.5 pr-2.5">
+      <span
+        className={`tabular font-display text-xl font-medium leading-none ${tone}`}
+        role="timer"
+        aria-label={`${Math.floor(elapsed)} seconds`}
+      >
+        {formatTimer(elapsed)}
+      </span>
+      <span className={`text-[11px] leading-none ${label === "Wrap it up" ? "text-warn" : "text-ink-2"}`}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+// Full-width band, 160 px tall, so a live pitch line can replace it later (ui-spec).
+function LevelMeter({ levels, live }: { levels: number[]; live: boolean }) {
+  return (
+    <div
+      className="flex h-[160px] items-center gap-[3px]"
+      role="img"
+      aria-label={live ? "Live level meter" : "Level meter, silent"}
+    >
+      {levels.map((l, i) => (
+        <span
+          key={i}
+          className={`flex-1 rounded-[2px] ${live ? "bg-ink" : "bg-off"}`}
+          style={{ height: live ? `${Math.max(4, Math.round(l * 150))}px` : "4px" }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function TooShortSheet({
+  elapsed,
+  onKeepGoing,
+  onStopAnyway,
+}: {
+  elapsed: number;
+  onKeepGoing: () => void;
+  onStopAnyway: () => void;
+}) {
+  const keepRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => keepRef.current?.focus(), []);
+  return (
+    <>
+      <div className="fixed inset-0 bg-ink/30" aria-hidden="true" onClick={onKeepGoing} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="too-short-title"
+        onKeyDown={(e) => e.key === "Escape" && onKeepGoing()}
+        className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-[480px] flex-col gap-3 rounded-t-3xl bg-card px-6 pt-6 pb-10"
+      >
+        <h2 id="too-short-title" className="font-display text-[22px] font-medium leading-[1.2]">
+          Too short to score. Keep going?
+        </h2>
+        <p className="text-[15px] leading-normal text-ink-2">
+          That was {formatShort(elapsed)}. Scores need at least {MIN_SECONDS} seconds of talking.
+        </p>
+        <div className="flex flex-col gap-2.5 pt-2">
+          <button ref={keepRef} type="button" onClick={onKeepGoing} className={primary}>
+            Keep going
+          </button>
+          <button type="button" onClick={onStopAnyway} className={ghost}>
+            Stop anyway
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Stopped({
+  take,
+  onRerecord,
+  onAnalyse,
+  notice,
+}: {
+  take: Take;
+  onRerecord: () => void;
+  onAnalyse: () => void;
+  notice: string;
+}) {
+  const d = take.durationS;
+  const tooShort = d < MIN_SECONDS;
+  const rangeLabel = tooShort
+    ? "too short"
+    : d < TARGET_MIN_SECONDS
+      ? "under 60 s"
+      : d > TARGET_MAX_SECONDS
+        ? "over 2 min"
+        : "in range";
+  const line = tooShort
+    ? "Too short to score. Have another go?"
+    : d < TARGET_MIN_SECONDS
+      ? "Short and sweet. Want it scored?"
+      : "Mic drop. Want it scored?";
+
+  return (
+    <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+      <header className="-mx-2.5 flex items-center justify-between gap-2">
+        <BackLink />
+      </header>
+      <section className="flex flex-col gap-3 pt-6">
+        <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
+          Take stopped
+        </p>
+        <p className="flex items-baseline gap-2">
+          <span className="tabular font-display text-[56px] font-medium leading-none tracking-[-0.02em]">
+            {formatShort(d)}
+          </span>
+          <span className="text-sm leading-none text-ink-2">{rangeLabel}</span>
+        </p>
+        <p className="font-voice text-xl italic leading-[1.25]">{line}</p>
+      </section>
+      <div className="pt-6">
+        <AudioPlayer take={take} />
+      </div>
+      <div className="flex-1" />
+      {notice && (
+        <p role="status" className="mb-3 rounded-[14px] bg-muted px-4 py-3 text-[13px] text-ink-2">
+          {notice}
+        </p>
+      )}
+      <div className="flex flex-col gap-2.5">
+        <button type="button" onClick={onAnalyse} disabled={tooShort} className={primary}>
+          Analyse
+        </button>
+        <button type="button" onClick={onRerecord} className={ghost}>
+          Re-record
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function MicBlocked() {
+  return (
+    <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
+      <header className="-mx-2.5 flex items-center">
+        <BackLink />
+      </header>
+      <div className="flex-1" />
+      <section className="flex flex-col gap-3.5">
+        <div className="flex size-14 items-center justify-center rounded-full bg-error-tint text-error">
+          <MicIcon size={24} />
+        </div>
+        <h1 className="font-display text-[30px] font-medium leading-[1.15] tracking-[-0.01em]">
+          Mic&rsquo;s switched off
+        </h1>
+        <p className="text-[15px] leading-normal text-ink-2">
+          Your browser is blocking the microphone, so recording can&rsquo;t start. Allow it, then
+          come back.
+        </p>
+        <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-card px-4 py-3.5 text-sm font-medium leading-[1.4]">
+          <p>iPhone: Settings › Safari › Microphone › Allow</p>
+          <p>Chrome: lock icon › Microphone › Allow, then reload</p>
+        </div>
+      </section>
+      <div className="flex-1" />
+      <div className="flex flex-col items-center gap-3">
+        <button
+          type="button"
+          disabled
+          aria-label="Start recording (microphone blocked)"
+          className="flex size-[88px] items-center justify-center rounded-full bg-muted text-[#A9A4AE]"
+        >
+          <MicIcon size={30} />
+        </button>
+        <span className="text-[13px] leading-none text-ink-2">
+          Recording is off until the mic is allowed
+        </span>
+      </div>
+    </main>
+  );
+}
+
+function ShuffleIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 4h4v4M20 4l-7 7M4 20l6.5-6.5M16 20h4v-4M20 20l-5-5M4 4l5 5" />
+    </svg>
+  );
+}

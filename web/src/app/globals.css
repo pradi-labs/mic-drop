@@ -20,6 +20,8 @@
   --color-up: var(--color-up);
   --color-error: var(--color-error);
   --color-error-tint: var(--color-error-tint);
+  --color-warn: var(--color-warn);
+  --color-warn-tint: var(--color-warn-tint);
   --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
   --font-voice: var(--font-instrument-serif), Georgia, serif;
@@ -34,4 +36,12 @@ body {
 /* Numbers never jump while they change. */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Record button while recording: a soft ring that breathes. Off under reduced motion
+   (the class is motion-safe:), where the static ring stays. */
+@keyframes record-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 200, 61, 0.45); }
+  70% { box-shadow: 0 0 0 16px rgba(255, 200, 61, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 200, 61, 0); }
 }

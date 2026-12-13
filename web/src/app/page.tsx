@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { MicIcon } from "@/components/MicIcon";
 import { createClient } from "@/lib/supabase/server";
 
-// Day 1: an empty Home. Streak, focus and exercise cards arrive later in the week.
+// Home: for now a way into Record. Streak, focus and exercise cards arrive later in the week.
 // Design: design/screens/Home-Today.html
 export default function Home() {
   return (
@@ -19,12 +21,21 @@ export default function Home() {
       <Suspense fallback={<div className="h-[66px]" />}>
         <Greeting />
       </Suspense>
-      <section className="rounded-2xl border border-line bg-card p-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2">Coming up</p>
-        <h2 className="mt-2 font-display text-xl font-medium">Your first take</h2>
-        <p className="mt-1.5 text-[15px] leading-normal text-ink-2">
-          Recording opens on Tuesday. Then you&apos;ll get five scores and this week&apos;s focus.
-        </p>
+      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-5">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2">Today</p>
+          <h2 className="mt-2 font-display text-xl font-medium">Your first take</h2>
+          <p className="mt-1.5 text-[15px] leading-normal text-ink-2">
+            Talk for a minute or two on a prompt. Scores arrive once analysis is switched on.
+          </p>
+        </div>
+        <Link
+          href="/record"
+          className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-spotlight text-[15px] font-medium text-ink"
+        >
+          <MicIcon size={20} />
+          Record
+        </Link>
       </section>
     </main>
   );
