@@ -22,8 +22,10 @@ const QUIET_DBFS = -45; // plan 1.4 flags a median under −35 dBFS; this live h
 const QUIET_AFTER_MS = 4000;
 const CLIP_LEVEL = 0.99;
 
-// Chrome and Firefox record webm/opus; iPhone Safari records mp4/aac. Verify on a real iPhone.
-const MIME_TYPES = ["audio/webm;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm"];
+// MP4/AAC first: it plays everywhere, including the iPhone Files app. Newer iPhone Safari can
+// also record webm/opus, but Files doesn't treat webm as audio. Browsers without MP4 recording
+// (Firefox, older Chrome) fall back to webm.
+const MIME_TYPES = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
 
 function pickMimeType(): string {
   if (typeof MediaRecorder === "undefined") return "";
