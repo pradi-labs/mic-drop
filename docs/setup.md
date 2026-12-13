@@ -59,7 +59,7 @@ Free Hugging Face Docker Spaces now need a paid plan, so the analysis service ru
 
 - Its env vars: `ANALYSIS_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the `sb_secret_...` key, marked sensitive).
 - The web project's env vars: `ANALYSIS_URL` and the same `ANALYSIS_TOKEN`.
-- Deploy: `cd analysis && vercel deploy --prod`.
+- Deploys: automatic on every push to `main` that changes `analysis/` (the project's root directory is `analysis`; other pushes skip the build).
 
 ## Day 1 is done when
 
