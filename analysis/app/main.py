@@ -16,9 +16,14 @@ ANALYZER_VERSION = "0.0.1"
 app = FastAPI(title="Mic Drop analysis", version=ANALYZER_VERSION)
 
 
-def require_token(authorization: str = Header(default="")) -> None:
+def require_token(
+    authorization: str = Header(default=""),
+    x_analysis_token: str = Header(default=""),
+) -> None:
+    # While the Space is private, Hugging Face needs its own token in Authorization, so the
+    # web app sends ours in X-Analysis-Token instead. Without that header, Authorization is ours.
     expected = os.environ.get("ANALYSIS_TOKEN", "")
-    given = authorization.removeprefix("Bearer ").strip()
+    given = x_analysis_token.strip() or authorization.removeprefix("Bearer ").strip()
     if not expected or not hmac.compare_digest(given, expected):
         raise HTTPException(status_code=401, detail="bad or missing token")
 

@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Pages anyone can open without signing in.
-const PUBLIC_PATHS = ["/signin", "/auth"];
+// /api routes check the session themselves and answer 401 in JSON, rather than a redirect
+// that fetch() would silently follow to the sign-in page.
+const PUBLIC_PATHS = ["/signin", "/auth", "/api"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
