@@ -2,12 +2,16 @@
 // #4 saves it on this device (IndexedDB) and #5 uploads a temporary copy for analysis.
 
 export type Take = {
+  id: string; // recording_id: made in the browser, used for IndexedDB (#4) and the recordings row (#5)
   blob: Blob;
   mimeType: string; // e.g. "audio/webm;codecs=opus" (Chrome) or "audio/mp4" (iPhone Safari)
   durationS: number; // measured by the recorder's clock; the server re-measures it with ffmpeg
   promptId: string | null;
   recordedAt: string; // ISO time the recording started
 };
+
+/** What the audio player needs: a take, or a recording loaded back from this device. */
+export type PlayableAudio = Pick<Take, "blob" | "mimeType" | "durationS" | "recordedAt">;
 
 // Scores need at least this much talking (plan 1.3, ui-spec Record states).
 export const MIN_SECONDS = 30;

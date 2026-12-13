@@ -12,6 +12,13 @@ import {
   type Take,
 } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
+import {
+  SAVE_ON_DEVICE,
+  deleteRecording,
+  getRecording,
+  saveRecording,
+  type SavedRecording,
+} from "@/lib/device/store";
 import { AudioPlayer } from "./AudioPlayer";
 
 export type Prompt = { id: string; text: string };
@@ -46,9 +53,12 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
   if (stopped && rec.take) {
     return (
       <Stopped
+        key={rec.take.id}
         take={rec.take}
         onRerecord={() => {
           setNotice("");
+          // A take you re-record over was never scored: don't keep it on the device.
+          void deleteRecording(rec.take!.id);
           rec.reset();
         }}
         onAnalyse={() => handOff(rec.take!, setNotice)}
@@ -276,6 +286,7 @@ function Stopped({
       : d > TARGET_MAX_SECONDS
         ? "over 2 min"
         : "in range";
+  const saved = useSavedOnDevice(take);
   const line = tooShort
     ? "Too short to score. Have another go?"
     : d < TARGET_MIN_SECONDS
@@ -300,7 +311,8 @@ function Stopped({
         <p className="font-voice text-xl italic leading-[1.25]">{line}</p>
       </section>
       <div className="pt-6">
-        <AudioPlayer take={take} />
+        <AudioPlayer take={saved.recording ?? take} />
+        <SaveStatus state={saved.state} />
       </div>
       <div className="flex-1" />
       {notice && (
@@ -318,6 +330,50 @@ function Stopped({
       </div>
     </main>
   );
+}
+
+type SaveState = "saving" | "saved" | "failed" | "off";
+
+/**
+ * Save the take on this device as soon as it stops, then play it back from there, so what you
+ * hear is what's kept (#4). If saving fails, playback falls back to the take in memory.
+ */
+function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecording | null } {
+  const [result, setResult] = useState<{ state: SaveState; recording: SavedRecording | null }>({
+    state: SAVE_ON_DEVICE ? "saving" : "off",
+    recording: null,
+  });
+  useEffect(() => {
+    if (!SAVE_ON_DEVICE) return;
+    let cancelled = false;
+    saveRecording(take)
+      .then(() => getRecording(take.id))
+      .then((found) => {
+        if (cancelled) return;
+        setResult(
+          found.status === "here"
+            ? { state: "saved", recording: found.recording }
+            : { state: "failed", recording: null },
+        );
+      })
+      .catch(() => !cancelled && setResult({ state: "failed", recording: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [take]);
+  return result;
+}
+
+function SaveStatus({ state }: { state: SaveState }) {
+  if (state === "saved")
+    return <p className="pt-2 text-xs text-ink-2">Saved on this device. Only you can play it.</p>;
+  if (state === "failed")
+    return (
+      <p role="alert" className="pt-2 text-xs text-error">
+        Couldn&rsquo;t save on this device. Use &ldquo;Save a copy&rdquo; to keep it.
+      </p>
+    );
+  return null;
 }
 
 function MicBlocked() {

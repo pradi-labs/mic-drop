@@ -1,0 +1,198 @@
+// Recordings saved on this phone or laptop, in the browser's own database (IndexedDB).
+// Plan 1.3a. The server never keeps audio; this is where playback comes from.
+//
+// Plain IndexedDB, no library: two object stores and a handful of calls.
+
+import type { Take } from "@/lib/recorder/take";
+
+const DB_NAME = "mic-drop";
+const DB_VERSION = 1;
+const RECORDINGS = "recordings"; // key: recording_id → SavedRecording
+const META = "meta"; // key: name → value (device id)
+
+// "Save recordings on this device" (on by default). The Settings screen comes later.
+export const SAVE_ON_DEVICE = true;
+
+export type SavedRecording = {
+  id: string; // recording_id, the same id as the `recordings` row
+  blob: Blob;
+  mimeType: string;
+  durationS: number;
+  promptId: string | null;
+  recordedAt: string;
+  savedAt: string;
+};
+
+/** What the Scorecard gets back: the audio, or a clear "not on this device". */
+export type Lookup =
+  | { status: "here"; recording: SavedRecording }
+  | { status: "not-here" } // recorded on another device, cleared by the browser, or deleted
+  | { status: "unavailable" }; // this browser has no usable IndexedDB (e.g. some private modes)
+
+export type Device = { id: string; label: string };
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function openDb(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB is not available"));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(RECORDINGS)) {
+        db.createObjectStore(RECORDINGS, { keyPath: "id" }).createIndex("savedAt", "savedAt");
+      }
+      if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      // Another tab upgrading the schema: let it, and reopen next time.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error("IndexedDB open blocked"));
+  });
+  dbPromise.catch(() => {
+    dbPromise = null;
+  });
+  return dbPromise;
+}
+
+/** Run one request in its own transaction and wait for the transaction to commit. */
+async function run<T>(
+  store: string,
+  mode: IDBTransactionMode,
+  fn: (s: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await openDb();
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const req = fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error ?? req.error);
+    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+  });
+}
+
+/**
+ * Ask the browser to treat our data as something to keep, not cache it may clear when space
+ * runs low. Browsers may say no (Chrome decides on engagement; Safari mostly ignores it), so
+ * this is a request, not a guarantee. Asked once per page load.
+ */
+let persistAsked: Promise<boolean> | null = null;
+export function requestPersistence(): Promise<boolean> {
+  if (!persistAsked) {
+    persistAsked = (async () => {
+      try {
+        if (!navigator.storage?.persist) return false;
+        if (await navigator.storage.persisted?.()) return true;
+        return await navigator.storage.persist();
+      } catch {
+        return false;
+      }
+    })();
+  }
+  return persistAsked;
+}
+
+/** Save a take under its recording_id. Throws if this browser can't store it. */
+export async function saveRecording(take: Take): Promise<SavedRecording> {
+  const rec: SavedRecording = {
+    id: take.id,
+    blob: take.blob,
+    mimeType: take.mimeType,
+    durationS: take.durationS,
+    promptId: take.promptId,
+    recordedAt: take.recordedAt,
+    savedAt: new Date().toISOString(),
+  };
+  await run(RECORDINGS, "readwrite", (s) => s.put(rec));
+  void requestPersistence();
+  return rec;
+}
+
+export async function getRecording(id: string): Promise<Lookup> {
+  try {
+    const rec = await run<SavedRecording | undefined>(RECORDINGS, "readonly", (s) => s.get(id));
+    return rec ? { status: "here", recording: rec } : { status: "not-here" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** The most recently saved recording on this device, if any. */
+export async function getLatestRecording(): Promise<SavedRecording | null> {
+  try {
+    const db = await openDb();
+    return await new Promise<SavedRecording | null>((resolve, reject) => {
+      const tx = db.transaction(RECORDINGS, "readonly");
+      const req = tx.objectStore(RECORDINGS).index("savedAt").openCursor(null, "prev");
+      let found: SavedRecording | null = null;
+      req.onsuccess = () => {
+        found = (req.result?.value as SavedRecording | undefined) ?? null;
+      };
+      tx.oncomplete = () => resolve(found);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteRecording(id: string): Promise<void> {
+  try {
+    await run(RECORDINGS, "readwrite", (s) => s.delete(id));
+  } catch {
+    // Nothing saved, or no IndexedDB: nothing to delete.
+  }
+}
+
+/** A short name for this device, shown as "Audio saved on your iPhone". */
+export function deviceLabel(ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent): string {
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1))
+    return "iPad";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android phone" : "Android tablet";
+  if (/Macintosh|Mac OS X/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows PC";
+  if (/CrOS/.test(ua)) return "Chromebook";
+  if (/Linux/.test(ua)) return "Linux computer";
+  return "this device";
+}
+
+/**
+ * This browser install's id: random, made once and kept in IndexedDB. It goes into
+ * recordings.saved_device_id (#5 writes the row) so other devices know where the audio is.
+ * Returns null if this browser can't store anything.
+ */
+let devicePromise: Promise<Device | null> | null = null;
+export function getDevice(): Promise<Device | null> {
+  if (!devicePromise) {
+    devicePromise = (async () => {
+      try {
+        let id = await run<string | undefined>(META, "readonly", (s) => s.get("deviceId"));
+        if (!id) {
+          id = crypto.randomUUID();
+          // add(), not put(): if another tab won the race, keep its id.
+          await run(META, "readwrite", (s) => s.add(id, "deviceId")).catch(() => {});
+          id = (await run<string | undefined>(META, "readonly", (s) => s.get("deviceId"))) ?? id;
+        }
+        return { id, label: deviceLabel() };
+      } catch {
+        return null;
+      }
+    })();
+    devicePromise.then((d) => {
+      if (!d) devicePromise = null;
+    });
+  }
+  return devicePromise;
+}
