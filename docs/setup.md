@@ -13,13 +13,16 @@ Budget rule: free plans only, no card on file.
 5. **Allowed sign-in addresses:** Authentication → URL Configuration.
    - Site URL: `http://localhost:3000` for now. Change it to the Vercel URL after step 3 below.
    - Redirect URLs: add `http://localhost:3000/**`. Add the Vercel URL with `/**` later.
-6. **Make the magic link work when it opens in another browser** (Gmail's in-app browser, for example). Authentication → Email Templates → Magic Link. Replace the link in the template with:
+6. **Make the magic link work when it opens in another browser** (Gmail's in-app browser, for example). **Needs your own email sender first:** Supabase now only lets you edit email templates after you set up custom SMTP (Authentication → Emails → SMTP Settings). On the built-in sender the templates are locked. Checked 13 Dec on the live `mic-drop` project.
 
-   ```
-   <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Mic Drop</a>
-   ```
+   - **For now (built-in sender):** sign-in works with Supabase's default link, because `web/src/app/auth/confirm/route.ts` handles both link shapes. The default link only works **in the same browser that asked for it**: ask on your laptop, open on your laptop; ask on your phone, open on your phone. Opening it anywhere else shows "That link has expired".
+   - **Later (with a free SMTP sender such as Resend or Brevo):** go to Authentication → Emails → Magic link or OTP and replace the link in the template with:
 
-   Without this, the link only works in the same browser that asked for it. **Verify** after the change by asking for a link on your laptop and opening it on your phone.
+     ```
+     <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Mic Drop</a>
+     ```
+
+     **Verify** by asking for a link on your laptop and opening it on your phone. Custom SMTP also lifts the built-in sender's limit of a few emails an hour (step 7).
 7. **Email limits (verify):** Supabase's built-in email sender is meant for testing. It sends only a few emails an hour, and it may only send to people on the project's team. If Prashasti's link never arrives, invite her to the Supabase organisation (Organization → Team), or set up a free SMTP sender later.
 
 ## 2. Run it on your laptop
@@ -34,7 +37,7 @@ Open `web/.env.local` and paste the Project URL and the publishable key. Then:
 cd ~/Desktop/LFG/mic-drop/web && npm install && npm run dev
 ```
 
-Open http://localhost:3000. You should land on Sign in. Ask for a link, open it, and you should see Home with "Hey aditya." You'll find your row in the `profiles` table.
+Open http://localhost:3000. You should land on Sign in. Ask for a link, open it in the same browser (see step 1.6), and you should see Home with "Hey aditya." You'll find your row in the `profiles` table.
 
 ## 3. Vercel (about 5 minutes)
 
