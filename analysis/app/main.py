@@ -1,18 +1,30 @@
 """Mic Drop analysis service.
 
-Day 1: health check and the /analyze contract only. Real analysis lands on Tue 15 and Wed 16
-(docs/plan.md section 1.7). The browser never calls this directly: the Next.js route
+Day 2 (#6): /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the
+real duration, saves it, and deletes the temporary copy. Transcript, features and scores land on
+Wed 16 (docs/plan.md section 1.7). The browser never calls this directly: the Next.js route
 /api/analyze forwards requests and adds ANALYSIS_TOKEN, so the Space can stay private.
 """
 
 import hmac
+import logging
 import os
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-ANALYZER_VERSION = "0.0.1"
+from app.audio import AudioError, to_wav, wav_duration
+from app.store import Store, StoreError, store_from_env
 
+ANALYZER_VERSION = "0.0.2"
+# Shortest take worth converting. The app asks for 30 s; this only stops empty files.
+MIN_AUDIO_SECONDS = 1.0
+
+log = logging.getLogger("analysis")
 app = FastAPI(title="Mic Drop analysis", version=ANALYZER_VERSION)
 
 
@@ -28,6 +40,14 @@ def require_token(
         raise HTTPException(status_code=401, detail="bad or missing token")
 
 
+def get_store() -> Store:
+    try:
+        return store_from_env()
+    except StoreError as e:
+        log.error("%s", e)
+        raise HTTPException(status_code=503, detail="The analysis service isn't set up yet.")
+
+
 class AnalyzeRequest(BaseModel):
     recording_id: str
 
@@ -38,5 +58,100 @@ def health() -> dict:
 
 
 @app.post("/analyze", dependencies=[Depends(require_token)])
-def analyze(req: AnalyzeRequest) -> dict:
-    raise HTTPException(status_code=501, detail="analysis not built yet (Tue 15 Dec)")
+def analyze(req: AnalyzeRequest, store: Annotated[Store, Depends(get_store)]) -> dict:
+    try:
+        rid = str(uuid.UUID(req.recording_id))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="recording_id must be a uuid")
+
+    rec = _load(store, rid)
+    if rec["status"] == "done":
+        return _result(rid, rec["duration_s"])
+    # "processing" is not refused: if the service died mid-run the row would be stuck there.
+
+    path = rec.get("tmp_audio_path")
+    if not path:
+        raise HTTPException(
+            status_code=410, detail="The uploaded copy is gone. Send the take again."
+        )
+    # The row is the user's own, but its path is a column they can write: only ever touch files
+    # in that user's own folder.
+    if not path.startswith(f"tmp/{rec['user_id']}/") or ".." in path:
+        _fail(store, rid, "bad audio path")
+        raise HTTPException(status_code=422, detail="This take's upload is in the wrong place.")
+
+    _update(store, rid, {"status": "processing", "error": None})
+    try:
+        data = store.download(path)
+    except StoreError as e:
+        # Keep the file: the download may work on a retry.
+        log.error("download %s: %s", rid, e)
+        _fail(store, rid, "couldn't download the audio")
+        raise HTTPException(status_code=502, detail="Couldn't fetch your take. Try again.")
+
+    try:
+        duration = _measure(data, Path(path).suffix)
+    except AudioError as e:
+        _fail(store, rid, str(e))
+        _delete(store, rid, path)  # a file we can't read won't read on a retry either
+        raise HTTPException(status_code=422, detail="Couldn't read this recording.")
+
+    _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
+    _delete(store, rid, path)
+    return _result(rid, round(duration, 2))
+
+
+def _measure(data: bytes, suffix: str) -> float:
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / f"in{suffix or '.bin'}"
+        dst = Path(d) / "audio.wav"
+        src.write_bytes(data)
+        to_wav(src, dst)
+        duration = wav_duration(dst)
+    if duration < MIN_AUDIO_SECONDS:
+        raise AudioError("the recording is empty")
+    return duration
+
+
+def _result(rid: str, duration) -> dict:
+    return {
+        "recording_id": rid,
+        "status": "done",
+        "duration_s": float(duration) if duration is not None else None,
+        "analyzer_version": ANALYZER_VERSION,
+    }
+
+
+def _load(store: Store, rid: str) -> dict:
+    try:
+        rec = store.get_recording(rid)
+    except StoreError as e:
+        log.error("load %s: %s", rid, e)
+        raise HTTPException(status_code=502, detail="Couldn't reach the database. Try again.")
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Recording not found.")
+    return rec
+
+
+def _update(store: Store, rid: str, fields: dict) -> None:
+    try:
+        store.update_recording(rid, fields)
+    except StoreError as e:
+        log.error("update %s: %s", rid, e)
+        raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
+
+
+def _fail(store: Store, rid: str, error: str) -> None:
+    try:
+        store.update_recording(rid, {"status": "failed", "error": error[:500]})
+    except StoreError as e:
+        log.error("mark failed %s: %s", rid, e)
+
+
+def _delete(store: Store, rid: str, path: str) -> None:
+    """Delete the temporary copy and clear its path. A failed delete is logged, not fatal."""
+    try:
+        store.delete(path)
+        store.update_recording(rid, {"tmp_audio_path": None})
+    except StoreError as e:
+        log.error("delete %s: %s", rid, e)

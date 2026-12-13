@@ -3,12 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 // POST /api/analyze {recording_id}
 // The browser never calls the analysis service directly. This route checks who's signed in and
 // that the recording is theirs, then forwards the request with the service's secret token, so
-// neither the token nor the Space's address reaches the browser. Plan 1.3, step 4.
+// neither the token nor the service's address reaches the browser. Plan 1.3, step 4.
 //
 // Server env (never NEXT_PUBLIC_):
-//   ANALYSIS_URL    the Space's address, e.g. https://<owner>-mic-drop.hf.space
+//   ANALYSIS_URL    the analysis service, https://mic-drop-analysis.vercel.app
 //   ANALYSIS_TOKEN  shared secret the service checks
-//   HF_TOKEN        Hugging Face read token, only while the Space is private
+//   HF_TOKEN        optional, unused now: for a host that wants its own token in Authorization
 
 // Analysis of a 2-minute clip should take under 30 s (plan, verify). Leave room for a cold start.
 export const maxDuration = 60;
