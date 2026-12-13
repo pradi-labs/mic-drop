@@ -65,7 +65,11 @@ export function AudioPlayer({ take }: { take: PlayableAudio }) {
   // "Save a copy": the share sheet where the browser can share files (iPhone → Save to Files),
   // otherwise a normal download (laptops). Plan 1.3a.
   async function saveCopy() {
-    const file = new File([take.blob], fileName, { type: take.mimeType.split(";")[0] });
+    // iPhone records into an MP4 container. Shared as "audio/mp4", iOS treats the file as a
+    // video (video apps in the sheet, saved like a clip), so label .m4a files as audio.
+    const ext = extensionFor(take.mimeType);
+    const type = ext === "m4a" ? "audio/x-m4a" : take.mimeType.split(";")[0];
+    const file = new File([take.blob], fileName, { type });
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: "Mic Drop recording" });
