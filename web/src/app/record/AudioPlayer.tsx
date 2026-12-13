@@ -62,23 +62,12 @@ export function AudioPlayer({ take }: { take: PlayableAudio }) {
     else a.pause();
   }
 
-  // "Save a copy": the share sheet where the browser can share files (iPhone → Save to Files),
-  // otherwise a normal download (laptops). Plan 1.3a.
-  async function saveCopy() {
-    // iPhone records into an MP4 container. Shared as "audio/mp4", iOS treats the file as a
-    // video (video apps in the sheet, saved like a clip), so label .m4a files as audio.
-    const ext = extensionFor(take.mimeType);
-    const type = ext === "m4a" ? "audio/x-m4a" : take.mimeType.split(";")[0];
-    const file = new File([take.blob], fileName, { type });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: "Mic Drop recording" });
-        return;
-      } catch (e) {
-        if ((e as DOMException)?.name === "AbortError") return; // closed the sheet
-      }
-    }
-    const url = URL.createObjectURL(take.blob);
+  // "Save a copy": a plain download on every device (iPhone Safari saves it to Files > Downloads).
+  // Not the share sheet: iOS reads the iPhone's MP4 container as video and offers video apps,
+  // even when the file is named .m4a and labelled as audio. Plan 1.3a.
+  function saveCopy() {
+    const type = extensionFor(take.mimeType) === "m4a" ? "audio/x-m4a" : take.mimeType.split(";")[0];
+    const url = URL.createObjectURL(new Blob([take.blob], { type }));
     const link = document.createElement("a");
     link.href = url;
     link.download = fileName;
