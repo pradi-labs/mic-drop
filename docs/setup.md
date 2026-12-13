@@ -53,11 +53,13 @@ Open http://localhost:3000. You should land on Sign in. Ask for a link, open it 
 2. Create an API key named `mic-drop`. Keep it in your password manager; it goes into the analysis service on Wednesday, never into `web/`.
 3. Open the console's Limits page and write down the real free limits for `whisper-large-v3-turbo`, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` (requests per day, tokens per day, audio seconds per hour). The plan's numbers come from third parties; these replace them.
 
-## 5. Hugging Face (2 minutes, used from Tuesday)
+## 5. Analysis service (Vercel, set up 13 Dec)
 
-1. Sign up at huggingface.co.
-2. Create an access token with **read** access (Settings → Access Tokens). The web app uses it to reach the private Space.
-3. Don't create the Space yet: Tuesday's work deploys `analysis/` to it.
+Free Hugging Face Docker Spaces now need a paid plan, so the analysis service runs as a second Vercel project, `mic-drop-analysis` (root `analysis/`, https://mic-drop-analysis.vercel.app).
+
+- Its env vars: `ANALYSIS_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the `sb_secret_...` key, marked sensitive).
+- The web project's env vars: `ANALYSIS_URL` and the same `ANALYSIS_TOKEN`.
+- Deploy: `cd analysis && vercel deploy --prod`.
 
 ## Day 1 is done when
 
@@ -74,6 +76,6 @@ Open http://localhost:3000. You should land on Sign in. Ask for a link, open it 
 | `web/src/proxy.ts` | Sends signed-out visitors to Sign in and keeps the login fresh (Next.js 16 renamed `middleware.ts` to `proxy.ts`) |
 | `supabase/migrations/` | All 8 tables, security rules, the streak view and the private `recordings` bucket |
 | `supabase/seed/*.json` | The 20 prompts and 20 exercises. Edit these, then run `node scripts/build-seed.mjs` to rebuild `seed.sql` |
-| `analysis/` | FastAPI service: health check and the `/analyze` contract, plus the Dockerfile for the Hugging Face Space. Real analysis starts Tuesday |
+| `analysis/` | FastAPI analysis service, deployed as the `mic-drop-analysis` Vercel project (see `analysis/README.md`) |
 
 Security rules, in plain words: each person sees only their own rows. The app can create recordings and tap agree or disagree, but only the analysis service can write scores, so nobody can give themselves a 5.

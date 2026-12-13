@@ -40,7 +40,7 @@ Changes to your default:
 
 1. **Don't run Whisper yourself. Call Groq's hosted Whisper on the free plan** (`whisper-large-v3-turbo`, word timestamps supported). Running Whisper on a free server is slow and needs a lot of memory. Avoid OpenAI `whisper-1`: it is paid, and it shuts down on 26 Feb 2027.
 2. **Tonality is judged by a free Groq model too** (`openai/gpt-oss-120b`, with `qwen/qwen3.8-27b` as the fallback), not Claude. One Groq API key covers transcription and judgement.
-3. **Host the Python service on a free Hugging Face Space (Docker), not on Vercel.** ffmpeg plus parselmouth plus librosa is too big and too slow for serverless functions. The free Space CPU is reported as 2 vCPU and 16 GB RAM, sleeping after 48 hours idle (**verify**). Render's free plan is the backup, but its 512 MB of memory is tight for librosa (**verify**).
+3. **Host the Python service as its own Vercel project (Python functions).** Changed 13 Dec: free Hugging Face Docker Spaces now need a paid PRO plan (seen when creating the Space). Vercel's Python functions allow 500 MB per function, ffmpeg comes from the `imageio-ffmpeg` package, and there's no sleep delay. Risk for Wed 16: parselmouth plus numpy fit easily; librosa (with numba) may be heavy, so measure loudness with numpy if the bundle or cold start grows too much. Render's free plan is the backup (it sleeps after 15 minutes idle, **verify**).
 4. **Audio lives on the user's device, not on our server.** The server only holds a recording long enough to analyse it, then deletes it, and keeps the transcript, features and pitch track. If the user turns on "Save recordings on this device" (on by default), the app keeps each recording in the browser's own storage and plays it back from there. Our file storage stays near zero at any number of users, and voice recordings stay with the person who made them. Details in section 1.3a.
 
 ## 1.2 Scope
@@ -75,7 +75,7 @@ Components:
 
 1. **Web app** (Next.js PWA on Vercel): screens, mic recording (`MediaRecorder`), charts.
 2. **Supabase**: Auth, Postgres (tables in 1.5), Storage bucket `recordings` (private).
-3. **Analysis service** (FastAPI in a private Hugging Face Space, Docker): one endpoint, `POST /analyze`. The browser never calls it directly: a small Next.js server route forwards the request and adds the Space's access token, so the Space can stay private (**verify** token access to a private Space).
+3. **Analysis service** (FastAPI as its own Vercel project, `mic-drop-analysis`): one endpoint, `POST /analyze`. The browser never calls it directly: a small Next.js server route forwards the request and adds the shared `ANALYSIS_TOKEN`, so neither the token nor the service's address reaches the browser. Its URL is public, so every call needs the token.
 4. **Groq Whisper API** (free plan): transcript with per-word timestamps.
 5. **Groq LLM API** (free plan, `openai/gpt-oss-120b`): the tonality judgement only.
 
@@ -89,9 +89,9 @@ How a recording becomes a scorecard:
    │ 3. Insert row in `recordings` (status = uploaded)
    │ 4. POST /api/analyze {recording_id} with the user's Supabase login token
    ▼
- Next.js server route (Vercel): checks login, forwards to the Space with the HF token
+ Next.js server route (Vercel): checks login, forwards to the analysis service with ANALYSIS_TOKEN
    ▼
- Analysis service (FastAPI in a Hugging Face Space)
+ Analysis service (FastAPI, its own Vercel project)
    │ 5. Check the token, download the file, ffmpeg → 16 kHz mono WAV
    │ 6. Run in parallel:
    │      a. Groq Whisper → words + start/end times (prompt seeded with fillers)
@@ -395,7 +395,7 @@ exercise_sessions (
 | **Thu 17** | Tonality call, save analyses and scores, scorecard screen (weakest highlighted, transcript with fillers, pitch line, agree taps, word choice card) | Record on your phone and get a full scorecard in under 30 seconds |
 | **Fri 18** | Focus week, exercise screen, the checks for one exercise per metric (R1, P1, M1, V2, T2), streak view | Do today's exercise, see pass or fail, streak shows 1 |
 | **Sat 19** | Progress screen, onboarding (5 words, mic check, baseline), error states (too short, noisy, upload failed), remaining exercises | Prashasti signs up fresh on her phone and gets through onboarding without help |
-| **Sun 20** | Deploy (Vercel Hobby plus the Hugging Face Space). Calibration: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds | Both of you use it on real phones; v1 done |
+| **Sun 20** | Deploy (both Vercel projects). Calibration: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds | Both of you use it on real phones; v1 done |
 
 **Cut line if the deadline is Fri 18:** keep Mon to Thu, merge Fri and Sat into one day with only R1, P1, M1, V2 and T2 and no progress chart, and deploy Friday night. Calibration moves to the following week.
 
@@ -421,7 +421,7 @@ Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 t
 |---|---|---|---|
 | Vercel Hobby (web app) | Free for non-commercial use | Fits | Fits while the app is free and non-commercial |
 | Supabase Free (login, database, files) | 500 MB database, 1 GB files, 2 projects; pauses after 7 days without activity | Fits for years (about 4 MB of data a month; audio is kept on devices, not here) | Database grows about 170 MB a month: drop pitch tracks older than 30 days to stay under 500 MB |
-| Hugging Face Space (analysis) | Free CPU Space; sleeps after 48 hours idle; first request after sleep is slow | Fits; daily use keeps it awake | One CPU handles about 1 analysis at a time; fine for a few at once, slow at peaks |
+| Vercel Hobby (analysis project) | Python functions, 500 MB per function; shares the Hobby account's monthly function limits with the web app (**verify** the numbers) | Fits | A cold start adds a few seconds to the first analysis after a quiet spell |
 
 **Bottom line:**
 
