@@ -164,3 +164,17 @@ def test_transcript_failure_keeps_the_copy_for_a_retry(run, tmp_path):
     assert "limit" in r.json()["detail"]
     assert store.row["status"] == "failed"
     assert PATH in store.files
+
+
+@needs_ffmpeg
+def test_a_bug_in_a_metric_marks_the_take_failed_and_keeps_the_copy(run, tmp_path):
+    def buggy(wav):
+        return 1 / 0
+
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=buggy)
+    assert r.status_code == 500
+    assert "went wrong" in r.json()["detail"]
+    assert store.row["status"] == "failed"
+    assert store.row["error"].startswith("analysis: ZeroDivisionError")
+    assert PATH in store.files

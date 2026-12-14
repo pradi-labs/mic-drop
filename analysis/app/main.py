@@ -113,6 +113,14 @@ def analyze(
         log.error("transcribe %s: %s", rid, e)
         _fail(store, rid, f"transcript: {e}")
         raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        # A bug in a metric. Say so on the row (never leave it in "processing") and keep the
+        # file so Retry works once it's fixed.
+        log.exception("analysis %s", rid)
+        _fail(store, rid, f"analysis: {type(e).__name__}: {e}"[:500])
+        raise HTTPException(
+            status_code=500, detail="Something went wrong while scoring. Try again."
+        )
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
     _delete(store, rid, path)
