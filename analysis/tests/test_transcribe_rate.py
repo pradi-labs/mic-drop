@@ -29,10 +29,36 @@ SAMPLE = {
 
 def test_parse_marks_fillers_and_counts_phrases_once():
     t = parse_response(SAMPLE)
-    assert [w.text for w in t.words if w.filler] == ["Um,", "so", "you", "know,"]
-    assert t.filler_count() == 3  # um, so, "you know"
-    assert len(t.spoken_words()) == 8
+    # "so I think" runs straight on, so that "so" is a real word, not a filler
+    assert [w.text for w in t.words if w.filler] == ["Um,", "you", "know,"]
+    assert t.filler_count() == 2  # um, "you know"
+    assert len(t.spoken_words()) == 9
     assert t.text.startswith("Um, so")
+
+
+def spoken(text_gaps):
+    """[(word, gap before)] -> parsed transcript, 0.2 s per word."""
+    words, t = [], 0.0
+    for text, gap in text_gaps:
+        t += gap
+        words.append({"word": text, "start": t, "end": t + 0.2})
+        t += 0.2
+    return parse_response({"text": "", "words": words})
+
+
+def test_so_and_like_are_fillers_only_in_filler_context():
+    cases = {
+        "comma after": ([("So,", 0), ("we", 0.05), ("left.", 0.05)], 1),
+        "pause after": ([("so", 0), ("we", 0.5), ("left.", 0.05)], 1),
+        "filler after": ([("so", 0), ("um", 0.05), ("yes.", 0.05)], 2),
+        "real word": ([("so", 0), ("the", 0.05), ("jump", 0.05), ("felt", 0.05), ("so", 0.05),
+                       ("big.", 0.05)], 0),
+        "like as a verb": ([("I", 0), ("like", 0.05), ("it.", 0.05)], 0),
+        "like with commas": ([("it", 0), ("was,", 0.05), ("like,", 0.05), ("huge.", 0.05)], 1),
+        "last word": ([("and", 0), ("so", 0.05)], 0),
+    }  # fmt: skip
+    for name, (text_gaps, n) in cases.items():
+        assert spoken(text_gaps).filler_count() == n, name
 
 
 def test_parse_tolerates_missing_words_and_blank_tokens():
@@ -97,7 +123,7 @@ def test_transcribe_sends_the_right_request(tmp_path):
     wav = tmp_path / "a.wav"
     wav.write_bytes(b"RIFF")
     t = transcribe(wav, api_key="test-key", client=fake_client(json=SAMPLE))
-    assert t.filler_count() == 3
+    assert t.filler_count() == 2
 
 
 def test_transcribe_rate_limit_message(tmp_path):
