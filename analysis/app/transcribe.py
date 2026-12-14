@@ -17,12 +17,16 @@ MODEL = "whisper-large-v3-turbo"
 PROMPT = "Umm, so, uh, I was like, you know, thinking... hmm, basically, I mean, achha, toh."
 TIMEOUT_S = 45.0
 
-# Plan 1.4, Pause. "like" and "so" are counted every time in v1, even as real words
-# ("I like it"); the hand-check in #16 decides whether that's too noisy.
+# Plan 1.4, Pause.
 FILLER_WORDS = {
     "um", "umm", "ummm", "uh", "uhh", "er", "erm", "ah", "ahh", "hmm", "hmmm", "mm",
-    "like", "so", "basically", "actually", "na", "matlab", "toh", "achha", "acha",
+    "basically", "actually", "na", "matlab", "toh", "achha", "acha",
 }  # fmt: skip
+# Also real words ("so big", "I like it"): fillers only when a comma, a pause or another
+# filler follows them ("So, um...", "it was, like, huge"). Plan 1.4 counted them every time;
+# a test run showed "so the jump did not feel so big" scoring as 2 fillers.
+CONTEXT_FILLERS = {"so", "like"}
+CONTEXT_PAUSE_S = 0.3
 FILLER_PHRASES = [("you", "know"), ("i", "mean")]
 
 
@@ -73,10 +77,22 @@ def mark_fillers(words: list[Word]) -> None:
             group += 1
             i += 2
             continue
-        if words[i].norm in FILLER_WORDS:
+        if words[i].norm in FILLER_WORDS or _context_filler(words, i):
             words[i].filler, words[i].filler_group = True, group
             group += 1
         i += 1
+
+
+def _context_filler(words: list[Word], i: int) -> bool:
+    w = words[i]
+    if w.norm not in CONTEXT_FILLERS:
+        return False
+    if w.text.endswith((",", "...", "\u2026")):
+        return True
+    if i + 1 == len(words):
+        return False
+    nxt = words[i + 1]
+    return nxt.start - w.end >= CONTEXT_PAUSE_S or nxt.norm in FILLER_WORDS
 
 
 def parse_response(data: dict) -> Transcript:
