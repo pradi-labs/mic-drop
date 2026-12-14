@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Pages anyone can open without signing in.
 // /api routes check the session themselves and answer 401 in JSON, rather than a redirect
 // that fetch() would silently follow to the sign-in page.
-const PUBLIC_PATHS = ["/signin", "/auth", "/api"];
+// /scorecard/preview is example data for development; it's a 404 in production.
+const PUBLIC_PATHS = ["/signin", "/auth", "/api", "/scorecard/preview"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
