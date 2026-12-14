@@ -8,6 +8,7 @@ dependencies = [
     "httpx>=0.27",
     "imageio-ffmpeg>=0.5",
     "numpy>=2.0",
+    "praat-parselmouth>=0.4.5",
     "uvicorn[standard]>=0.32",
 ]
 
