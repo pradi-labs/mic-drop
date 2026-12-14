@@ -162,7 +162,9 @@ Source and reasoning: conversational English averages about 150 wpm (US National
 What, from word timestamps cross-checked against librosa's silence detection:
 
 - **Purposeful pauses**: silences of 500 ms or more that fall at a sentence or clause boundary (after `.`, `?`, `,` in the transcript).
-- **Fillers per minute**: um, uh, er, ah, hmm, like, so, basically, actually, you know, I mean, and Indian-English fillers (na, matlab, toh, achha). The workbook's p.10 point: fillers are sounds that fill silence a pause should fill.
+- **Fillers per minute**, two kinds counted together (the workbook's p.10 point: fillers fill silence a pause should fill), and shown apart on the scorecard:
+  - **Non-words**: hesitation sounds that are never real words (um, uh, er, ah, hmm). Every one counts.
+  - **Filler words**: real words a speaker leans on that add no meaning (so, like, right, okay, basically, actually, literally, you know, I mean, and Indian-English na, matlab, toh, achha). One "so," is normal speech; the same crutch again and again is the habit. So a filler word counts only once it's used as filler **3 or more times in one take** (rough estimate). So, like, right and okay are also ordinary words ("so big", "the right moment"), so they count as filler only before a comma, question mark, pause or another filler. The list lives in `analysis/app/transcribe.py` and is maintained there: add a word when hand-checks show people using it as filler.
 - **Dead air**: silences over 3 seconds.
 
 Score = 5 minus deductions (lowest 0):
