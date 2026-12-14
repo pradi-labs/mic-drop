@@ -62,12 +62,46 @@ def test_gap_after_a_filler_is_not_purposeful():
     assert len(found) == 1 and found[0]["purposeful"] is False
 
 
-def test_silences_filter_out_gaps_that_are_not_silent():
-    spec = [("one.", 0), ("two.", 0.8), ("three.", 0.8)]
-    t = transcript(spec)
-    assert len(pauses(t)) == 2
-    # Only the first gap (0.3 to 1.1 s) is really silent.
-    assert len(pauses(t, silences=[(0.3, 1.1)])) == 1
+def test_silences_find_pauses_whisper_stretched_over():
+    # Whisper stretched "one." over the silence after it, so there's no word gap at all.
+    t = parse_response(
+        {
+            "text": "one. two, three four",
+            "words": [
+                {"word": "one.", "start": 0.0, "end": 1.4},
+                {"word": "two,", "start": 1.4, "end": 1.8},
+                {"word": "three", "start": 1.8, "end": 2.9},
+                {"word": "four", "start": 2.9, "end": 3.2},
+            ],
+        }
+    )
+    assert pauses(t) == []
+    found = pauses(t, silences=[(0.4, 1.3), (2.1, 2.8)])
+    assert [(p["after_word"], p["purposeful"]) for p in found] == [(0, True), (2, False)]
+
+
+def test_a_word_stretched_back_over_a_silence_counts_as_after_it():
+    # "Then" really starts at 1.5 s; Whisper says 1.0 s, just before the silence.
+    t = parse_response(
+        {
+            "text": "done. Then go",
+            "words": [
+                {"word": "done.", "start": 0.0, "end": 0.6},
+                {"word": "Then", "start": 1.0, "end": 1.8},
+                {"word": "go", "start": 1.8, "end": 2.1},
+            ],
+        }
+    )
+    found = pauses(t, silences=[(1.05, 1.5)])
+    assert found == []  # under PAUSE_MIN_S
+    found = pauses(t, silences=[(1.05, 1.7)])
+    assert [(p["after_word"], p["purposeful"]) for p in found] == [(0, True)]
+
+
+def test_silences_outside_the_speech_or_too_short_are_not_pauses():
+    t = transcript([("one.", 0.5), ("two.", 0.1), ("three.", 0.1)])  # speech 0.5 to 1.6 s
+    lead_in, short, tail = (0.0, 0.5), (0.85, 1.05), (1.6, 3.0)
+    assert pauses(t, silences=[lead_in, short, tail]) == []
 
 
 def test_empty_transcript():
