@@ -24,7 +24,7 @@ from app.metrics.silence import silences
 from app.metrics.words import word_choice
 from app.transcribe import Transcript, transcribe
 
-ANALYZER_VERSION = "0.2.0"
+ANALYZER_VERSION = "0.3.0"
 MIN_SPEECH_S = 30.0  # plan 1.4: under this, "too short to score"
 # Plan 1.4: lowest score wins; ties go to the measured metrics in this order.
 TIE_ORDER = ["pause", "rate", "melody", "volume"]
@@ -70,7 +70,13 @@ def _transcript_json(t: Transcript) -> dict:
     return {
         "text": t.text,
         "words": [
-            {"text": w.text, "start": round(w.start, 2), "end": round(w.end, 2), "filler": w.filler}
+            {
+                "text": w.text,
+                "start": round(w.start, 2),
+                "end": round(w.end, 2),
+                "filler": w.filler,
+                "kind": w.kind,
+            }
             for w in t.words
         ],
     }

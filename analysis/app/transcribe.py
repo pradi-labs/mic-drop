@@ -17,17 +17,32 @@ MODEL = "whisper-large-v3-turbo"
 PROMPT = "Umm, so, uh, I was like, you know, thinking... hmm, basically, I mean, achha, toh."
 TIMEOUT_S = 45.0
 
-# Plan 1.4, Pause.
-FILLER_WORDS = {
+# Plan 1.4, Pause. Two kinds of filler, kept apart because they need different rules.
+#
+# Non-words: hesitation sounds that are never real words. Every one counts.
+NON_WORDS = {
     "um", "umm", "ummm", "uh", "uhh", "er", "erm", "ah", "ahh", "hmm", "hmmm", "mm",
-    "basically", "actually", "na", "matlab", "toh", "achha", "acha",
 }  # fmt: skip
-# Also real words ("so big", "I like it"): fillers only when a comma, a pause or another
-# filler follows them ("So, um...", "it was, like, huge"). Plan 1.4 counted them every time;
-# a test run showed "so the jump did not feel so big" scoring as 2 fillers.
-CONTEXT_FILLERS = {"so", "like"}
+#
+# Filler words: real words a speaker leans on that add no meaning to the sentence. One "so," is
+# normal speech; the same crutch again and again is the habit we score. So a filler word counts
+# only once it's used as filler FILLER_REPEAT_MIN or more times in one take (rough estimate,
+# calibrate on more takes). The lists below are THE filler-word list: add a word when
+# hand-checks show people using it as filler, and say which rule it needs.
+FILLER_REPEAT_MIN = 3
+# Filler in any position.
+FILLER_WORDS = {"basically", "actually", "literally", "na", "matlab", "toh", "achha", "acha"}
+# Also ordinary words ("so big", "I like it", "the right moment", "it's okay"): filler only
+# when a comma, question mark, pause or another filler follows them ("So, um...", "it was,
+# like, huge", "...figured out, right?", "Okay, so"). The #16 hand-check found "right" (9 times
+# across 10 clips) and "okay" (9 times in one) used this way.
+CONTEXT_FILLERS = {"so", "like", "right", "okay", "ok"}
 CONTEXT_PAUSE_S = 0.3
+CONTEXT_ENDINGS = (",", "?", "...", "\u2026")
 FILLER_PHRASES = [("you", "know"), ("i", "mean")]
+
+NON_WORD = "non_word"
+FILLER_WORD = "filler_word"
 
 
 class TranscribeError(Exception):
@@ -41,8 +56,10 @@ class Word:
     text: str  # as Whisper wrote it, punctuation included ("so,")
     start: float
     end: float
-    filler: bool = False
+    filler: bool = False  # counted: a non-word, or a filler word over FILLER_REPEAT_MIN
     filler_group: int | None = None  # "you know" = 2 words, 1 filler: both share a group
+    kind: str | None = None  # NON_WORD or FILLER_WORD, when counted
+    filler_key: str | None = None  # "so", "you know": what the filler-word count is kept under
 
     @property
     def norm(self) -> str:
@@ -56,7 +73,19 @@ class Transcript:
     segments: list[dict] = field(default_factory=list)
 
     def filler_count(self) -> int:
+        """Non-words plus filler words used as a habit."""
         return len({w.filler_group for w in self.words if w.filler})
+
+    def non_word_count(self) -> int:
+        return sum(1 for w in self.words if w.kind == NON_WORD)
+
+    def filler_word_counts(self) -> dict[str, int]:
+        """Each habitual filler word and how often it was used as filler, most first."""
+        groups: dict[str, set[int]] = {}
+        for w in self.words:
+            if w.kind == FILLER_WORD:
+                groups.setdefault(w.filler_key, set()).add(w.filler_group)
+        return dict(sorted(((k, len(g)) for k, g in groups.items()), key=lambda kv: -kv[1]))
 
     def spoken_words(self) -> list[Word]:
         return [w for w in self.words if not w.filler]
@@ -66,33 +95,50 @@ def normalize(token: str) -> str:
     return re.sub(r"[^\w']", "", token.lower())
 
 
+def _mark(words: list[Word], kind: str, key: str, group: int) -> None:
+    for w in words:
+        w.filler, w.filler_group, w.kind, w.filler_key = True, group, kind, key
+
+
 def mark_fillers(words: list[Word]) -> None:
     group = 0
     i = 0
     while i < len(words):
         pair = (words[i].norm, words[i + 1].norm) if i + 1 < len(words) else None
         if pair in FILLER_PHRASES:
-            for w in words[i : i + 2]:
-                w.filler, w.filler_group = True, group
+            _mark(words[i : i + 2], FILLER_WORD, " ".join(pair), group)
             group += 1
             i += 2
             continue
-        if words[i].norm in FILLER_WORDS or _context_filler(words, i):
-            words[i].filler, words[i].filler_group = True, group
+        if words[i].norm in NON_WORDS:
+            _mark([words[i]], NON_WORD, words[i].norm, group)
+            group += 1
+        elif words[i].norm in FILLER_WORDS or _context_filler(words, i):
+            _mark([words[i]], FILLER_WORD, words[i].norm, group)
             group += 1
         i += 1
+    # Filler words count only as a habit: drop the ones used fewer than FILLER_REPEAT_MIN times.
+    uses: dict[str, set[int]] = {}
+    for w in words:
+        if w.kind == FILLER_WORD:
+            uses.setdefault(w.filler_key, set()).add(w.filler_group)
+    for w in words:
+        if w.kind == FILLER_WORD and len(uses[w.filler_key]) < FILLER_REPEAT_MIN:
+            w.filler, w.filler_group, w.kind, w.filler_key = False, None, None, None
 
 
 def _context_filler(words: list[Word], i: int) -> bool:
     w = words[i]
     if w.norm not in CONTEXT_FILLERS:
         return False
-    if w.text.endswith((",", "...", "\u2026")):
+    if w.text.endswith(CONTEXT_ENDINGS):
         return True
     if i + 1 == len(words):
         return False
     nxt = words[i + 1]
-    return nxt.start - w.end >= CONTEXT_PAUSE_S or nxt.norm in FILLER_WORDS
+    return nxt.start - w.end >= CONTEXT_PAUSE_S or nxt.norm in (
+        NON_WORDS | FILLER_WORDS | CONTEXT_FILLERS
+    )
 
 
 def parse_response(data: dict) -> Transcript:

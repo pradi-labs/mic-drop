@@ -27,12 +27,14 @@ SAMPLE = {
 }
 
 
-def test_parse_marks_fillers_and_counts_phrases_once():
+def test_parse_marks_non_words_and_skips_a_one_off_filler_word():
     t = parse_response(SAMPLE)
-    # "so I think" runs straight on, so that "so" is a real word, not a filler
-    assert [w.text for w in t.words if w.filler] == ["Um,", "you", "know,"]
-    assert t.filler_count() == 2  # um, "you know"
-    assert len(t.spoken_words()) == 9
+    # "Um" is a non-word: always counted. "you know" once is normal speech, not a habit, and
+    # "so I think" runs straight on, so that "so" is a real word.
+    assert [w.text for w in t.words if w.filler] == ["Um,"]
+    assert t.filler_count() == 1 and t.non_word_count() == 1
+    assert t.filler_word_counts() == {}
+    assert len(t.spoken_words()) == 11
     assert t.text.startswith("Um, so")
 
 
@@ -46,19 +48,48 @@ def spoken(text_gaps):
     return parse_response({"text": "", "words": words})
 
 
-def test_so_and_like_are_fillers_only_in_filler_context():
+def habit(text_gaps, times=3):
+    """The same stretch said `times` times, a sentence apart."""
+    return [(w, gap if k or not n else 0.5) for n in range(times) for k, (w, gap) in
+            enumerate(text_gaps)]  # fmt: skip
+
+
+def test_context_fillers_count_only_in_filler_context():
+    # Each case repeated 3 times, so the habit threshold is met when the context is right.
     cases = {
-        "comma after": ([("So,", 0), ("we", 0.05), ("left.", 0.05)], 1),
-        "pause after": ([("so", 0), ("we", 0.5), ("left.", 0.05)], 1),
-        "filler after": ([("so", 0), ("um", 0.05), ("yes.", 0.05)], 2),
+        "comma after": ([("So,", 0), ("we", 0.05), ("left.", 0.05)], 3),
+        "pause after": ([("so", 0), ("we", 0.5), ("left.", 0.05)], 3),
+        "filler after": ([("so", 0), ("um", 0.05), ("yes.", 0.05)], 6),  # 3 so + 3 um
         "real word": ([("so", 0), ("the", 0.05), ("jump", 0.05), ("felt", 0.05), ("so", 0.05),
                        ("big.", 0.05)], 0),
         "like as a verb": ([("I", 0), ("like", 0.05), ("it.", 0.05)], 0),
-        "like with commas": ([("it", 0), ("was,", 0.05), ("like,", 0.05), ("huge.", 0.05)], 1),
+        "like with commas": ([("it", 0), ("was,", 0.05), ("like,", 0.05), ("huge.", 0.05)], 3),
+        "right as a tag": ([("figured", 0), ("out,", 0.05), ("right?", 0.05), ("Yes.", 0.05)], 3),
+        "the right moment": ([("the", 0), ("right", 0.05), ("moment.", 0.05)], 0),
+        "okay as a starter": ([("Okay,", 0), ("let's", 0.05), ("go.", 0.05)], 3),
+        "it's okay": ([("it's", 0), ("okay", 0.05), ("now.", 0.05)], 0),
         "last word": ([("and", 0), ("so", 0.05)], 0),
     }  # fmt: skip
     for name, (text_gaps, n) in cases.items():
-        assert spoken(text_gaps).filler_count() == n, name
+        assert spoken(habit(text_gaps)).filler_count() == n, name
+
+
+def test_filler_words_count_only_as_a_habit_non_words_always():
+    twice = spoken(habit([("So,", 0), ("we", 0.05), ("left.", 0.05)], times=2))
+    assert twice.filler_count() == 0  # 2 is under the threshold of 3
+    thrice = spoken(habit([("So,", 0), ("we", 0.05), ("left.", 0.05)], times=3))
+    assert thrice.filler_word_counts() == {"so": 3}
+    once = spoken([("Um,", 0), ("we", 0.05), ("left.", 0.05)])
+    assert once.filler_count() == 1 and once.non_word_count() == 1
+
+
+def test_each_filler_word_needs_its_own_habit():
+    # 2 "so," + 2 "like," = 4 filler-like words, but neither is a habit on its own.
+    t = spoken([("So,", 0), ("like,", 0.05), ("we", 0.05), ("So,", 0.5), ("like,", 0.05)])
+    assert t.filler_count() == 0
+    # "you know" three times is one habit of 3, counted once per use.
+    t = spoken(habit([("you", 0), ("know,", 0.05), ("it", 0.05), ("works.", 0.05)]))
+    assert t.filler_word_counts() == {"you know": 3} and t.filler_count() == 3
 
 
 def test_parse_tolerates_missing_words_and_blank_tokens():
@@ -123,7 +154,7 @@ def test_transcribe_sends_the_right_request(tmp_path):
     wav = tmp_path / "a.wav"
     wav.write_bytes(b"RIFF")
     t = transcribe(wav, api_key="test-key", client=fake_client(json=SAMPLE))
-    assert t.filler_count() == 2
+    assert t.filler_count() == 1
 
 
 def test_transcribe_rate_limit_message(tmp_path):

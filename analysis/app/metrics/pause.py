@@ -111,6 +111,8 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
         "score": max(0, 5 - sum(deductions.values())),
         "fillers": t.filler_count(),
         "fillers_per_min": round(fillers_pm, 1),
+        "non_words": t.non_word_count(),  # um, uh...
+        "filler_word_counts": t.filler_word_counts(),  # habits only: {"so": 7, "like": 3}
         "filler_words": [i for i, w in enumerate(t.words) if w.filler],
         "purposeful_per_min": round(purposeful_pm, 1),
         "mid_clause_share": round(mid_share, 2),
