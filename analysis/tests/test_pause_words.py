@@ -141,3 +141,27 @@ def test_half_the_pauses_mid_clause_is_not_penalised():
     r = pause(transcript(spec))
     assert r["mid_clause_share"] == 0.5
     assert r["deductions"]["placement"] == 0
+
+
+def test_pauses_right_after_fillers_are_hesitation():
+    # 3 "um, [pause]" in about 20 s: hesitation, not mid-clause, and over 2 a minute.
+    spec = []
+    for _ in range(3):
+        spec += [
+            ("I", 0.1),
+            ("think", 0.1),
+            ("um,", 0.1),
+            ("we", 0.8),
+            ("should", 0.1),
+            ("go.", 0.1),
+        ]
+        spec += [("word", 0.1)] * 15
+    r = pause(transcript(spec))
+    assert r["hesitations_per_min"] > 2
+    assert r["mid_clause_share"] == 0
+    assert r["deductions"]["hesitation"] == 1
+
+
+def test_clean_speech_has_no_hesitation_deduction():
+    r = pause(transcript(sentences(20)))
+    assert r["hesitations_per_min"] == 0 and r["deductions"]["hesitation"] == 0
