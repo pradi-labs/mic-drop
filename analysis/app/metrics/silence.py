@@ -20,6 +20,9 @@ BELOW_SPEECH_DB = 10.0  # silence is always at least this far under speech level
 FLOOR_PERCENTILE = 10
 SPEECH_PERCENTILE = 90
 BRIDGE_S = 0.05  # a voiced blip shorter than this inside a silence (a click) doesn't break it
+# Speech must stand this far above the room to tell pauses apart. Clean #16 takes: 21 to 28 dB.
+# A cafe-level hiss (speech 7 dB over it on the monotone take) is below this: "can't tell", not "no pauses".
+MIN_CONTRAST_DB = 10.0
 
 
 def read_wav(path: Path) -> tuple[np.ndarray, int]:
@@ -38,6 +41,17 @@ def frame_db(samples: np.ndarray, rate: int) -> np.ndarray:
         return np.array([], dtype=np.float32)
     rms = np.sqrt(np.mean(samples[: frames * n].reshape(frames, n) ** 2, axis=1))
     return 20 * np.log10(np.maximum(rms, 1e-6))
+
+
+def contrast_db(db: np.ndarray) -> float:
+    """Speech level minus the room's noise floor."""
+    return float(np.percentile(db, SPEECH_PERCENTILE) - np.percentile(db, FLOOR_PERCENTILE))
+
+
+def separable(db: np.ndarray) -> bool:
+    """Is speech loud enough above the room to find silences? False in a noisy room, and in
+    nonstop speech with no quiet moment at all."""
+    return db.size > 0 and contrast_db(db) >= MIN_CONTRAST_DB
 
 
 def threshold_db(db: np.ndarray) -> float:
@@ -67,10 +81,14 @@ def silent_runs(db: np.ndarray, threshold: float, min_s: float) -> list[tuple[fl
     ]
 
 
-def silences(wav: Path, min_s: float = 0.25) -> list[tuple[float, float]]:
-    """Silent stretches of min_s or longer: [(start_s, end_s)], in order."""
+def silences(wav: Path, min_s: float = 0.25) -> list[tuple[float, float]] | None:
+    """Silent stretches of min_s or longer: [(start_s, end_s)], in order.
+
+    None when silence can't be told apart from speech (see separable()): callers fall back
+    (Pause to gaps between words) instead of reading it as "no pauses at all".
+    """
     samples, rate = read_wav(wav)
     db = frame_db(samples, rate)
-    if db.size == 0:
-        return []
+    if not separable(db):
+        return None
     return silent_runs(db, threshold_db(db), min_s)

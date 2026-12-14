@@ -1,9 +1,9 @@
 """Mic Drop analysis service.
 
-Day 2 (#6): /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the
-real duration, saves it, and deletes the temporary copy. Transcript, features and scores land on
-Wed 16 (docs/plan.md section 1.7). The browser never calls this directly: the Next.js route
-/api/analyze forwards requests and adds ANALYSIS_TOKEN, so the Space can stay private.
+/analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the real
+duration, runs the analysis pipeline (#13) and returns its result, then deletes the temporary
+copy. Saving analyses and scores is Thursday (docs/plan.md section 1.7). The browser never calls
+this directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
 """
 
 import hmac
@@ -11,6 +11,7 @@ import logging
 import os
 import tempfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -18,9 +19,10 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from app.audio import AudioError, to_wav, wav_duration
+from app.pipeline import ANALYZER_VERSION, analyze_wav
 from app.store import Store, StoreError, store_from_env
+from app.transcribe import TranscribeError
 
-ANALYZER_VERSION = "0.0.2"
 # Shortest take worth converting. The app asks for 30 s; this only stops empty files.
 MIN_AUDIO_SECONDS = 1.0
 
@@ -48,6 +50,13 @@ def get_store() -> Store:
         raise HTTPException(status_code=503, detail="The analysis service isn't set up yet.")
 
 
+Analyzer = Callable[[Path], dict]
+
+
+def get_analyzer() -> Analyzer:
+    return analyze_wav
+
+
 class AnalyzeRequest(BaseModel):
     recording_id: str
 
@@ -58,7 +67,11 @@ def health() -> dict:
 
 
 @app.post("/analyze", dependencies=[Depends(require_token)])
-def analyze(req: AnalyzeRequest, store: Annotated[Store, Depends(get_store)]) -> dict:
+def analyze(
+    req: AnalyzeRequest,
+    store: Annotated[Store, Depends(get_store)],
+    analyzer: Annotated[Analyzer, Depends(get_analyzer)],
+) -> dict:
     try:
         rid = str(uuid.UUID(req.recording_id))
     except ValueError:
@@ -90,30 +103,44 @@ def analyze(req: AnalyzeRequest, store: Annotated[Store, Depends(get_store)]) ->
         raise HTTPException(status_code=502, detail="Couldn't fetch your take. Try again.")
 
     try:
-        duration = _measure(data, Path(path).suffix)
+        duration, analysis = _process(data, Path(path).suffix, analyzer)
     except AudioError as e:
         _fail(store, rid, str(e))
         _delete(store, rid, path)  # a file we can't read won't read on a retry either
         raise HTTPException(status_code=422, detail="Couldn't read this recording.")
+    except TranscribeError as e:
+        # Keep the file: Groq may be back (or have quota again) on a retry.
+        log.error("transcribe %s: %s", rid, e)
+        _fail(store, rid, f"transcript: {e}")
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        # A bug in a metric. Say so on the row (never leave it in "processing") and keep the
+        # file so Retry works once it's fixed.
+        log.exception("analysis %s", rid)
+        _fail(store, rid, f"analysis: {type(e).__name__}: {e}"[:500])
+        raise HTTPException(
+            status_code=500, detail="Something went wrong while scoring. Try again."
+        )
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
     _delete(store, rid, path)
-    return _result(rid, round(duration, 2))
+    return {**_result(rid, round(duration, 2)), "analysis": analysis}
 
 
-def _measure(data: bytes, suffix: str) -> float:
+def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]:
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / f"in{suffix or '.bin'}"
         dst = Path(d) / "audio.wav"
         src.write_bytes(data)
         to_wav(src, dst)
         duration = wav_duration(dst)
-    if duration < MIN_AUDIO_SECONDS:
-        raise AudioError("the recording is empty")
-    return duration
+        if duration < MIN_AUDIO_SECONDS:
+            raise AudioError("the recording is empty")
+        return duration, analyzer(dst)
 
 
 def _result(rid: str, duration) -> dict:
+    # Until Thursday saves analyses and scores, a take that's already done returns only this.
     return {
         "recording_id": rid,
         "status": "done",
