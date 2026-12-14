@@ -61,7 +61,6 @@ def test_signal_modules_plug_in_and_a_broken_one_is_contained(tmp_path, monkeypa
     melody.melody = lambda wav: {"score": 1, "spread": 1.5}
     volume = types.ModuleType("app.metrics.volume")
     volume.volume = lambda wav: 1 / 0
-    volume.silences = lambda wav: []
     monkeypatch.setitem(sys.modules, "app.metrics.melody", melody)
     monkeypatch.setitem(sys.modules, "app.metrics.volume", volume)
 
@@ -69,7 +68,7 @@ def test_signal_modules_plug_in_and_a_broken_one_is_contained(tmp_path, monkeypa
     assert r["metrics"]["melody"]["score"] == 1
     assert r["metrics"]["volume"]["status"] == "failed"
     assert r["weakest"] == "melody"
-    # silences() returned no silent stretches, so no word gap counts as a pause
+    # The test WAV is all silence, so it has no silent stretch between words: no pauses
     assert r["metrics"]["pause"]["pauses"] == []
 
 

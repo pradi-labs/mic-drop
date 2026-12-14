@@ -7,7 +7,8 @@ Contract for the signal modules (#14, #15). Each takes the WAV path and returns 
 "score" key (0 to 5, or None), plus whatever numbers explain it:
   app.metrics.melody.melody(wav: Path) -> dict
   app.metrics.volume.volume(wav: Path) -> dict          (may add a "checks" list)
-  app.metrics.volume.silences(wav: Path) -> list[tuple[float, float]]
+Silent stretches come from app.metrics.silence.silences(wav), for Pause here and for Volume's
+phrase ends.
 Until a module exists its metric reports {"score": None, "status": "not built yet"}.
 """
 
@@ -19,10 +20,11 @@ from pathlib import Path
 from app.audio import wav_duration
 from app.metrics.pause import pause
 from app.metrics.rate import rate
+from app.metrics.silence import silences
 from app.metrics.words import word_choice
 from app.transcribe import Transcript, transcribe
 
-ANALYZER_VERSION = "0.1.0"
+ANALYZER_VERSION = "0.2.0"
 MIN_SPEECH_S = 30.0  # plan 1.4: under this, "too short to score"
 # Plan 1.4: lowest score wins; ties go to the measured metrics in this order.
 TIE_ORDER = ["pause", "rate", "melody", "volume"]
@@ -49,13 +51,10 @@ def _run_signal(fn, wav: Path) -> dict:
 
 
 def _silences(wav: Path) -> list[tuple[float, float]] | None:
-    fn = _optional("app.metrics.volume", "silences")
-    if fn is None:
-        return None
     try:
-        return fn(wav)
+        return silences(wav)
     except Exception:
-        log.exception("silences failed")
+        log.exception("silences failed")  # Pause falls back to word gaps
         return None
 
 
@@ -87,7 +86,7 @@ def analyze_wav(wav: Path, transcriber=transcribe) -> dict:
         volume_future = pool.submit(_run_signal, volume_fn, wav)
         silences_future = pool.submit(_silences, wav)
         t = t_future.result()
-        melody_r, volume_r, silences = (
+        melody_r, volume_r, quiet = (
             melody_future.result(),
             volume_future.result(),
             silences_future.result(),
@@ -109,7 +108,7 @@ def analyze_wav(wav: Path, transcriber=transcribe) -> dict:
 
     metrics = {
         "rate": rate_r,
-        "pause": pause(t, silences),
+        "pause": pause(t, quiet),
         "melody": melody_r,
         "volume": volume_r,
     }
