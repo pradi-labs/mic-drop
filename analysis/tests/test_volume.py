@@ -130,3 +130,20 @@ def test_end_drop_bands(drop, points):
 )
 def test_variety_bands(sd, points):
     assert variety_points(sd) == points
+
+
+def test_noisy_room_is_not_judged(tmp_path):
+    # Speech only about 7 dB above loud room noise (a cafe): no score, and say why.
+    path = tmp_path / "cafe.wav"
+    speech(path, steady(db=-25.0))
+    with wave.open(str(path), "rb") as w:
+        data = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768
+    noisy = data + np.random.default_rng(1).normal(0, 10 ** (-32 / 20), data.size)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(noisy, -1, 1) * 32767).astype(np.int16).tobytes())
+    r = volume(path)
+    assert r["score"] is None
+    assert r["status"] == "too noisy to judge"

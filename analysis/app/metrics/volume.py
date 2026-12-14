@@ -21,7 +21,14 @@ from pathlib import Path
 
 import numpy as np
 
-from app.metrics.silence import FRAME_S, frame_db, read_wav, silent_runs, threshold_db
+from app.metrics.silence import (
+    FRAME_S,
+    frame_db,
+    read_wav,
+    separable,
+    silent_runs,
+    threshold_db,
+)
 
 PHRASE_GAP_S = 0.25  # a silence this long ends a phrase (same as Pause's shortest silence)
 MIN_PHRASE_S = 0.8  # shorter "phrases" (a lone "yes", a cough) have no ending to judge
@@ -121,6 +128,10 @@ def volume(wav: Path) -> dict:
     """{"score", "end_drop_db", "variety_db", "phrases", "median_dbfs", "checks"} or score None."""
     loud, samples = loudness(wav)
     checks = recording_checks(loud, samples)
+    # In a noisy room (speech too close to the room's level) phrase ends can't be found, and
+    # "too few phrases" would blame the speaker. Same test Pause uses via silences().
+    if not separable(loud.db):
+        return {"score": None, "status": "too noisy to judge", "checks": checks}
     phrases = loud.phrases()
     if len(phrases) < MIN_PHRASES:
         return {"score": None, "status": "too few phrases", "checks": checks}
