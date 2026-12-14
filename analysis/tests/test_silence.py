@@ -43,5 +43,11 @@ def test_works_in_a_noisy_room(tmp_path):
     assert len(silences(wav, min_s=0.5)) == 1
 
 
-def test_no_silence_in_continuous_speech(tmp_path):
-    assert silences(write(tmp_path / "a.wav", [(3, 0.3)])) == []
+def test_no_quiet_moment_at_all_means_cant_tell(tmp_path):
+    assert silences(write(tmp_path / "a.wav", [(3, 0.3)])) is None
+
+
+def test_a_room_too_noisy_to_tell_returns_none(tmp_path):
+    # Speech about 7 dB over the hiss (amplitude 0.03 tone vs -40 dBFS noise)
+    wav = write(tmp_path / "a.wav", [(1, 0.03), (0.8, 0), (1, 0.03), (0.8, 0), (1, 0.03)], -40)
+    assert silences(wav) is None
