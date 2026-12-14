@@ -132,3 +132,12 @@ def test_variety_is_lower_for_repetitive_speech():
     v = word_choice(transcript([(w, 0.05) for w in varied]))["variety"]
     r = word_choice(transcript([(w, 0.05) for w in repetitive]))["variety"]
     assert v == 1.0 and r < 0.2
+
+
+def test_half_the_pauses_mid_clause_is_not_penalised():
+    # 2 pauses: one after a full stop, one mid-phrase (50%, under the 60% cut-off).
+    spec = [("I", 0), ("went", 0.1), ("to", 0.1), ("the", 0.8), ("shop.", 0.1), ("Then", 0.8),
+            ("we", 0.1), ("left.", 0.1)]  # fmt: skip
+    r = pause(transcript(spec))
+    assert r["mid_clause_share"] == 0.5
+    assert r["deductions"]["placement"] == 0

@@ -24,7 +24,10 @@ FILLER_DEDUCTION_MAX = 3
 # (purposeful pauses per minute lower bound, deduction): 4 or more / 2 to 4 / fewer than 2
 PURPOSEFUL_DEDUCTIONS = [(4, 0), (2, 1)]
 PURPOSEFUL_DEDUCTION_MAX = 2
-MID_CLAUSE_SHARE = 0.30
+# Whisper punctuates mostly sentence ends, so many clause-break pauses read as mid-clause: clean
+# #16 takes ran 26% to 58% (and the filler-heavy one 20%). Only clearly broken phrasing loses the
+# point. Rough estimate.
+MID_CLAUSE_SHARE = 0.60
 DEAD_AIR_MAX = 2
 
 
