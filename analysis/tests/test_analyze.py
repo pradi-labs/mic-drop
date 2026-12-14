@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, get_store
+from app.main import app, get_analyzer, get_store
 from app.store import StoreError
+from app.transcribe import TranscribeError
 
 RID = "0b6a3c1e-8d2f-4c55-9a51-2f6e7c1d9b10"
 USER = "6f0c2c4e-1111-4222-8333-944455556666"
@@ -57,13 +58,18 @@ def row(**kw) -> dict:
             "duration_s": 36.4, **kw}  # fmt: skip
 
 
+def fake_analyzer(wav):
+    return {"analyzer_version": "test", "metrics": {}, "weakest": None}
+
+
 @pytest.fixture
 def run(monkeypatch):
     monkeypatch.setenv("ANALYSIS_TOKEN", "secret")
     client = TestClient(app)
 
-    def _run(store, recording_id=RID):
+    def _run(store, recording_id=RID, analyzer=None):
         app.dependency_overrides[get_store] = lambda: store
+        app.dependency_overrides[get_analyzer] = lambda: analyzer or fake_analyzer
         try:
             return client.post("/analyze", json={"recording_id": recording_id}, headers=HEADERS)
         finally:
@@ -137,3 +143,24 @@ def test_no_supabase_config_is_503(run, monkeypatch):
     client = TestClient(app)
     r = client.post("/analyze", json={"recording_id": RID}, headers=HEADERS)
     assert r.status_code == 503
+
+
+@needs_ffmpeg
+def test_returns_the_analysis(run, tmp_path):
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store)
+    assert r.status_code == 200
+    assert r.json()["analysis"]["analyzer_version"] == "test"
+
+
+@needs_ffmpeg
+def test_transcript_failure_keeps_the_copy_for_a_retry(run, tmp_path):
+    def broken(wav):
+        raise TranscribeError("The free transcription limit is used up for now.", 429)
+
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=broken)
+    assert r.status_code == 503
+    assert "limit" in r.json()["detail"]
+    assert store.row["status"] == "failed"
+    assert PATH in store.files
