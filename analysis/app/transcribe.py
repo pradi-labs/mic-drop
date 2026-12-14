@@ -135,6 +135,9 @@ def transcribe(
         raise TranscribeError("Transcription took too long. Try again.") from e
     except httpx.HTTPError as e:
         raise TranscribeError("Couldn't reach the transcription service.") from e
+    finally:
+        if client is None:
+            http.close()  # ours, not the caller's: don't leak a connection pool per call
     if r.status_code == 429:
         wait = r.headers.get("retry-after")
         hint = f" Try again in {wait} s." if wait else " Try again later."
