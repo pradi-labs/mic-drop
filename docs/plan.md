@@ -174,6 +174,7 @@ Score = 5 minus deductions (lowest 0):
 | Fillers: 2 or fewer per min / 2 to 4 / 4 to 7 / more than 7 | 0 / −1 / −2 / −3 |
 | Purposeful pauses: 4 or more per min / 2 to 4 / fewer than 2 | 0 / −1 / −2 |
 | More than 60% of long pauses mid-clause, or more than 2 dead-air gaps | −1 |
+| Hesitation: more than 2 pauses a minute right after a filler ("um, ... [pause]"); these don't count as mid-clause | −1 |
 
 Source and reasoning: 250 to 300 ms is the usual research cut-off for a pause (De Jong and Bosker 2013, verify). The 500 ms "purposeful" line and all the filler bands are **rough estimates**.
 
