@@ -40,6 +40,15 @@ CONTEXT_FILLERS = {"so", "like", "right", "okay", "ok"}
 CONTEXT_PAUSE_S = 0.3
 CONTEXT_ENDINGS = (",", "?", "...", "\u2026")
 FILLER_PHRASES = [("you", "know"), ("i", "mean")]
+# One habit, two spellings: count them under one key so "Okay, ... ok, ... okay," reaches 3.
+FILLER_SPELLINGS = {"ok": "okay", "acha": "achha"}
+# "right?" / "okay?" tagged onto a statement is filler ("...figured out, right?"); in a real
+# question ("Is that right?", "Was I right?") it's the answer being checked, not filler.
+QUESTION_STARTS = {
+    "is", "was", "are", "am", "were", "isn't", "wasn't", "aren't", "that's", "do", "does",
+    "did", "can", "could", "would", "will", "should",
+}  # fmt: skip
+SENTENCE_ENDS = (".", "?", "!")
 
 NON_WORD = "non_word"
 FILLER_WORD = "filler_word"
@@ -114,7 +123,8 @@ def mark_fillers(words: list[Word]) -> None:
             _mark([words[i]], NON_WORD, words[i].norm, group)
             group += 1
         elif words[i].norm in FILLER_WORDS or _context_filler(words, i):
-            _mark([words[i]], FILLER_WORD, words[i].norm, group)
+            key = FILLER_SPELLINGS.get(words[i].norm, words[i].norm)
+            _mark([words[i]], FILLER_WORD, key, group)
             group += 1
         i += 1
     # Filler words count only as a habit: drop the ones used fewer than FILLER_REPEAT_MIN times.
@@ -131,14 +141,23 @@ def _context_filler(words: list[Word], i: int) -> bool:
     w = words[i]
     if w.norm not in CONTEXT_FILLERS:
         return False
+    if w.text.endswith("?") and w.norm in ("right", "okay", "ok") and _in_real_question(words, i):
+        return False
     if w.text.endswith(CONTEXT_ENDINGS):
         return True
     if i + 1 == len(words):
         return False
     nxt = words[i + 1]
-    return nxt.start - w.end >= CONTEXT_PAUSE_S or nxt.norm in (
-        NON_WORDS | FILLER_WORDS | CONTEXT_FILLERS
-    )
+    # Not CONTEXT_FILLERS: "do it like so" is not filler ("Okay, so" is caught by its comma).
+    return nxt.start - w.end >= CONTEXT_PAUSE_S or nxt.norm in (NON_WORDS | FILLER_WORDS)
+
+
+def _in_real_question(words: list[Word], i: int) -> bool:
+    """True when the sentence ending at words[i] opens like a question (is, was, are...)."""
+    start = i
+    while start > 0 and not words[start - 1].text.endswith(SENTENCE_ENDS):
+        start -= 1
+    return start < i and words[start].norm in QUESTION_STARTS
 
 
 def parse_response(data: dict) -> Transcript:
