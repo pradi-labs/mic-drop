@@ -161,7 +161,7 @@ Source and reasoning: conversational English averages about 150 wpm (US National
 
 What, from word timestamps cross-checked against librosa's silence detection:
 
-- **Purposeful pauses**: silences of 500 ms or more that fall at a sentence or clause boundary (after `.`, `?`, `,` in the transcript).
+- **Purposeful pauses**: silences of 800 ms or more that fall at a sentence or clause boundary (after `.`, `?`, `,` in the transcript). Shorter silences are speech rhythm, not a pause: picked by ear on a real take, where 0.73 s sounded like rhythm and 0.81 s like a pause. A gap right after a filler counts as hesitation from 500 ms.
 - **Fillers per minute**, two kinds counted together (the workbook's p.10 point: fillers fill silence a pause should fill), and shown apart on the scorecard:
   - **Non-words**: hesitation sounds that are never real words (um, uh, er, ah, hmm). Every one counts.
   - **Filler words**: real words a speaker leans on that add no meaning (so, like, right, okay, basically, actually, literally, you know, I mean, and Indian-English na, matlab, toh, achha). One "so," is normal speech; the same crutch again and again is the habit. So a filler word counts only once it's used as filler **3 or more times in one take** (rough estimate). So, like, right and okay are also ordinary words ("so big", "the right moment"), so they count as filler only before a comma, question mark, pause or another filler. The list lives in `analysis/app/transcribe.py` and is maintained there: add a word when hand-checks show people using it as filler.
@@ -172,11 +172,11 @@ Score = 5 minus deductions (lowest 0):
 | Check | Deduction |
 |---|---|
 | Fillers: 2 or fewer per min / 2 to 4 / 4 to 7 / more than 7 | 0 / −1 / −2 / −3 |
-| Purposeful pauses: 4 or more per min / 2 to 4 / fewer than 2 | 0 / −1 / −2 |
-| More than 60% of long pauses mid-clause, or more than 2 dead-air gaps | −1 |
+| Purposeful pauses: 2.5 or more per min / 1.2 to 2.5 / under 1.2 | 0 / −1 / −2 |
+| More than 60% of long pauses mid-clause (with 4 or more pauses), or more than 2 dead-air gaps | −1 |
 | Hesitation: more than 2 pauses a minute right after a filler ("um, ... [pause]"); these don't count as mid-clause | −1 |
 
-Source and reasoning: 250 to 300 ms is the usual research cut-off for a pause (De Jong and Bosker 2013, verify). The 500 ms "purposeful" line and all the filler bands are **rough estimates**.
+Source and reasoning: 250 to 300 ms is the usual research cut-off for a pause (De Jong and Bosker 2013, verify). The 800 ms pause line and all the filler bands are **rough estimates**.
 
 Big caveat: **Whisper tends to leave out "um" and "uh".** Seeding Whisper's prompt with fillers ("Umm, so, uh, I was like...") makes it keep more of them, but it can also make it invent words. Day 3 includes checking 10 clips by hand. If filler counts are unreliable, v1 scores Pause on the pause checks only and shows fillers as "beta".
 

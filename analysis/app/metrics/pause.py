@@ -11,23 +11,36 @@ Score = 5 minus deductions, lowest 0.
 
 from app.transcribe import Transcript, Word
 
-PAUSE_MIN_S = 0.5  # a "long pause"; under this is ordinary speech rhythm (rough estimate)
+PAUSE_MIN_S = 0.8  # a pause a listener notices: picked by ear on a real take (0.73 s was rhythm, 0.81 s a pause)
+# A gap right after a filler ("um, ...") counts from here: it's the speaker searching, and that
+# reads as hesitation well before it would as a chosen pause. Filler-heavy #16 take: 4.4 a minute
+# at 0.5 s, none at 0.8 s.
+HESITATION_MIN_S = 0.5
 DEAD_AIR_S = 3.0
 # Whisper also stretches words backwards over a silence: a word "starting" this close before a
 # silence was really said after it (rough estimate from the #16 clips).
 STRETCH_S = 0.15
+# A word takes at least this long to say: about 40 ms a letter, never under 0.1 s. A word that
+# starts later than this before a silence wasn't finished before it ("more and more ... boring.",
+# where Whisper starts "boring." 0.09 s before the silence). Rough estimate from a real take.
+SAY_S_PER_LETTER = 0.04
+SAY_MIN_S = 0.10
 BOUNDARY_PUNCT = (".", "?", "!", ",", ";", ":")
 
 # (fillers per minute upper bound, deduction): 2 or fewer / 2 to 4 / 4 to 7 / more than 7
 FILLER_DEDUCTIONS = [(2, 0), (4, 1), (7, 2)]
 FILLER_DEDUCTION_MAX = 3
-# (purposeful pauses per minute lower bound, deduction): 4 or more / 2 to 4 / fewer than 2
-PURPOSEFUL_DEDUCTIONS = [(4, 0), (2, 1)]
+# (purposeful pauses per minute lower bound, deduction): 2.5 or more / 1.2 to 2.5 / under 1.2.
+# At the 0.8 s cutoff clean takes run 3.4 to 9.4 a minute (#16 clips and a real take); the
+# fast read with almost no pauses 0 to 0.9. Rough estimate.
+PURPOSEFUL_DEDUCTIONS = [(2.5, 0), (1.2, 1)]
 PURPOSEFUL_DEDUCTION_MAX = 2
 # Whisper punctuates mostly sentence ends, so many clause-break pauses read as mid-clause: clean
 # #16 takes ran 26% to 58% (and the filler-heavy one 20%). Only clearly broken phrasing loses the
 # point. Rough estimate.
 MID_CLAUSE_SHARE = 0.60
+# The share means nothing on a handful of pauses: 2 pauses, 2 mid-phrase is 100%.
+PLACEMENT_MIN_PAUSES = 4
 # Hesitation: a pause right after a filler ("um, ... [pause]"), the speaker searching for words.
 # Kept out of the mid-clause share and scored on its own. Clean #16 takes had almost none, the
 # filler-heavy one about 5 a minute. Rough estimate.
@@ -57,22 +70,48 @@ def _from_silences(t: Transcript, silences: list[tuple[float, float]]) -> list[d
     for s_start, s_end in silences:
         # Only silence between words: not the lead-in before the first word or after the last.
         start, end = max(s_start, first), min(s_end, last)
-        if end - start < PAUSE_MIN_S:
+        if end - start < HESITATION_MIN_S:
             continue
         # The word said before it: the last one starting before the silence (its end may be
         # stretched over the silence, and the next word's start back over it).
         i = max((k for k, w in enumerate(t.words) if w.start < start - STRETCH_S), default=None)
         if i is None or i == len(t.words) - 1:
             continue
-        found.append(_pause(start, end, i, t.words[i]))
+        i = _snap_to_boundary(t.words, i, start, end)
+        if _long_enough(end - start, t.words[i]):
+            found.append(_pause(start, end, i, t.words[i]))
     return found
+
+
+def _long_enough(length: float, before: Word) -> bool:
+    return length >= (HESITATION_MIN_S if before.filler else PAUSE_MIN_S)
+
+
+def _snap_to_boundary(words: list[Word], i: int, start: float, end: float) -> int:
+    """Move a pause one word over when the sentence or clause really ends there.
+
+    Whisper stretches words across a silence, so "And I mean it. [pause] I" can read as a pause
+    after "mean" (the short "it." starts within STRETCH_S of the silence), and "first-hand. The
+    [pause] first" as one after "The" (stretched back over it). Of 11 mid-phrase pauses on a real
+    take, 6 were these. The neighbour wins only if it ends a clause, was said before the silence
+    began, and the word after it runs past the silence's end."""
+    if _at_boundary(words[i]):
+        return i
+    for j in (i + 1, i - 1):
+        if not 0 <= j < len(words) - 1 or not _at_boundary(words[j]):
+            continue
+        letters = sum(c.isalpha() for c in words[j].text)
+        said_by = words[j].start + max(SAY_MIN_S, SAY_S_PER_LETTER * letters)
+        if said_by <= start and words[j + 1].end >= end:
+            return j
+    return i
 
 
 def _from_word_gaps(t: Transcript) -> list[dict]:
     return [
         _pause(a.end, b.start, i, a)
         for i, (a, b) in enumerate(zip(t.words, t.words[1:], strict=False))
-        if b.start - a.end >= PAUSE_MIN_S
+        if _long_enough(b.start - a.end, a)
     ]
 
 
@@ -115,7 +154,10 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
     deductions = {
         "fillers": _filler_deduction(fillers_pm),
         "purposeful": _purposeful_deduction(purposeful_pm),
-        "placement": 1 if (mid_share > MID_CLAUSE_SHARE or len(dead_air) > DEAD_AIR_MAX) else 0,
+        "placement": 1
+        if (mid_share > MID_CLAUSE_SHARE and len(found) >= PLACEMENT_MIN_PAUSES)
+        or len(dead_air) > DEAD_AIR_MAX
+        else 0,
         "hesitation": 1 if hesitation_pm > HESITATION_PER_MIN else 0,
     }
     return {
