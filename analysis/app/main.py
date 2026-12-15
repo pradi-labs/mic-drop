@@ -1,7 +1,7 @@
 """Mic Drop analysis service.
 
 /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the real
-duration, runs the analysis pipeline (#13), saves the `analyses` row and the `scores` rows (#22),
+duration, runs the analysis pipeline (#13, with the prompt and 5 words for Tonality, #23), saves the `analyses` row and the `scores` rows (#22),
 marks the take done and only then deletes the temporary copy. The browser never calls this
 directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
 """
@@ -51,7 +51,7 @@ def get_store() -> Store:
         raise HTTPException(status_code=503, detail="The analysis service isn't set up yet.")
 
 
-Analyzer = Callable[[Path], dict]
+Analyzer = Callable[..., dict]  # analyze_wav(wav, context=...)
 
 
 def get_analyzer() -> Analyzer:
@@ -108,7 +108,7 @@ def analyze(
         raise HTTPException(status_code=502, detail="Couldn't fetch your take. Try again.")
 
     try:
-        duration, analysis = _process(data, Path(path).suffix, analyzer)
+        duration, analysis = _process(data, Path(path).suffix, analyzer, _context(store, rec))
     except AudioError as e:
         if not _fail(store, rid, str(e)):
             return _done(store, rid)
@@ -145,7 +145,16 @@ def analyze(
     return {**_result(rid, round(duration, 2)), "analysis": analysis_row, "scores": score_rows}
 
 
-def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]:
+def _context(store: Store, rec: dict) -> dict:
+    """The prompt and 5 words for Tonality. Missing context only makes the judge less informed."""
+    try:
+        return store.get_context(rec["user_id"], rec.get("prompt_id"))
+    except StoreError as e:
+        log.warning("context %s: %s", rec["id"], e)
+        return {}
+
+
+def _process(data: bytes, suffix: str, analyzer: Analyzer, context: dict) -> tuple[float, dict]:
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / f"in{suffix or '.bin'}"
         dst = Path(d) / "audio.wav"
@@ -154,7 +163,7 @@ def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]
         duration = wav_duration(dst)
         if duration < MIN_AUDIO_SECONDS:
             raise AudioError("the recording is empty")
-        return duration, analyzer(dst)
+        return duration, analyzer(dst, context=context)
 
 
 def _result(rid: str, duration) -> dict:

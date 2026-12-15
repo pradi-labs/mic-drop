@@ -52,8 +52,8 @@ def to_rows(recording_id: str, user_id: str, result: dict) -> tuple[dict, list[d
                 "score": score,
                 "value": m.get(key) if key else None,
                 "basis": "judgement" if metric == "tonality" else "measured",
-                # Tonality is Thursday's #23; until then its row says so instead of being missing.
-                "detail": m or ({"status": "not built yet"} if metric == "tonality" else {}),
+                # A metric the pipeline didn't return still gets a row that says why.
+                "detail": m if metric in metrics else {"status": "not built yet"},
             }
         )
     return analysis, scores

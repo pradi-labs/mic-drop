@@ -29,6 +29,7 @@ class Store(Protocol):
     def delete(self, path: str) -> None: ...
     def save_results(self, analysis: dict, scores: list[dict]) -> None: ...
     def get_results(self, recording_id: str) -> dict: ...
+    def get_context(self, user_id: str, prompt_id: str | None) -> dict: ...
 
 
 class SupabaseStore:
@@ -50,7 +51,7 @@ class SupabaseStore:
             "/rest/v1/recordings",
             params={
                 "id": f"eq.{recording_id}",
-                "select": "id,user_id,tmp_audio_path,status,duration_s",
+                "select": "id,user_id,tmp_audio_path,status,duration_s,prompt_id",
             },
         )
         rows = self._check(r, "reading the recording").json()
@@ -96,6 +97,21 @@ class SupabaseStore:
                 headers=merge,
             )
             self._check(r, "saving the scores")
+
+    def get_context(self, user_id: str, prompt_id: str | None) -> dict:
+        """For the Tonality judge: the prompt's text and the speaker's 5 words."""
+        r = self._http.get(
+            "/rest/v1/profiles", params={"id": f"eq.{user_id}", "select": "five_words"}
+        )
+        rows = self._check(r, "reading the profile").json()
+        context = {"five_words": (rows[0].get("five_words") or []) if rows else [], "prompt": None}
+        if prompt_id:
+            r = self._http.get(
+                "/rest/v1/prompts", params={"id": f"eq.{prompt_id}", "select": "text"}
+            )
+            rows = self._check(r, "reading the prompt").json()
+            context["prompt"] = rows[0]["text"] if rows else None
+        return context
 
     def get_results(self, recording_id: str) -> dict:
         rid = {"recording_id": f"eq.{recording_id}"}
