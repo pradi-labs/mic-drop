@@ -43,6 +43,7 @@ def to_rows(recording_id: str, user_id: str, result: dict) -> tuple[dict, list[d
     for metric in METRICS:
         m = melody if metric == "melody" else dict(metrics.get(metric) or {})
         score = m.pop("score", None)
+        m.pop("checks", None)  # recording checks live once, in analyses.features.checks
         key = VALUE_KEYS.get(metric)
         scores.append(
             {

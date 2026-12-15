@@ -210,6 +210,8 @@ def test_saves_one_analysis_and_five_scores(run, tmp_path):
     assert s["pause"]["value"] == 1.5 and s["pause"]["detail"]["deductions"] == {"fillers": 1}
     assert s["melody"]["value"] == 2.6 and "track" not in s["melody"]["detail"]
     assert s["volume"]["score"] is None and s["volume"]["detail"]["status"] == "too noisy to judge"
+    assert "checks" not in s["volume"]["detail"]  # saved once, in features.checks
+    assert a["features"]["checks"] == []
     assert s["tonality"]["basis"] == "judgement" and s["tonality"]["score"] is None
     assert all(v["basis"] == "measured" for m, v in s.items() if m != "tonality")
     assert r.json()["scores"] == list(s.values())

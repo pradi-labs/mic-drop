@@ -28,7 +28,7 @@ log = logging.getLogger("analysis")
 CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Free plan, plan 1.8. Each model has its own daily limit, so the fallback is a second budget.
 MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
-TIMEOUT_S = 25.0
+TIMEOUT_S = 8.0  # per model; calls take about 1 s, and both must fit the 30 s budget (#24)
 MAX_COMPLETION_TOKENS = 3000  # gpt-oss reasons before it answers; the reasoning counts here
 
 UPSPEAK_RISE_ST = 2.0  # plan 1.4: a statement "ends on a rise" at +2 semitones or more
