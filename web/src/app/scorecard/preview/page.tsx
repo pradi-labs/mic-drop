@@ -9,7 +9,7 @@ import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice
 // design's example. Words and pitch are made up (./sample).
 // /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
 // The shape the Tonality judge saves (#23); the words match the made-up transcript.
-// ?state=tonality (Tonality weakest) | judge-failed
+// ?state=tonality (Tonality weakest) | judge-failed | noscores (done, nothing saved)
 const TONALITY = {
   reasons: [
     { quote: "What I'm actually proud of is a checkout we rebuilt", why: "Your pitch rose 2.8 semitones at the end, so a proud claim sounds like a question." },
@@ -79,7 +79,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   return (
     <ScorecardView
       recordedAt="2026-12-14T09:30:00Z"
-      rows={state === "short" ? [] : rows}
+      rows={state === "short" || state === "noscores" ? [] : rows}
       features={features}
       previousOverall={2.2}
       pitchTrack={samplePitchTrack}

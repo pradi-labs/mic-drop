@@ -46,6 +46,11 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
   });
 
   if (features?.too_short) return <TooShort date={date} />;
+  // Done, but nothing saved: takes analysed before results were saved (#22, 15 Dec).
+  if (rows.length === 0) return <NoScores date={date} />;
+
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const isToday = day(new Date(recordedAt)) === day(new Date());
 
   const byMetric = new Map(rows.map((r) => [r.metric, r]));
   const weakest = weakestMetric(rows, features);
@@ -62,7 +67,7 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
       <TopBar date={date} />
 
       <div className="flex items-end justify-between gap-3 pt-3 pb-4">
-        <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">Today’s take</h1>
+        <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">{isToday ? "Today’s take" : "Your take"}</h1>
         {total != null && (
           <p className="flex items-baseline gap-1.5" aria-label={`Overall ${total} out of 5`}>
             <span className="tabular font-display text-[22px] font-medium leading-none">{total}</span>
@@ -260,7 +265,7 @@ function MetricRow({
                   {value} · <Basis />
                 </>
               ) : (
-                unscoredReason(row ?? { metric } as ScoreRow)
+                unscoredReason(row)
               )}
             </p>
           )}
@@ -329,6 +334,24 @@ function WeakestCard({ row, readOnly, slot }: { row: ScoreRow; readOnly?: boolea
       </p>
       <Votes scoreId={row.id} metricLabel={LABEL[m]} initial={row.user_agrees} readOnly={readOnly} />
     </section>
+  );
+}
+
+function NoScores({ date }: { date: string }) {
+  return (
+    <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
+      <TopBar date={date} />
+      <div className="flex flex-1 flex-col justify-center gap-4">
+        <p className="font-voice text-[30px] italic leading-[1.15]">No scorecard for this one.</p>
+        <p className="text-[15px] leading-normal text-ink-2">
+          This take was analysed before scorecards were saved, so there are no scores to show. Record a new one to get your
+          full scorecard.
+        </p>
+        <Link href="/record" className="mt-2 flex h-[52px] items-center justify-center rounded-full bg-ink text-[15px] font-medium text-on-ink">
+          Record a new take
+        </Link>
+      </div>
+    </main>
   );
 }
 
