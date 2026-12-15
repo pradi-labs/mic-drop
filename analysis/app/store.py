@@ -25,6 +25,8 @@ class Store(Protocol):
     def update_recording(self, recording_id: str, fields: dict) -> None: ...
     def download(self, path: str) -> bytes: ...
     def delete(self, path: str) -> None: ...
+    def save_results(self, analysis: dict, scores: list[dict]) -> None: ...
+    def get_results(self, recording_id: str) -> dict: ...
 
 
 class SupabaseStore:
@@ -68,6 +70,38 @@ class SupabaseStore:
     def delete(self, path: str) -> None:
         r = self._http.request("DELETE", f"/storage/v1/object/{BUCKET}", json={"prefixes": [path]})
         self._check(r, "deleting the audio")
+
+    def save_results(self, analysis: dict, scores: list[dict]) -> None:
+        """Upsert, so a retry overwrites instead of duplicating (scores are unique per metric)."""
+        merge = {"Prefer": "resolution=merge-duplicates,return=minimal"}
+        r = self._http.post(
+            "/rest/v1/analyses",
+            params={"on_conflict": "recording_id"},
+            json=analysis,
+            headers=merge,
+        )
+        self._check(r, "saving the analysis")
+        if scores:
+            r = self._http.post(
+                "/rest/v1/scores",
+                params={"on_conflict": "recording_id,metric"},
+                json=scores,
+                headers=merge,
+            )
+            self._check(r, "saving the scores")
+
+    def get_results(self, recording_id: str) -> dict:
+        rid = {"recording_id": f"eq.{recording_id}"}
+        a = self._http.get("/rest/v1/analyses", params={**rid, "select": "*"})
+        s = self._http.get(
+            "/rest/v1/scores",
+            params={**rid, "select": "metric,score,value,basis,detail,user_agrees"},
+        )
+        rows = self._check(a, "reading the analysis").json()
+        return {
+            "analysis": rows[0] if rows else None,
+            "scores": self._check(s, "reading the scores").json(),
+        }
 
 
 def store_from_env() -> Store:

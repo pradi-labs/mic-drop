@@ -1,9 +1,9 @@
 """Mic Drop analysis service.
 
 /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the real
-duration, runs the analysis pipeline (#13) and returns its result, then deletes the temporary
-copy. Saving analyses and scores is Thursday (docs/plan.md section 1.7). The browser never calls
-this directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
+duration, runs the analysis pipeline (#13), saves the `analyses` row and the `scores` rows (#22),
+marks the take done and only then deletes the temporary copy. The browser never calls this
+directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
 """
 
 import hmac
@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from app.audio import AudioError, to_wav, wav_duration
 from app.pipeline import ANALYZER_VERSION, analyze_wav
+from app.results import to_rows
 from app.store import Store, StoreError, store_from_env
 from app.transcribe import TranscribeError
 
@@ -79,7 +80,7 @@ def analyze(
 
     rec = _load(store, rid)
     if rec["status"] == "done":
-        return _result(rid, rec["duration_s"])
+        return {**_result(rid, rec["duration_s"]), **_saved(store, rid)}
     # "processing" is not refused: if the service died mid-run the row would be stuck there.
 
     path = rec.get("tmp_audio_path")
@@ -122,9 +123,18 @@ def analyze(
             status_code=500, detail="Something went wrong while scoring. Try again."
         )
 
+    analysis_row, score_rows = to_rows(rid, rec["user_id"], analysis)
+    try:
+        store.save_results(analysis_row, score_rows)
+    except StoreError as e:
+        # Keep the file: saving may work on a retry, and the take isn't done until it's saved.
+        log.error("save %s: %s", rid, e)
+        _fail(store, rid, "couldn't save the result")
+        raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
+
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
     _delete(store, rid, path)
-    return {**_result(rid, round(duration, 2)), "analysis": analysis}
+    return {**_result(rid, round(duration, 2)), "analysis": analysis_row, "scores": score_rows}
 
 
 def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]:
@@ -140,13 +150,21 @@ def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]
 
 
 def _result(rid: str, duration) -> dict:
-    # Until Thursday saves analyses and scores, a take that's already done returns only this.
     return {
         "recording_id": rid,
         "status": "done",
         "duration_s": float(duration) if duration is not None else None,
         "analyzer_version": ANALYZER_VERSION,
     }
+
+
+def _saved(store: Store, rid: str) -> dict:
+    """A take that's already done: the saved rows, same shape as a fresh run returns."""
+    try:
+        return store.get_results(rid)
+    except StoreError as e:
+        log.error("read results %s: %s", rid, e)
+        raise HTTPException(status_code=502, detail="Couldn't reach the database. Try again.")
 
 
 def _load(store: Store, rid: str) -> dict:

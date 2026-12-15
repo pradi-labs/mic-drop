@@ -20,11 +20,15 @@ needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg
 
 
 class FakeStore:
-    def __init__(self, row: dict | None, files: dict[str, bytes], fail_download=False):
+    def __init__(self, row: dict | None, files: dict[str, bytes], fail_download=False,
+                 fail_save=False):  # fmt: skip
         self.row = row
         self.files = files
         self.fail_download = fail_download
+        self.fail_save = fail_save
         self.updates: list[dict] = []
+        self.analyses: dict[str, dict] = {}
+        self.scores: dict[tuple[str, str], dict] = {}
 
     def get_recording(self, recording_id):
         return dict(self.row) if self.row and self.row["id"] == recording_id else None
@@ -40,6 +44,19 @@ class FakeStore:
 
     def delete(self, path):
         self.files.pop(path, None)
+
+    def save_results(self, analysis, scores):
+        if self.fail_save:
+            raise StoreError("boom")
+        self.analyses[analysis["recording_id"]] = analysis  # upserts, like Supabase
+        for s in scores:
+            self.scores[(s["recording_id"], s["metric"])] = s
+
+    def get_results(self, recording_id):
+        return {
+            "analysis": self.analyses.get(recording_id),
+            "scores": [s for (r, _), s in self.scores.items() if r == recording_id],
+        }
 
 
 def clip(tmp_path: Path, seconds: float, ext: str = "m4a") -> bytes:
@@ -59,7 +76,28 @@ def row(**kw) -> dict:
 
 
 def fake_analyzer(wav):
-    return {"analyzer_version": "test", "metrics": {}, "weakest": None}
+    return {
+        "analyzer_version": "test",
+        "duration_s": 3.0,
+        "speaking_s": 40.0,
+        "transcript": {"text": "hi", "words": [{"text": "hi", "start": 0, "end": 0.2,
+                                                 "filler": False, "kind": None}]},
+        "word_choice": {"hedges": 0},
+        "checks": [],
+        "too_short": False,
+        "metrics": {
+            "rate": {"score": 5, "wpm": 150, "words": 100},
+            "pause": {"score": 4, "fillers_per_min": 1.5, "deductions": {"fillers": 1}},
+            "melody": {"score": 3, "spread": 2.6, "track": [0.1, 0.2, None]},
+            "volume": {"score": None, "status": "too noisy to judge", "checks": []},
+        },
+        "weakest": "melody",
+    }  # fmt: skip
+
+
+def too_short_analyzer(wav):
+    r = fake_analyzer(wav)
+    return {**r, "speaking_s": 4.0, "too_short": True, "metrics": {}, "weakest": None}
 
 
 @pytest.fixture
@@ -95,9 +133,13 @@ def test_measures_duration_and_deletes_the_copy(run, tmp_path, ext):
 
 def test_already_done_returns_saved_result(run):
     store = FakeStore(row(status="done", duration_s=61.2, tmp_audio_path=None), {})
+    store.save_results({"recording_id": RID, "features": {"weakest": "rate"}},
+                       [{"recording_id": RID, "metric": "rate", "score": 2}])  # fmt: skip
     r = run(store)
     assert r.status_code == 200
     assert r.json()["duration_s"] == 61.2
+    assert r.json()["analysis"]["features"]["weakest"] == "rate"
+    assert r.json()["scores"][0]["score"] == 2
     assert store.updates == []
 
 
@@ -146,11 +188,58 @@ def test_no_supabase_config_is_503(run, monkeypatch):
 
 
 @needs_ffmpeg
-def test_returns_the_analysis(run, tmp_path):
+def test_saves_one_analysis_and_five_scores(run, tmp_path):
     store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
     r = run(store)
     assert r.status_code == 200
-    assert r.json()["analysis"]["analyzer_version"] == "test"
+    a = store.analyses[RID]
+    assert a["user_id"] == USER and a["analyzer_version"] == "test"
+    assert a["transcript"]["words"][0]["kind"] is None
+    assert a["pitch_track"] == [0.1, 0.2, None]  # moved out of melody's detail
+    assert a["features"]["weakest"] == "melody" and a["features"]["too_short"] is False
+    assert "metrics" not in a["features"]
+    s = {m: v for (_, m), v in store.scores.items()}
+    assert set(s) == {"rate", "pause", "melody", "volume", "tonality"}
+    assert (s["rate"]["score"], s["rate"]["value"]) == (5, 150)
+    assert s["pause"]["value"] == 1.5 and s["pause"]["detail"]["deductions"] == {"fillers": 1}
+    assert s["melody"]["value"] == 2.6 and "track" not in s["melody"]["detail"]
+    assert s["volume"]["score"] is None and s["volume"]["detail"]["status"] == "too noisy to judge"
+    assert s["tonality"]["basis"] == "judgement" and s["tonality"]["score"] is None
+    assert all(v["basis"] == "measured" for m, v in s.items() if m != "tonality")
+    assert r.json()["scores"] == list(s.values())
+    assert store.row["status"] == "done" and PATH not in store.files
+
+
+@needs_ffmpeg
+def test_running_a_take_again_changes_nothing(run, tmp_path):
+    data = clip(tmp_path, 3.0)
+    store = FakeStore(row(), {PATH: data})
+    run(store)
+    first = (dict(store.analyses), dict(store.scores))
+    store.row.update(status="failed", tmp_audio_path=PATH)  # e.g. Retry after a late failure
+    store.files[PATH] = data
+    run(store)
+    assert (store.analyses, store.scores) == first and len(store.scores) == 5
+
+
+@needs_ffmpeg
+def test_save_failure_keeps_the_copy_and_isnt_done(run, tmp_path):
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)}, fail_save=True)
+    r = run(store)
+    assert r.status_code == 502
+    assert store.row["status"] == "failed" and store.row["error"] == "couldn't save the result"
+    assert PATH in store.files and store.row["tmp_audio_path"] == PATH
+
+
+@needs_ffmpeg
+def test_too_short_saves_the_transcript_and_no_scores(run, tmp_path):
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=too_short_analyzer)
+    assert r.status_code == 200
+    assert store.analyses[RID]["features"]["too_short"] is True
+    assert store.analyses[RID]["transcript"]["text"] == "hi"
+    assert store.scores == {} and r.json()["scores"] == []
+    assert store.row["status"] == "done"
 
 
 @needs_ffmpeg
