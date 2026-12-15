@@ -214,3 +214,13 @@ def test_a_real_mid_phrase_pause_stays_put():
                     ("boring.", 62.48, 63.64), ("Not", 64.76, 64.98)])  # fmt: skip
     [p] = pauses(t, silences=[(62.57, 63.4)])
     assert t.words[p["after_word"]].text == "more" and not p["purposeful"]
+
+
+def test_a_pause_after_a_filler_stays_hesitation_even_when_whisper_stretched_the_filler():
+    # Prashasti's #38 review: "I mean it. um [silence] I think", with "um" stretched over the
+    # silence. It used to snap back to "it.": dropped at 0.6 s, purposeful at 0.9 s.
+    t = _stretched([("I", 0.0, 0.1), ("mean", 0.1, 0.3), ("it.", 0.3, 0.5), ("um", 0.6, 1.9),
+                    ("I", 1.9, 2.0), ("think", 2.0, 2.3)])  # fmt: skip
+    for silence in [(0.9, 1.5), (0.9, 1.8)]:
+        [p] = pauses(t, silences=[silence])
+        assert t.words[p["after_word"]].text == "um" and p["hesitation"] and not p["purposeful"]

@@ -95,7 +95,8 @@ def _snap_to_boundary(words: list[Word], i: int, start: float, end: float) -> in
     [pause] first" as one after "The" (stretched back over it). Of 11 mid-phrase pauses on a real
     take, 6 were these. The neighbour wins only if it ends a clause, was said before the silence
     began, and the word after it runs past the silence's end."""
-    if _at_boundary(words[i]):
+    # A pause right after a filler is hesitation wherever Whisper stretched the filler: never moved.
+    if _at_boundary(words[i]) or words[i].filler:
         return i
     for j in (i + 1, i - 1):
         if not 0 <= j < len(words) - 1 or not _at_boundary(words[j]):
