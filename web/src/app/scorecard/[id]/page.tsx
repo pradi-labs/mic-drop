@@ -6,7 +6,7 @@ import { overall, type Features, type ScoreRow } from "@/lib/scorecard/model";
 import type { Transcript } from "@/lib/scorecard/words";
 import { ScorecardView } from "./ScorecardView";
 import { RefreshUntilDone } from "./RefreshUntilDone";
-import { Failed, Waiting } from "@/app/record/submit";
+import { Failed } from "@/app/record/submit";
 import { fromRowError } from "@/lib/analysis/failure";
 
 // Scorecard for one take: /scorecard/[id]. ui-spec → Core screens → Scorecard.
@@ -74,30 +74,34 @@ async function previousTakeOverall(
   return overall((data ?? []) as ScoreRow[]);
 }
 
-// Not scored yet: the Record screen normally waits for the result itself, so this is for a
-// take opened from a link while it's still scoring (refreshes until done) or one that failed.
+// Not scored yet. The Record screen normally waits for the result itself, so this is a take
+// opened from a link: still scoring (refreshes, gives up after two minutes), sent but never
+// analysed, or failed. None of them is a dead end: each says what to do and links Home.
 function NotReady({ status, error }: { status: string | null; error: string | null }) {
-  if (status === "failed") {
-    return (
-      <Failed
-        failure={{ ...fromRowError(error), retry: false, rerecord: false }}
-        actions={
-          <>
-            <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
-              Retry from Home
-            </Link>
-            <Link href="/record" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
-              Re-record instead
-            </Link>
-          </>
-        }
-      />
-    );
-  }
+  if (status === "processing") return <RefreshUntilDone />;
+  const failure =
+    status === "failed"
+      ? { ...fromRowError(error), retry: false, rerecord: false }
+      : {
+          // "uploaded": sent, but the analysis never ran (e.g. Cancel before it started).
+          title: "Not scored yet.",
+          body: "This take was sent but hasn’t been analysed. Your recording is safe on this phone. Analyse it from Home.",
+          retry: false,
+          rerecord: false,
+        };
   return (
-    <>
-      <RefreshUntilDone />
-      <Waiting phase="analysing" />
-    </>
+    <Failed
+      failure={failure}
+      actions={
+        <>
+          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
+            {status === "failed" ? "Retry from Home" : "Analyse it from Home"}
+          </Link>
+          <Link href="/record" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+            Re-record instead
+          </Link>
+        </>
+      }
+    />
   );
 }

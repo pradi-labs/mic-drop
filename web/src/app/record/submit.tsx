@@ -58,11 +58,15 @@ export function useSubmit(take: Take, savedOnDevice: boolean): Submit {
         setMessage("Stopped waiting. Your take is saved on this phone, and its scorecard shows up on Home if it finishes.");
         return;
       }
+      // 501, or the 503 "isn't set up" from our route or the service. A 503 from transcription
+      // (limit used up) is a real failure.
       if (err.step === "analyze" && (err.status === 501 || err.status === 503) && /switched on|set up/i.test(err.message)) {
         setPhase("off");
         setMessage("Uploaded. Scoring isn't switched on yet, so there's no scorecard for this one.");
         return;
       }
+      // The server's copy is gone: Retry has to send it again (the upload and row are upserts).
+      if (err.status === 410) uploaded.current = false;
       setPhase("failed");
       setMessage(err.message);
       setFailure(fromSubmit(err.step, err.status, err.message));
@@ -134,10 +138,15 @@ export function Waiting({ phase, onCancel }: { phase: "uploading" | "analysing" 
             </svg>
             Slow network or a busy server. Your recording is saved on this phone.
           </div>
-          {onCancel && (
+          {onCancel ? (
             <button type="button" onClick={onCancel} className="flex h-[52px] w-full items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
               Cancel, keep the recording
             </button>
+          ) : (
+            // Opened from a link (the scorecard page): nothing to cancel, but never a dead end.
+            <Link href="/" className="flex h-[52px] w-full items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+              Back to Home
+            </Link>
           )}
         </div>
       ) : (

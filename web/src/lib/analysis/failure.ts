@@ -36,7 +36,7 @@ const OFFLINE: Failure = {
   rerecord: false,
 };
 
-const SLOW: Failure = {
+export const SLOW: Failure = {
   title: "That took too long.",
   body: `Slow network or a busy server. ${SAFE}`,
   retry: true,
@@ -65,6 +65,13 @@ const UPLOAD: Failure = {
   rerecord: false,
 };
 
+const NOT_FOUND: Failure = {
+  title: "Couldn’t find this take.",
+  body: "It isn’t on the server any more, so it can’t be scored. Record a new one.",
+  retry: false,
+  rerecord: true,
+};
+
 const GONE: Failure = {
   title: "Couldn’t score this one.",
   body: "The copy we were sent is gone. Tap Retry to send it again.",
@@ -72,15 +79,18 @@ const GONE: Failure = {
   rerecord: true,
 };
 
+// `status` is the analysis service's own (the /api/analyze route passes it through), so the
+// kind of failure comes from the status first; words only split the 503s and 422s.
 export function fromSubmit(step: string, status: number | undefined, message: string): Failure {
   const m = message.toLowerCase();
   if (step === "auth" || status === 401) return SIGNED_OUT;
   if (step === "upload" || step === "row") return UPLOAD;
-  if (m.includes("no connection")) return OFFLINE;
+  if (status === undefined && m.includes("no connection")) return OFFLINE;
+  if (status === 404 || status === 400) return NOT_FOUND; // not this user's, or a bad id
+  if (status === 410) return GONE;
+  if (status === 422) return m.includes("wrong place") ? NOT_FOUND : UNREADABLE;
   if (m.includes("transcription limit")) return LIMIT;
   if (status === 504 || m.includes("too long")) return SLOW;
-  if (status === 410 || m.includes("is gone")) return GONE;
-  if (m.includes("couldn't read this recording") || m.includes("couldn’t read this recording")) return UNREADABLE;
   return OURS;
 }
 
@@ -89,8 +99,11 @@ export function fromSubmit(step: string, status: number | undefined, message: st
 export function fromRowError(error: string | null | undefined): Failure {
   const e = (error ?? "").toLowerCase();
   if (e.includes("transcription limit")) return LIMIT;
+  // Before the "transcript:" prefix: "transcript: Transcription took too long" is SLOW, as it
+  // read while waiting.
+  if (e.includes("too long") || e.includes("timed out") || e.includes("timeout")) return SLOW;
   if (e.startsWith("transcript:") || e.startsWith("analysis:") || e.includes("save") || e.includes("download")) return OURS;
-  if (e.includes("bad audio path")) return GONE;
+  if (e.includes("bad audio path")) return NOT_FOUND;
   if (e) return UNREADABLE; // anything else comes from reading the audio
   return OURS;
 }

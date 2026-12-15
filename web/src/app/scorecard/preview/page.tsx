@@ -38,7 +38,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "failed") return <Failed failure={fromRowError("analysis: ValueError: boom")} />;
   if (state === "limit") return <Failed failure={fromRowError("transcript: The free transcription limit is used up for now.")} />;
   if (state === "offline") return <Failed failure={fromSubmit("analyze", undefined, "No connection. Your take is still on this device.")} />;
-  if (state === "unreadable") return <Failed failure={fromSubmit("analyze", 502, "Couldn't read this recording.")} />;
+  if (state === "unreadable") return <Failed failure={fromSubmit("analyze", 422, "Couldn't read this recording.")} />;
   let rows: ScoreRow[] = [
     row("rate", 2, 100),
     row("pause", 4, 0, samplePauseDetail),
