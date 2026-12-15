@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { overall, type Features, type ScoreRow } from "@/lib/scorecard/model";
 import type { Transcript } from "@/lib/scorecard/words";
 import { ScorecardView } from "./ScorecardView";
+import { RefreshUntilDone } from "./RefreshUntilDone";
+import { Failed } from "@/app/record/submit";
+import { fromRowError } from "@/lib/analysis/failure";
 
 // Scorecard for one take: /scorecard/[id]. ui-spec → Core screens → Scorecard.
 // Reads `scores` and `analyses`; row-level security already limits both to the owner.
@@ -26,13 +29,13 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: recording } = await supabase
     .from("recordings")
-    .select("id, status, created_at")
+    .select("id, status, created_at, error")
     .eq("id", id)
     .maybeSingle();
   if (!recording) notFound();
 
   if (recording.status !== "done") {
-    return <NotReady status={recording.status} />;
+    return <NotReady status={recording.status} error={recording.error} />;
   }
 
   const [{ data: scores }, { data: analysis }, previousOverall] = await Promise.all([
@@ -71,22 +74,34 @@ async function previousTakeOverall(
   return overall((data ?? []) as ScoreRow[]);
 }
 
-// The waiting and failed screens are #27; until then, say where the take is.
-function NotReady({ status }: { status: string | null }) {
-  const failed = status === "failed";
+// Not scored yet. The Record screen normally waits for the result itself, so this is a take
+// opened from a link: still scoring (refreshes, gives up after two minutes), sent but never
+// analysed, or failed. None of them is a dead end: each says what to do and links Home.
+function NotReady({ status, error }: { status: string | null; error: string | null }) {
+  if (status === "processing") return <RefreshUntilDone />;
+  const failure =
+    status === "failed"
+      ? { ...fromRowError(error), retry: false, rerecord: false }
+      : {
+          // "uploaded": sent, but the analysis never ran (e.g. Cancel before it started).
+          title: "Not scored yet.",
+          body: "This take was sent but hasn’t been analysed. Your recording is safe on this phone. Analyse it from Home.",
+          retry: false,
+          rerecord: false,
+        };
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-4 px-6">
-      <p className="font-voice text-[30px] italic leading-[1.15]">
-        {failed ? "Couldn’t score this one." : "Still listening back..."}
-      </p>
-      <p className="text-[15px] leading-normal text-ink-2">
-        {failed
-          ? "Your recording is still on this device. Try it again from Home."
-          : "Scores usually take under 30 seconds. Check back in a moment."}
-      </p>
-      <Link href="/" className="mt-2 flex h-[52px] items-center justify-center rounded-full bg-ink text-[15px] font-medium text-on-ink">
-        Back to Home
-      </Link>
-    </main>
+    <Failed
+      failure={failure}
+      actions={
+        <>
+          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
+            {status === "failed" ? "Retry from Home" : "Analyse it from Home"}
+          </Link>
+          <Link href="/record" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+            Re-record instead
+          </Link>
+        </>
+      }
+    />
   );
 }

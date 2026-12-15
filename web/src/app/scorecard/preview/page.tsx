@@ -2,12 +2,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { Features, ScoreRow } from "@/lib/scorecard/model";
 import { ScorecardView } from "../[id]/ScorecardView";
+import { Failed, Waiting } from "@/app/record/submit";
+import { fromRowError, fromSubmit } from "@/lib/analysis/failure";
 import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice } from "./sample";
 
 // Development only: the scorecard with example rows, until a real take is saved (#22).
 // Measured numbers are the analyzer's on the #16 "monotone" clip; the tonality reason is the
 // design's example. Words and pitch are made up (./sample).
 // /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
+// Waiting and failure screens (#27): ?state=waiting | uploading | failed | limit | offline | unreadable
 export default function Preview(props: PageProps<"/scorecard/preview">) {
   if (process.env.NODE_ENV === "production") notFound();
   return (
@@ -31,6 +34,11 @@ function row(metric: ScoreRow["metric"], score: number | null, value: number | n
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = (await searchParams).state;
+  if (state === "waiting" || state === "uploading") return <Waiting phase={state === "waiting" ? "analysing" : "uploading"} />;
+  if (state === "failed") return <Failed failure={fromRowError("analysis: ValueError: boom")} />;
+  if (state === "limit") return <Failed failure={fromRowError("transcript: The free transcription limit is used up for now.")} />;
+  if (state === "offline") return <Failed failure={fromSubmit("analyze", undefined, "No connection. Your take is still on this device.")} />;
+  if (state === "unreadable") return <Failed failure={fromSubmit("analyze", 422, "Couldn't read this recording.")} />;
   let rows: ScoreRow[] = [
     row("rate", 2, 100),
     row("pause", 4, 0, samplePauseDetail),
