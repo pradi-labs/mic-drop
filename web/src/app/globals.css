@@ -15,14 +15,17 @@
   --color-spotlight: var(--color-spotlight);
   --color-coral: var(--color-coral);
   --color-coral-text: var(--color-coral-text);
+  --color-coral-tint: var(--color-coral-tint);
   --color-violet: var(--color-violet);
   --color-violet-text: var(--color-violet-text);
+  --color-violet-tint: var(--color-violet-tint);
   --color-up: var(--color-up);
   --color-up-tint: var(--color-up-tint);
   --color-error: var(--color-error);
   --color-error-tint: var(--color-error-tint);
   --color-warn: var(--color-warn);
   --color-warn-tint: var(--color-warn-tint);
+  --color-warn-line: var(--color-warn-line);
   --color-on-ink: var(--color-on-ink);
   --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;

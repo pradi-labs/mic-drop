@@ -17,21 +17,25 @@ import {
   type Metric,
   type ScoreRow,
 } from "@/lib/scorecard/model";
+import { PitchLine } from "@/components/PitchLine";
+import { pausesAfter, type Transcript, type WordChoice } from "@/lib/scorecard/words";
 import { Votes } from "./Votes";
+import { WordsSection } from "./WordsSection";
 
-// The scorecard's top half (#25): overall, five metric rows in a fixed order, the weakest
-// expanded in place, agree taps. The pitch line, transcript and word choice card are #26.
-// Design: design/screens/Scorecard-Full, -Partial, -Noisy; Edge-TooShort for short takes.
+// The scorecard: overall, five metric rows in a fixed order, the weakest expanded in place,
+// agree taps (#25); the pitch line, Word choice card and transcript (#26).
+// Design: design/screens/Scorecard-Full, -Transcript, -Partial, -Noisy; Edge-TooShort.
 export type ScorecardData = {
   recordedAt: string; // ISO
   rows: ScoreRow[];
   features: Features | null;
   previousOverall: number | null;
   readOnly?: boolean; // the dev preview: taps don't write
-  slot?: Partial<Record<Metric, ReactNode>>; // e.g. the pitch line for Melody (#26)
+  pitchTrack?: (number | null)[] | null; // analyses.pitch_track
+  transcript?: Transcript | null; // analyses.transcript
 };
 
-export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, slot }: ScorecardData) {
+export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript }: ScorecardData) {
   const date = new Date(recordedAt).toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -47,6 +51,9 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
   const change = total != null && previousOverall != null ? Math.round((total - previousOverall) * 10) / 10 : null;
   const noisy = isNoisy(rows);
   const banners = checkBanners(features);
+  const melody = byMetric.get("melody");
+  const hasPitch = (pitchTrack?.some((v) => v != null) ?? false) && melody?.score != null;
+  const pitchLabel = `Pitch line: ${valueText("melody", melody?.value ?? null) ?? "how your pitch moved"} around your usual pitch`;
 
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
@@ -86,7 +93,8 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
           const row = byMetric.get(m);
           const prevIsWeakest = i > 0 && METRICS[i - 1] === weakest;
           if (m === weakest && row) {
-            return <WeakestCard key={m} row={row} readOnly={readOnly} slot={slot?.[m]} />;
+            const slot = m === "melody" && hasPitch ? <PitchLine track={pitchTrack!} tone="coral" label={pitchLabel} /> : null;
+            return <WeakestCard key={m} row={row} readOnly={readOnly} slot={slot} />;
           }
           return (
             <MetricRow
@@ -96,11 +104,32 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
               readOnly={readOnly}
               hairline={i > 0 && !prevIsWeakest}
               faded={noisy && m !== "tonality"}
+              extra={m === "melody" && hasPitch ? <PitchToggle track={pitchTrack!} label={pitchLabel} /> : null}
             />
           );
         })}
       </section>
+
+      <WordsSection
+        transcript={transcript ?? null}
+        wordChoice={(features?.word_choice ?? null) as WordChoice | null}
+        pauseAfter={[...pausesAfter(byMetric.get("pause")?.detail)]}
+      />
     </main>
+  );
+}
+
+// Melody when it isn't the weakest: the pitch line behind a tap, in ink (coral is only for the
+// weakest).
+function PitchToggle({ track, label }: { track: (number | null)[]; label: string }) {
+  return (
+    <details className="group">
+      <summary className="flex h-11 w-fit cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium underline underline-offset-[3px] [&::-webkit-details-marker]:hidden">
+        <span className="group-open:hidden">See your pitch line</span>
+        <span className="hidden group-open:inline">Hide pitch line</span>
+      </summary>
+      <PitchLine track={track} tone="ink" label={label} />
+    </details>
   );
 }
 
@@ -198,12 +227,14 @@ function MetricRow({
   readOnly,
   hairline,
   faded,
+  extra,
 }: {
   metric: Metric;
   row: ScoreRow | undefined;
   readOnly?: boolean;
   hairline: boolean;
   faded: boolean;
+  extra?: ReactNode;
 }) {
   const judgement = metric === "tonality";
   const scored = row?.score != null;
@@ -238,6 +269,7 @@ function MetricRow({
         )}
       </div>
       {reason && <p className="font-voice text-lg italic leading-[1.3] text-violet-text">“{reason}”</p>}
+      {extra}
       {scored && row && <Votes scoreId={row.id} metricLabel={LABEL[metric]} initial={row.user_agrees} readOnly={readOnly} />}
       {!scored && <div className="h-2" />}
     </div>

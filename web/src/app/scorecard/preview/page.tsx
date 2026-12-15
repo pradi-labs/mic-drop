@@ -2,10 +2,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { Features, ScoreRow } from "@/lib/scorecard/model";
 import { ScorecardView } from "../[id]/ScorecardView";
+import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice } from "./sample";
 
 // Development only: the scorecard with example rows, until a real take is saved (#22).
 // Measured numbers are the analyzer's on the #16 "monotone" clip; the tonality reason is the
-// design's example. /scorecard/preview?state=noisy | partial | short | quiet
+// design's example. Words and pitch are made up (./sample).
+// /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
 export default function Preview(props: PageProps<"/scorecard/preview">) {
   if (process.env.NODE_ENV === "production") notFound();
   return (
@@ -31,12 +33,12 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const state = (await searchParams).state;
   let rows: ScoreRow[] = [
     row("rate", 2, 100),
-    row("pause", 4, 0),
+    row("pause", 4, 0, samplePauseDetail),
     row("melody", 1, 1.32),
     row("volume", 3, 3.8),
     row("tonality", 3, null, { reasons: ["Your claims end on a rise, like questions."] }),
   ];
-  let features: Features = { weakest: "melody", too_short: false, checks: [] };
+  let features: Features = { weakest: "melody", too_short: false, checks: [], word_choice: sampleWordChoice };
 
   if (state === "partial") {
     rows = rows.map((r) =>
@@ -51,6 +53,10 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     rows = rows.map((r) => (r.metric === "volume" ? row("volume", null, null, { status: "too noisy to judge" }) : r));
   }
   if (state === "quiet") features = { ...features, checks: ["move closer to the mic"] };
+  if (state === "rate") {
+    rows = rows.map((r) => (r.metric === "melody" ? row("melody", 3, 2.6) : r.metric === "rate" ? row("rate", 1, 188) : r));
+    features = { ...features, weakest: "rate" };
+  }
   if (state === "short") features = { too_short: true, weakest: null, checks: [] };
 
   return (
@@ -59,6 +65,8 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
       rows={state === "short" ? [] : rows}
       features={features}
       previousOverall={2.2}
+      pitchTrack={samplePitchTrack}
+      transcript={sampleTranscript}
       readOnly
     />
   );
