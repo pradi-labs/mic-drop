@@ -82,6 +82,8 @@ def analyze(
     if rec["status"] == "done":
         return {**_result(rid, rec["duration_s"]), **_saved(store, rid)}
     # "processing" is not refused: if the service died mid-run the row would be stuck there.
+    # So two runs can overlap (Retry after Cancel or a timeout). The first to finish marks the
+    # row done; the other never moves it off done (unless_done) and returns the saved result.
 
     path = rec.get("tmp_audio_path")
     if not path:
@@ -94,31 +96,36 @@ def analyze(
         _fail(store, rid, "bad audio path")
         raise HTTPException(status_code=422, detail="This take's upload is in the wrong place.")
 
-    _update(store, rid, {"status": "processing", "error": None})
+    if not _update(store, rid, {"status": "processing", "error": None}, unless_done=True):
+        return _done(store, rid)
     try:
         data = store.download(path)
     except StoreError as e:
         # Keep the file: the download may work on a retry.
         log.error("download %s: %s", rid, e)
-        _fail(store, rid, "couldn't download the audio")
+        if not _fail(store, rid, "couldn't download the audio"):
+            return _done(store, rid)
         raise HTTPException(status_code=502, detail="Couldn't fetch your take. Try again.")
 
     try:
         duration, analysis = _process(data, Path(path).suffix, analyzer)
     except AudioError as e:
-        _fail(store, rid, str(e))
+        if not _fail(store, rid, str(e)):
+            return _done(store, rid)
         _delete(store, rid, path)  # a file we can't read won't read on a retry either
         raise HTTPException(status_code=422, detail="Couldn't read this recording.")
     except TranscribeError as e:
         # Keep the file: Groq may be back (or have quota again) on a retry.
         log.error("transcribe %s: %s", rid, e)
-        _fail(store, rid, f"transcript: {e}")
+        if not _fail(store, rid, f"transcript: {e}"):
+            return _done(store, rid)
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
         # A bug in a metric. Say so on the row (never leave it in "processing") and keep the
         # file so Retry works once it's fixed.
         log.exception("analysis %s", rid)
-        _fail(store, rid, f"analysis: {type(e).__name__}: {e}"[:500])
+        if not _fail(store, rid, f"analysis: {type(e).__name__}: {e}"[:500]):
+            return _done(store, rid)
         raise HTTPException(
             status_code=500, detail="Something went wrong while scoring. Try again."
         )
@@ -129,7 +136,8 @@ def analyze(
     except StoreError as e:
         # Keep the file: saving may work on a retry, and the take isn't done until it's saved.
         log.error("save %s: %s", rid, e)
-        _fail(store, rid, "couldn't save the result")
+        if not _fail(store, rid, "couldn't save the result"):
+            return _done(store, rid)
         raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
@@ -158,6 +166,12 @@ def _result(rid: str, duration) -> dict:
     }
 
 
+def _done(store: Store, rid: str) -> dict:
+    """Another run finished this take first: answer with what it saved."""
+    rec = _load(store, rid)
+    return {**_result(rid, rec["duration_s"]), **_saved(store, rid)}
+
+
 def _saved(store: Store, rid: str) -> dict:
     """A take that's already done: the saved rows, same shape as a fresh run returns."""
     try:
@@ -178,19 +192,23 @@ def _load(store: Store, rid: str) -> dict:
     return rec
 
 
-def _update(store: Store, rid: str, fields: dict) -> None:
+def _update(store: Store, rid: str, fields: dict, unless_done: bool = False) -> bool:
     try:
-        store.update_recording(rid, fields)
+        return store.update_recording(rid, fields, unless_done=unless_done)
     except StoreError as e:
         log.error("update %s: %s", rid, e)
         raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
 
 
-def _fail(store: Store, rid: str, error: str) -> None:
+def _fail(store: Store, rid: str, error: str) -> bool:
+    """Mark the row failed, unless another run already finished it. False means it's done."""
     try:
-        store.update_recording(rid, {"status": "failed", "error": error[:500]})
+        return store.update_recording(
+            rid, {"status": "failed", "error": error[:500]}, unless_done=True
+        )
     except StoreError as e:
         log.error("mark failed %s: %s", rid, e)
+        return True
 
 
 def _delete(store: Store, rid: str, path: str) -> None:

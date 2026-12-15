@@ -33,12 +33,15 @@ class FakeStore:
     def get_recording(self, recording_id):
         return dict(self.row) if self.row and self.row["id"] == recording_id else None
 
-    def update_recording(self, recording_id, fields):
+    def update_recording(self, recording_id, fields, unless_done=False):
+        if unless_done and self.row["status"] == "done":
+            return False  # like PATCH ...&status=neq.done matching no row
         self.updates.append(fields)
         self.row.update(fields)
+        return True
 
     def download(self, path):
-        if self.fail_download:
+        if self.fail_download or path not in self.files:  # Supabase: 404 -> StoreError
             raise StoreError("boom")
         return self.files[path]
 
@@ -267,3 +270,40 @@ def test_a_bug_in_a_metric_marks_the_take_failed_and_keeps_the_copy(run, tmp_pat
     assert store.row["status"] == "failed"
     assert store.row["error"].startswith("analysis: ZeroDivisionError")
     assert PATH in store.files
+
+
+class OverlappingRun(FakeStore):
+    """A first run finishes this take while ours is in flight: it saves, marks the row done
+    and deletes the copy at the moment `finish_at` names."""
+
+    def __init__(self, finish_at: str):
+        super().__init__(row(status="processing"), {PATH: b"audio"})
+        self.finish_at = finish_at
+
+    def _finish(self):
+        self.save_results({"recording_id": RID, "features": {"weakest": "rate"}},
+                          [{"recording_id": RID, "metric": "rate", "score": 2}])  # fmt: skip
+        self.row.update(status="done", duration_s=61.2, tmp_audio_path=None)
+        self.files.clear()
+
+    def get_recording(self, recording_id):
+        rec = super().get_recording(recording_id)
+        if self.finish_at == "after_load" and rec["status"] == "processing":
+            self._finish()  # our snapshot still says processing
+        return rec
+
+    def download(self, path):
+        if self.finish_at == "before_download":
+            self._finish()
+        return super().download(path)
+
+
+@pytest.mark.parametrize("finish_at", ["after_load", "before_download"])
+def test_an_overlapping_run_never_undoes_a_finished_take(run, finish_at):
+    store = OverlappingRun(finish_at)
+    r = run(store)
+    assert r.status_code == 200, r.text
+    assert r.json()["duration_s"] == 61.2
+    assert [s["metric"] for s in r.json()["scores"]] == ["rate"]
+    assert store.row["status"] == "done" and store.row.get("error") is None
+    assert all(u.get("status") != "failed" for u in store.updates)
