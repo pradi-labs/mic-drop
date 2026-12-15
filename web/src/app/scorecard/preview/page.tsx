@@ -8,6 +8,16 @@ import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice
 // Measured numbers are the analyzer's on the #16 "monotone" clip; the tonality reason is the
 // design's example. Words and pitch are made up (./sample).
 // /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
+// The shape the Tonality judge saves (#23); the words match the made-up transcript.
+// ?state=tonality (Tonality weakest) | judge-failed
+const TONALITY = {
+  reasons: [
+    { quote: "What I'm actually proud of is a checkout we rebuilt", why: "Your pitch rose 2.8 semitones at the end, so a proud claim sounds like a question." },
+    { quote: "Right now I'm maybe looking for a bigger team", why: "Your voice stayed within 1.4 semitones here, so the ask sounds flat." },
+  ],
+  try: "End your next claim on a lower note, as if you're putting a full stop on it.",
+};
+
 export default function Preview(props: PageProps<"/scorecard/preview">) {
   if (process.env.NODE_ENV === "production") notFound();
   return (
@@ -36,7 +46,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     row("pause", 4, 0, samplePauseDetail),
     row("melody", 1, 1.32),
     row("volume", 3, 3.8),
-    row("tonality", 3, null, { reasons: ["Your claims end on a rise, like questions."] }),
+    row("tonality", 3, null, TONALITY),
   ];
   let features: Features = { weakest: "melody", too_short: false, checks: [], word_choice: sampleWordChoice };
 
@@ -56,6 +66,13 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "rate") {
     rows = rows.map((r) => (r.metric === "melody" ? row("melody", 3, 2.6) : r.metric === "rate" ? row("rate", 1, 188) : r));
     features = { ...features, weakest: "rate" };
+  }
+  if (state === "tonality") {
+    rows = rows.map((r) => (r.metric === "tonality" ? row("tonality", 1, null, TONALITY) : r.metric === "melody" ? row("melody", 3, 2.6) : r));
+    features = { ...features, weakest: "tonality" };
+  }
+  if (state === "judge-failed") {
+    rows = rows.map((r) => (r.metric === "tonality" ? row("tonality", null, null, { status: "couldn't judge this time" }) : r));
   }
   if (state === "short") features = { too_short: true, weakest: null, checks: [] };
 

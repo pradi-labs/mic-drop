@@ -84,6 +84,14 @@ export function unscoredReason(row: ScoreRow | undefined): string {
   if (row?.metric === "tonality" && (!status || status.includes("tomorrow") || status.includes("quota"))) {
     return "Back tomorrow. The listening quota ran out today.";
   }
+  if (row?.metric === "tonality") {
+    // Tonality's statuses (#23). "not switched on" is no Groq key: same as not built yet.
+    if (status.includes("too few sentences")) return "Couldn’t judge: too few full sentences";
+    if (status.includes("couldn't judge") || status.includes("couldn’t judge") || status === "failed") {
+      return "Couldn’t judge this one. It’s back on your next take.";
+    }
+    if (status.includes("switched on")) return "Coming soon";
+  }
   if (status.includes("noisy")) return "Couldn’t measure: too noisy in the room";
   if (status.includes("voiced") || status.includes("few phrases")) {
     return "Couldn’t measure: not enough clear speech";
@@ -93,18 +101,30 @@ export function unscoredReason(row: ScoreRow | undefined): string {
   return "Couldn’t measure this one";
 }
 
-// Tonality shows its first reason, never just a number. Accepts a few shapes until #23 settles.
-export function firstReason(detail: Record<string, unknown> | null): string | null {
-  const reasons = detail?.reasons;
-  if (!Array.isArray(reasons) || reasons.length === 0) return null;
-  const r = reasons[0] as unknown;
-  if (typeof r === "string") return r;
-  if (r && typeof r === "object") {
-    const o = r as Record<string, unknown>;
-    const text = o.text ?? o.reason ?? o.why ?? o.quote;
-    return typeof text === "string" ? text : null;
+// Tonality's reasons (#23): detail.reasons[] = {quote, why}, where quote is the speaker's own
+// words and why is what the voice did there; detail.try is one thing to try next time.
+export type Reason = { quote: string | null; why: string };
+
+export function reasons(detail: Record<string, unknown> | null): Reason[] {
+  const list = detail?.reasons;
+  if (!Array.isArray(list)) return [];
+  const out: Reason[] = [];
+  for (const r of list as unknown[]) {
+    if (typeof r === "string" && r.trim()) out.push({ quote: null, why: r.trim() });
+    else if (r && typeof r === "object") {
+      const o = r as Record<string, unknown>;
+      const why = o.why ?? o.text ?? o.reason;
+      const quote = typeof o.quote === "string" && o.quote.trim() ? o.quote.trim() : null;
+      if (typeof why === "string" && why.trim()) out.push({ quote, why: why.trim() });
+      else if (quote) out.push({ quote: null, why: quote });
+    }
   }
-  return null;
+  return out;
+}
+
+export function tryNext(detail: Record<string, unknown> | null): string | null {
+  const t = detail?.try;
+  return typeof t === "string" && t.trim() ? t.trim() : null;
 }
 
 // Overall = average of the scored metrics, skipping the ones with no score.
