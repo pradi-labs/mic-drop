@@ -28,7 +28,7 @@ log = logging.getLogger("analysis")
 CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Free plan, plan 1.8. Each model has its own daily limit, so the fallback is a second budget.
 MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
-TIMEOUT_S = 8.0  # per model; calls take about 1 s, and both must fit the 30 s budget (#24)
+TIMEOUT_S = 5.0  # per model: calls take about 1 s, so both together stay near 10 s at worst (#24)
 MAX_COMPLETION_TOKENS = 3000  # gpt-oss reasons before it answers; the reasoning counts here
 
 UPSPEAK_RISE_ST = 2.0  # plan 1.4: a statement "ends on a rise" at +2 semitones or more
@@ -41,6 +41,7 @@ RANGE_MIN_FRAMES = 10  # voiced 10 ms frames a sentence needs for its pitch rang
 # words with the number, so a flat voice can't pass on good sentence endings alone.
 SPREAD_WORDS = [(3.2, "lively"), (2.5, "normal"), (1.8, "a little flat")]
 FLAT_ST = 2.0
+FLAT_MAX_SCORE = 2  # plan 1.4 + #23: a flat voice can't carry the intent
 
 SYSTEM = """You are a speaking coach judging TONALITY: whether the speaker's voice carries the \
 intent of what they say (warm, sure, curious, serious). You cannot hear the audio. You get the \
@@ -61,7 +62,6 @@ Rubric:
 on key sentences); statements land with a downward finish; key moments get more energy.
 3: mostly neutral; the intent is readable from the words more than from the voice.
 1: the tone works against the content (upspeak on claims, flat on a story that should be exciting).
-0: not enough speech to judge.
 Use 2 and 4 for in-between. A flat voice (pitch spread under 2 semitones) scores 2 at most, \
 however its sentences end: good endings alone never earn a 4 or 5. Judge the voice, not the \
 content or grammar.
@@ -76,7 +76,7 @@ time, in one sentence. Speak to the speaker as "you". Plain words, no jargon, no
 SCHEMA = {
     "type": "object",
     "properties": {
-        "score": {"type": "integer", "enum": [0, 1, 2, 3, 4, 5]},
+        "score": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
         "reasons": {
             "type": "array",
             "items": {
@@ -238,18 +238,27 @@ def _ask(http: httpx.Client, key: str, model: str, user: str) -> dict:
         raise JudgeError(f"{model}: unreadable answer") from e
 
 
-def _clean(answer: dict, sents: list[dict]) -> dict:
-    """Keep the answer's shape honest: score 0 to 5, reasons whose quote is really in a sentence."""
+def _clean(answer: dict, sents: list[dict], spread: float | None) -> dict:
+    """Check the answer instead of trusting the prompt (Prashasti's #36 review):
+    - the score is 1 to 5: a 0 means "not enough speech", and too-short takes never get here;
+    - at least one reason quotes what was said: Tonality is never a bare number;
+    - a flat voice (spread under FLAT_ST) scores 2 at most, whatever the model said.
+    Anything else is unusable, and the next model gets a turn."""
     score = answer.get("score")
-    if not isinstance(score, int) or not 0 <= score <= 5:
-        raise JudgeError("score out of range")
+    if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
+        raise JudgeError(f"score out of range: {score!r}")
     said = [_squash(s["text"]) for s in sents]
     reasons = []
     for r in answer.get("reasons") or []:
         quote, why = str(r.get("quote", "")).strip(), str(r.get("why", "")).strip()
         if quote and why and any(_squash(quote) in s for s in said):
             reasons.append({"quote": quote.strip('"“” '), "why": why})
-    return {"score": score, "reasons": reasons[:2], "try": str(answer.get("try", "")).strip()}
+    if not reasons:
+        raise JudgeError("no reason quotes what was said")
+    out = {"score": score, "reasons": reasons[:2], "try": str(answer.get("try", "")).strip()}
+    if spread is not None and spread < FLAT_ST and score > FLAT_MAX_SCORE:
+        out.update(score=FLAT_MAX_SCORE, capped_from=score)
+    return out
 
 
 def _squash(s: str) -> str:
@@ -284,7 +293,7 @@ def tonality(
     try:
         for model in MODELS:
             try:
-                answer = _clean(_ask(http, key, model, user), f["sentences"])
+                answer = _clean(_ask(http, key, model, user), f["sentences"], f["pitch_spread"])
             except JudgeError as e:
                 log.warning("tonality %s", e)
                 limited += e.limited

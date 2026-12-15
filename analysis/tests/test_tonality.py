@@ -75,6 +75,19 @@ def answer(content: dict | str) -> dict:
     return out
 
 
+def good(score: int) -> dict:
+    """An answer that passes the checks: a real quote and a why."""
+    return answer({"score": score, "try": "Land it down.",
+                   "reasons": [{"quote": "It doubled sign-ups", "why": "Louder by 4.5 dB."}]})  # fmt: skip
+
+
+def lively():
+    """A track with real movement (spread well over 2 st), so the flat cap doesn't apply."""
+    tr = track(set())
+    tr.semitones = 4 * np.sin(tr.times * 3)
+    return tr
+
+
 def test_sentences_split_on_end_punctuation():
     s = sentences(transcript())
     assert [x.text for x in s] == [t for t, _ in LINES]
@@ -98,7 +111,8 @@ def test_judge_answers_from_the_first_model_with_quotes_checked():
     http, seen = groq(answer(json.loads(FIXTURE["choices"][0]["message"]["content"])))
     r = tonality(transcript(), track({0}), loud(), prompt="Tell us about your work",
                  five_words=["warm", "sure"], api_key=KEY, client=http)  # fmt: skip
-    assert r["score"] == 3 and r["model"] == MODELS[0]
+    # The fixture says 3, but this voice is flat (spread 0.4): capped at 2 in code
+    assert r["score"] == 2 and r["capped_from"] == 3 and r["model"] == MODELS[0]
     assert len(r["reasons"]) == 2 and all(x["quote"] and x["why"] for x in r["reasons"])
     assert r["try"]
     body = seen[0]
@@ -122,8 +136,24 @@ def test_a_reason_that_quotes_nothing_said_is_dropped():
     assert [x["quote"] for x in r["reasons"]] == ["We rebuilt a checkout"]
 
 
+def test_reasons_that_quote_nothing_on_both_models_never_show_a_bare_number():
+    made_up = answer({"score": 3, "try": "x", "reasons": [{"quote": "Never said", "why": "y"}]})
+    http, _ = groq(made_up, made_up)
+    r = tonality(transcript(), lively(), loud(), api_key=KEY, client=http)
+    assert r["score"] is None and r["status"] == "couldn't judge this time"
+
+
+def test_a_flat_voice_is_capped_at_2_in_code():
+    http, _ = groq(good(5))
+    r = tonality(transcript(), track(set()), loud(), api_key=KEY, client=http)  # spread 0.0
+    assert r["score"] == 2 and r["capped_from"] == 5
+    http, _ = groq(good(5))
+    r = tonality(transcript(), lively(), loud(), api_key=KEY, client=http)
+    assert r["score"] == 5 and "capped_from" not in r
+
+
 def test_falls_back_when_the_first_model_is_out_of_quota():
-    http, seen = groq(429, answer({"score": 2, "reasons": [], "try": "x"}))
+    http, seen = groq(429, good(2))
     r = tonality(transcript(), track(set()), loud(), api_key=KEY, client=http)
     assert r["score"] == 2 and r["model"] == "qwen/qwen3.8-27b"
     assert "reasoning_effort" not in seen[1]  # gpt-oss only
@@ -139,9 +169,28 @@ def test_both_models_out_never_fails_the_take(answers, status):
     assert r["score"] is None and r["status"] == status
 
 
-@pytest.mark.parametrize("bad", ["not json", json.dumps({"score": 9, "reasons": [], "try": ""})])
+BAD = [
+    "not json",
+    json.dumps({"score": 9, "reasons": [], "try": ""}),
+    # Prashasti's #36 review: a 0 on a normal take, and a score whose quotes were never said
+    json.dumps({"score": 0, "try": "x", "reasons": [{"quote": "It doubled sign-ups", "why": "y"}]}),
+    json.dumps(
+        {
+            "score": 2,
+            "try": "x",
+            "reasons": [
+                {"quote": "I never said this", "why": "y"},
+                {"quote": "Nor this", "why": "z"},
+            ],
+        }
+    ),
+    json.dumps({"score": True, "try": "x", "reasons": [{"quote": "It doubled", "why": "y"}]}),
+]
+
+
+@pytest.mark.parametrize("bad", BAD)
 def test_an_unusable_answer_moves_to_the_next_model(bad):
-    http, _ = groq(answer(bad), answer({"score": 1, "reasons": [], "try": "x"}))
+    http, _ = groq(answer(bad), good(1))
     r = tonality(transcript(), track(set()), loud(), api_key=KEY, client=http)
     assert r["score"] == 1 and r["model"] == MODELS[1]
 
