@@ -22,7 +22,9 @@ class StoreError(Exception):
 
 class Store(Protocol):
     def get_recording(self, recording_id: str) -> dict | None: ...
-    def update_recording(self, recording_id: str, fields: dict) -> None: ...
+    def update_recording(
+        self, recording_id: str, fields: dict, unless_done: bool = False
+    ) -> bool: ...
     def download(self, path: str) -> bytes: ...
     def delete(self, path: str) -> None: ...
     def save_results(self, analysis: dict, scores: list[dict]) -> None: ...
@@ -54,14 +56,19 @@ class SupabaseStore:
         rows = self._check(r, "reading the recording").json()
         return rows[0] if rows else None
 
-    def update_recording(self, recording_id: str, fields: dict) -> None:
+    def update_recording(self, recording_id: str, fields: dict, unless_done: bool = False) -> bool:
+        """Update the row. With unless_done, a row that's already done is left alone; returns
+        whether a row changed."""
+        params = {"id": f"eq.{recording_id}", "select": "id"}
+        if unless_done:
+            params["status"] = "neq.done"
         r = self._http.patch(
             "/rest/v1/recordings",
-            params={"id": f"eq.{recording_id}"},
+            params=params,
             json=fields,
-            headers={"Prefer": "return=minimal"},
+            headers={"Prefer": "return=representation"},
         )
-        self._check(r, "updating the recording")
+        return bool(self._check(r, "updating the recording").json())
 
     def download(self, path: str) -> bytes:
         r = self._http.get(f"/storage/v1/object/{BUCKET}/{path}")

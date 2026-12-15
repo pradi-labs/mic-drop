@@ -24,7 +24,14 @@ FILLER_DEDUCTION_MAX = 3
 # (purposeful pauses per minute lower bound, deduction): 4 or more / 2 to 4 / fewer than 2
 PURPOSEFUL_DEDUCTIONS = [(4, 0), (2, 1)]
 PURPOSEFUL_DEDUCTION_MAX = 2
-MID_CLAUSE_SHARE = 0.30
+# Whisper punctuates mostly sentence ends, so many clause-break pauses read as mid-clause: clean
+# #16 takes ran 26% to 58% (and the filler-heavy one 20%). Only clearly broken phrasing loses the
+# point. Rough estimate.
+MID_CLAUSE_SHARE = 0.60
+# Hesitation: a pause right after a filler ("um, ... [pause]"), the speaker searching for words.
+# Kept out of the mid-clause share and scored on its own. Clean #16 takes had almost none, the
+# filler-heavy one about 5 a minute. Rough estimate.
+HESITATION_PER_MIN = 2.0
 DEAD_AIR_MAX = 2
 
 
@@ -39,6 +46,7 @@ def _pause(start: float, end: float, i: int, before: Word) -> dict:
         "end": round(end, 2),
         "after_word": i,
         "purposeful": _at_boundary(before),
+        "hesitation": before.filler,
         "dead_air": end - start > DEAD_AIR_S,
     }
 
@@ -95,17 +103,20 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
     minutes = max(t.words[-1].end - t.words[0].start, 1e-6) / 60
     found = pauses(t, silences)
     purposeful = [p for p in found if p["purposeful"]]
-    mid_clause = [p for p in found if not p["purposeful"]]
+    hesitation = [p for p in found if p["hesitation"]]
+    mid_clause = [p for p in found if not p["purposeful"] and not p["hesitation"]]
     dead_air = [p for p in found if p["dead_air"]]
 
     fillers_pm = t.filler_count() / minutes
     purposeful_pm = len(purposeful) / minutes
     mid_share = len(mid_clause) / len(found) if found else 0.0
+    hesitation_pm = len(hesitation) / minutes
 
     deductions = {
         "fillers": _filler_deduction(fillers_pm),
         "purposeful": _purposeful_deduction(purposeful_pm),
         "placement": 1 if (mid_share > MID_CLAUSE_SHARE or len(dead_air) > DEAD_AIR_MAX) else 0,
+        "hesitation": 1 if hesitation_pm > HESITATION_PER_MIN else 0,
     }
     return {
         "score": max(0, 5 - sum(deductions.values())),
@@ -116,6 +127,7 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
         "filler_words": [i for i, w in enumerate(t.words) if w.filler],
         "purposeful_per_min": round(purposeful_pm, 1),
         "mid_clause_share": round(mid_share, 2),
+        "hesitations_per_min": round(hesitation_pm, 1),
         "dead_air": len(dead_air),
         "pauses": found,
         "deductions": deductions,
