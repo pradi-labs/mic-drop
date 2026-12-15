@@ -100,6 +100,11 @@ def test_prashasti_29_review_edge_cases():
     tag = spoken(habit([("We", 0), ("figured", 0.05), ("it", 0.05), ("out,", 0.05),
                         ("right?", 0.05)]))  # fmt: skip
     assert tag.filler_word_counts() == {"right": 3}
+    # Something before the question doesn't hide it (Prashasti's #31 review).
+    lead = spoken(habit([("Okay,", 0), ("is", 0.05), ("that", 0.05), ("right?", 0.05)]))
+    assert "right" not in lead.filler_word_counts()
+    joined = spoken(habit([("And", 0), ("is", 0.05), ("that", 0.05), ("right?", 0.05)]))
+    assert joined.filler_count() == 0
     # 2. "like so" is not filler; "so" followed by a non-word still is.
     assert (
         spoken(habit([("do", 0), ("it", 0.05), ("like", 0.05), ("so.", 0.05)])).filler_count() == 0

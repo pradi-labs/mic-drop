@@ -49,6 +49,8 @@ QUESTION_STARTS = {
     "did", "can", "could", "would", "will", "should",
 }  # fmt: skip
 SENTENCE_ENDS = (".", "?", "!")
+CLAUSE_ENDS = (*SENTENCE_ENDS, ",")
+LEADING_JOINERS = {"and", "so", "but"}  # "And is that right?" is still a real question
 
 NON_WORD = "non_word"
 FILLER_WORD = "filler_word"
@@ -153,10 +155,16 @@ def _context_filler(words: list[Word], i: int) -> bool:
 
 
 def _in_real_question(words: list[Word], i: int) -> bool:
-    """True when the sentence ending at words[i] opens like a question (is, was, are...)."""
+    """True when the clause ending at words[i] opens like a question (is, was, are...).
+
+    The clause starts after the last . ? ! or comma, so "Okay, is that right?" is a question
+    and "We figured it out, right?" is not. A leading and / so / but is skipped.
+    """
     start = i
-    while start > 0 and not words[start - 1].text.endswith(SENTENCE_ENDS):
+    while start > 0 and not words[start - 1].text.endswith(CLAUSE_ENDS):
         start -= 1
+    while start < i and words[start].norm in LEADING_JOINERS:
+        start += 1
     return start < i and words[start].norm in QUESTION_STARTS
 
 
