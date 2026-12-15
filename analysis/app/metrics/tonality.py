@@ -247,12 +247,12 @@ def _clean(answer: dict, sents: list[dict], spread: float | None) -> dict:
     score = answer.get("score")
     if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
         raise JudgeError(f"score out of range: {score!r}")
-    said = [_squash(s["text"]) for s in sents]
     reasons = []
     for r in answer.get("reasons") or []:
         quote, why = str(r.get("quote", "")).strip(), str(r.get("why", "")).strip()
-        if quote and why and any(_squash(quote) in s for s in said):
-            reasons.append({"quote": quote.strip('"“” '), "why": why})
+        said = next((m for s in sents if (m := _find(quote, s["text"]))), None) if quote else None
+        if said and why:
+            reasons.append({"quote": said, "why": why})
     if not reasons:
         raise JudgeError("no reason quotes what was said")
     out = {"score": score, "reasons": reasons[:2], "try": str(answer.get("try", "")).strip()}
@@ -261,8 +261,19 @@ def _clean(answer: dict, sents: list[dict], spread: float | None) -> dict:
     return out
 
 
-def _squash(s: str) -> str:
-    return re.sub(r"[^\w']+", " ", s.lower()).strip()
+WORD = re.compile(r"[\w']+")
+
+
+def _find(quote: str, text: str) -> str | None:
+    """The speaker's own words for a quote: matched word by word, ignoring case and punctuation,
+    and returned as the transcript has them (the model's copy can be lower-cased or re-punctuated)."""
+    want = [w.lower() for w in WORD.findall(quote)]
+    words = list(WORD.finditer(text))
+    have = [m.group().lower() for m in words]
+    for i in range(len(have) - len(want) + 1 if want else 0):
+        if have[i : i + len(want)] == want:
+            return text[words[i].start() : words[i + len(want) - 1].end()]
+    return None
 
 
 def tonality(

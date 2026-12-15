@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from app.metrics.melody import PitchTrack
-from app.metrics.tonality import BACK_TOMORROW, MODELS, features, sentences, tonality
+from app.metrics.tonality import BACK_TOMORROW, MODELS, _find, features, sentences, tonality
 from app.metrics.volume import Loudness
 from app.transcribe import parse_response
 
@@ -200,3 +200,17 @@ def test_too_few_sentences_is_not_sent():
     http, seen = groq()
     r = tonality(one, None, None, api_key=KEY, client=http)
     assert r["score"] is None and seen == []
+
+
+def test_you_said_shows_the_transcript_words_not_the_model_copy():
+    # Prashasti's #36 note: the model can lower-case or re-punctuate the quote.
+    http, _ = groq(answer({"score": 3, "try": "x",
+                           "reasons": [{"quote": "it doubled SIGN UPS", "why": "Louder by 4.5 dB."}]}))  # fmt: skip
+    r = tonality(transcript(), lively(), loud(), api_key=KEY, client=http)
+    assert r["reasons"][0]["quote"] == "It doubled sign-ups"
+
+
+def test_a_quote_must_match_whole_words():
+    assert _find("doubled sign", "It doubled sign-ups.") == "doubled sign"
+    assert _find("double", "It doubled sign-ups.") is None
+    assert _find("", "It doubled.") is None
