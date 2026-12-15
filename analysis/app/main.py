@@ -1,15 +1,17 @@
 """Mic Drop analysis service.
 
 /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the real
-duration, runs the analysis pipeline (#13), saves the `analyses` row and the `scores` rows (#22),
+duration, runs the analysis pipeline (#13, with the prompt and 5 words for Tonality, #23), saves the `analyses` row and the `scores` rows (#22),
 marks the take done and only then deletes the temporary copy. The browser never calls this
 directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
 """
 
 import hmac
+import json
 import logging
 import os
 import tempfile
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -51,7 +53,7 @@ def get_store() -> Store:
         raise HTTPException(status_code=503, detail="The analysis service isn't set up yet.")
 
 
-Analyzer = Callable[[Path], dict]
+Analyzer = Callable[..., dict]  # analyze_wav(wav, context=...)
 
 
 def get_analyzer() -> Analyzer:
@@ -98,6 +100,7 @@ def analyze(
 
     if not _update(store, rid, {"status": "processing", "error": None}, unless_done=True):
         return _done(store, rid)
+    t0 = time.perf_counter()
     try:
         data = store.download(path)
     except StoreError as e:
@@ -107,8 +110,9 @@ def analyze(
             return _done(store, rid)
         raise HTTPException(status_code=502, detail="Couldn't fetch your take. Try again.")
 
+    t_download = time.perf_counter()
     try:
-        duration, analysis = _process(data, Path(path).suffix, analyzer)
+        duration, analysis = _process(data, Path(path).suffix, analyzer, _context(store, rec))
     except AudioError as e:
         if not _fail(store, rid, str(e)):
             return _done(store, rid)
@@ -130,6 +134,7 @@ def analyze(
             status_code=500, detail="Something went wrong while scoring. Try again."
         )
 
+    t_analysis = time.perf_counter()
     analysis_row, score_rows = to_rows(rid, rec["user_id"], analysis)
     try:
         store.save_results(analysis_row, score_rows)
@@ -141,11 +146,31 @@ def analyze(
         raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
+    t_saved = time.perf_counter()
     _delete(store, rid, path)
+    # One line per take in Vercel's runtime logs (#24): where the time went, cold start aside.
+    stages = {
+        "download": t_download - t0,
+        "convert_and_analyse": t_analysis - t_download,
+        "save": t_saved - t_analysis,
+        "total": t_saved - t0,
+    }
+    print(json.dumps({"timings_s": {k: round(v, 2) for k, v in stages.items()},
+                      "pipeline_s": analysis.get("timings_s"), "recording_id": rid,
+                      "audio_s": round(duration, 1)}), flush=True)  # fmt: skip
     return {**_result(rid, round(duration, 2)), "analysis": analysis_row, "scores": score_rows}
 
 
-def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]:
+def _context(store: Store, rec: dict) -> dict:
+    """The prompt and 5 words for Tonality. Missing context only makes the judge less informed."""
+    try:
+        return store.get_context(rec["user_id"], rec.get("prompt_id"))
+    except StoreError as e:
+        log.warning("context %s: %s", rec["id"], e)
+        return {}
+
+
+def _process(data: bytes, suffix: str, analyzer: Analyzer, context: dict) -> tuple[float, dict]:
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / f"in{suffix or '.bin'}"
         dst = Path(d) / "audio.wav"
@@ -154,7 +179,7 @@ def _process(data: bytes, suffix: str, analyzer: Analyzer) -> tuple[float, dict]
         duration = wav_duration(dst)
         if duration < MIN_AUDIO_SECONDS:
             raise AudioError("the recording is empty")
-        return duration, analyzer(dst)
+        return duration, analyzer(dst, context=context)
 
 
 def _result(rid: str, duration) -> dict:

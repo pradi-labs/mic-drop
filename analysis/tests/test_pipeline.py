@@ -1,7 +1,5 @@
 """Pipeline wiring, the weakest-metric pick and the command-line table (#13). No live Groq."""
 
-import sys
-import types
 import wave
 from pathlib import Path
 
@@ -33,38 +31,53 @@ def fake_transcriber(seconds: float, wpm: float = 150):
 
 
 @pytest.fixture
-def no_signal_modules(monkeypatch):
-    """Pretend #14 and #15 haven't landed, whatever is on disk."""
-    monkeypatch.setattr(pipeline, "_optional", lambda module, name: None)
+def no_signal(monkeypatch):
+    """Pitch and loudness can't be measured: the rest still scores."""
+    monkeypatch.setattr(pipeline, "pitch_track", lambda wav: 1 / 0)
+    monkeypatch.setattr(pipeline, "loudness", lambda wav: 1 / 0)
 
 
-def test_runs_with_melody_and_volume_missing(tmp_path, no_signal_modules):
+def test_runs_when_pitch_and_loudness_fail(tmp_path, no_signal):
     r = analyze_wav(silent_wav(tmp_path / "a.wav", 60), transcriber=fake_transcriber(60))
     assert r["too_short"] is False
     assert r["metrics"]["rate"]["score"] == 5
-    assert r["metrics"]["melody"] == {"score": None, "status": "not built yet"}
+    assert r["metrics"]["melody"]["status"] == "failed"
     assert r["metrics"]["volume"]["score"] is None
+    # No GROQ_API_KEY in tests: the judge is skipped, never called
+    assert r["metrics"]["tonality"] == {
+        "score": None, "status": "not switched on", "upspeak_ratio": None,
+        "statements_measured": 0, "pitch_spread": None,
+    }  # fmt: skip
     assert r["weakest"] in {"rate", "pause"}
     assert r["duration_s"] == 60.0
     assert len(r["transcript"]["words"]) == 150
     assert "variety" in r["word_choice"]
 
 
-def test_too_short_skips_scores(tmp_path, no_signal_modules):
+def test_too_short_skips_scores(tmp_path, no_signal):
     r = analyze_wav(silent_wav(tmp_path / "a.wav", 20), transcriber=fake_transcriber(20))
     assert r["too_short"] is True and r["metrics"] == {} and r["weakest"] is None
     assert r["transcript"]["words"]  # the transcript is still returned
 
 
-def test_signal_modules_plug_in_and_a_broken_one_is_contained(tmp_path, monkeypatch):
-    melody = types.ModuleType("app.metrics.melody")
-    melody.melody = lambda wav: {"score": 1, "spread": 1.5}
-    volume = types.ModuleType("app.metrics.volume")
-    volume.volume = lambda wav: 1 / 0
-    monkeypatch.setitem(sys.modules, "app.metrics.melody", melody)
-    monkeypatch.setitem(sys.modules, "app.metrics.volume", volume)
+def test_a_broken_metric_is_contained_and_context_reaches_tonality(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(pipeline, "melody", lambda wav, track: {"score": 1, "spread": 1.5})
+    monkeypatch.setattr(pipeline, "volume", lambda wav, measured: 1 / 0)
+    monkeypatch.setattr(
+        pipeline, "tonality",
+        lambda t, track, loud, prompt, five_words: seen.update(p=prompt, w=five_words)
+        or {"score": 2, "reasons": []},
+    )  # fmt: skip
 
-    r = analyze_wav(silent_wav(tmp_path / "a.wav", 60), transcriber=fake_transcriber(60))
+    r = analyze_wav(
+        silent_wav(tmp_path / "a.wav", 60),
+        transcriber=fake_transcriber(60),
+        context={"prompt": "Tell us a story", "five_words": ["warm", "sure"]},
+    )
+    assert seen == {"p": "Tell us a story", "w": ["warm", "sure"]}
+    assert set(r["timings_s"]) == {"transcribe", "pitch", "loudness", "silences", "tonality"}
+    assert r["metrics"]["tonality"]["score"] == 2
     assert r["metrics"]["melody"]["score"] == 1
     assert r["metrics"]["volume"]["status"] == "failed"
     assert r["weakest"] == "melody"
@@ -80,6 +93,8 @@ def test_signal_modules_plug_in_and_a_broken_one_is_contained(tmp_path, monkeypa
         ({"rate": 4, "pause": 5, "melody": 2, "volume": 2}, "melody"),  # tie: melody before volume
         ({"rate": None, "pause": None, "melody": None, "volume": None}, None),
         ({"rate": 5, "pause": None, "melody": None, "volume": 1}, "volume"),
+        ({"rate": 3, "pause": 4, "melody": 3, "volume": 5, "tonality": 3}, "rate"),  # last on a tie
+        ({"rate": 4, "pause": 4, "melody": 4, "volume": 4, "tonality": 2}, "tonality"),
     ],
 )
 def test_weakest(scores, pick):

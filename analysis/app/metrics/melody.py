@@ -144,9 +144,11 @@ def score_for(spread: float) -> int:
     return 0
 
 
-def melody(wav: Path) -> dict:
-    """{"score", "spread", "median_hz", "voiced_s", "note", "track"} or score None."""
-    track = pitch_track(wav)
+def melody(wav: Path, track: PitchTrack | None = None) -> dict:
+    """{"score", "spread", "median_hz", "voiced_s", "note", "track"} or score None.
+
+    `track` lets the pipeline compute the pitch once and share it with Tonality."""
+    track = track if track is not None else pitch_track(wav)
     duration = parselmouth.Sound(str(wav)).duration
     base = {"voiced_s": round(track.voiced_s, 1), "track": track.line(duration)}
     if track.voiced_s < MIN_VOICED_S:

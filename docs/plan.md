@@ -221,6 +221,8 @@ Input to the LLM:
 
 - the transcript, split into sentences;
 - per sentence: pitch direction in the last 500 ms (falling, flat or rising, in semitones), average loudness, pace;
+- per sentence, pitch range (90th minus 10th percentile, in semitones), and for the whole take the pitch spread with what it means (flat under 2, lively 3+). Added in #23: with only the endings, the monotone and lively clips both scored 4. A flat voice (spread under 2) scores 2 at most;
+- real questions marked as questions, so their natural rise isn't read as upspeak;
 - **upspeak ratio**: share of statements that end on a rising pitch of 2 semitones or more (measured);
 - the prompt you answered and **your 5 words** from onboarding (p.05).
 

@@ -124,9 +124,11 @@ def recording_checks(loud: Loudness, samples: np.ndarray) -> list[str]:
     return notes
 
 
-def volume(wav: Path) -> dict:
-    """{"score", "end_drop_db", "variety_db", "phrases", "median_dbfs", "checks"} or score None."""
-    loud, samples = loudness(wav)
+def volume(wav: Path, measured: tuple[Loudness, np.ndarray] | None = None) -> dict:
+    """{"score", "end_drop_db", "variety_db", "phrases", "median_dbfs", "checks"} or score None.
+
+    `measured` (from loudness()) lets the pipeline share the loudness with Tonality."""
+    loud, samples = measured if measured is not None else loudness(wav)
     checks = recording_checks(loud, samples)
     # In a noisy room (speech too close to the room's level) phrase ends can't be found, and
     # "too few phrases" would blame the speaker. Same test Pause uses via silences().

@@ -1,0 +1,32 @@
+{
+  "id": "chatcmpl-test",
+  "object": "chat.completion",
+  "created": 1797318216,
+  "model": "openai/gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"score\": 3, \"reasons\": [{\"quote\": \"I run a small design studio.\", \"why\": \"It ends rising (+3.0 st), so a plain fact sounds like a question.\"}, {\"quote\": \"It doubled sign-ups.\", \"why\": \"Louder (+3.6 dB) on the result, which gives it weight.\"}], \"try\": \"End each statement with your pitch going down.\"}"
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "queue_time": 0.380719853,
+    "prompt_tokens": 1169,
+    "prompt_time": 0.053343653,
+    "completion_tokens": 560,
+    "completion_time": 1.162361767,
+    "total_tokens": 1729,
+    "total_time": 1.21570542,
+    "completion_tokens_details": {
+      "reasoning_tokens": 436
+    }
+  },
+  "usage_breakdown": null,
+  "system_fingerprint": "fp_9241e9962b",
+  "service_tier": "on_demand"
+}

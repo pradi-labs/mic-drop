@@ -55,6 +55,9 @@ class FakeStore:
         for s in scores:
             self.scores[(s["recording_id"], s["metric"])] = s
 
+    def get_context(self, user_id, prompt_id):
+        return {"prompt": "Tell us about yourself", "five_words": ["warm"]}
+
     def get_results(self, recording_id):
         return {
             "analysis": self.analyses.get(recording_id),
@@ -78,7 +81,7 @@ def row(**kw) -> dict:
             "duration_s": 36.4, **kw}  # fmt: skip
 
 
-def fake_analyzer(wav):
+def fake_analyzer(wav, context=None):
     return {
         "analyzer_version": "test",
         "duration_s": 3.0,
@@ -98,7 +101,7 @@ def fake_analyzer(wav):
     }  # fmt: skip
 
 
-def too_short_analyzer(wav):
+def too_short_analyzer(wav, context=None):
     r = fake_analyzer(wav)
     return {**r, "speaking_s": 4.0, "too_short": True, "metrics": {}, "weakest": None}
 
@@ -207,6 +210,8 @@ def test_saves_one_analysis_and_five_scores(run, tmp_path):
     assert s["pause"]["value"] == 1.5 and s["pause"]["detail"]["deductions"] == {"fillers": 1}
     assert s["melody"]["value"] == 2.6 and "track" not in s["melody"]["detail"]
     assert s["volume"]["score"] is None and s["volume"]["detail"]["status"] == "too noisy to judge"
+    assert "checks" not in s["volume"]["detail"]  # saved once, in features.checks
+    assert a["features"]["checks"] == []
     assert s["tonality"]["basis"] == "judgement" and s["tonality"]["score"] is None
     assert all(v["basis"] == "measured" for m, v in s.items() if m != "tonality")
     assert r.json()["scores"] == list(s.values())
@@ -247,7 +252,7 @@ def test_too_short_saves_the_transcript_and_no_scores(run, tmp_path):
 
 @needs_ffmpeg
 def test_transcript_failure_keeps_the_copy_for_a_retry(run, tmp_path):
-    def broken(wav):
+    def broken(wav, context=None):
         raise TranscribeError("The free transcription limit is used up for now.", 429)
 
     store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
@@ -260,7 +265,7 @@ def test_transcript_failure_keeps_the_copy_for_a_retry(run, tmp_path):
 
 @needs_ffmpeg
 def test_a_bug_in_a_metric_marks_the_take_failed_and_keeps_the_copy(run, tmp_path):
-    def buggy(wav):
+    def buggy(wav, context=None):
         return 1 / 0
 
     store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
