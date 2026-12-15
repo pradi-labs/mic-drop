@@ -13,7 +13,7 @@ export type Kind = "baseline" | "daily" | "exercise" | "mic_check";
 export class SubmitError extends Error {
   constructor(
     message: string,
-    public step: "auth" | "upload" | "row" | "analyze",
+    public step: "auth" | "upload" | "row" | "analyze" | "cancel",
     public status?: number,
   ) {
     super(message);
@@ -65,15 +65,18 @@ function alreadyUploaded(err: { message: string; statusCode?: string; status?: n
 export type AnalyzeResult = Record<string, unknown>;
 
 /** Ask the server route to run the analysis. Resolves with the service's JSON. */
-export async function requestAnalysis(recordingId: string): Promise<AnalyzeResult> {
+export async function requestAnalysis(recordingId: string, signal?: AbortSignal): Promise<AnalyzeResult> {
   let res: Response;
   try {
     res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ recording_id: recordingId }),
+      signal,
     });
-  } catch {
+  } catch (e) {
+    // "Cancel, keep the recording": the app stops waiting; the server may still finish.
+    if ((e as Error)?.name === "AbortError") throw new SubmitError("Stopped waiting.", "cancel");
     throw new SubmitError("No connection. Your take is still on this device.", "analyze");
   }
   const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };

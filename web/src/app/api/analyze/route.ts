@@ -78,11 +78,16 @@ export async function POST(request: Request) {
   if (!res.ok) {
     if (res.status === 501) return fail(501, "Scoring isn't switched on yet.");
     if (res.status === 401 || res.status === 403) {
+      // Our token, not the user's sign-in: a 401 here would wrongly say "you're signed out".
       console.error("analysis service refused our token", res.status);
       return fail(502, "The analysis service refused the request.");
     }
+    // Keep the service's own status, so the app can tell "not set up" (503), "gone" (410),
+    // "not found" (404) and "can't read it" (422) apart without guessing from the words.
+    // Anything that isn't a clean 4xx/5xx (an HTML page from a sleeping host) becomes a 502.
     const detail = (json as { detail?: unknown } | null)?.detail;
-    return fail(502, typeof detail === "string" ? detail : `Analysis failed (${res.status}).`);
+    const status = res.status >= 400 && res.status <= 599 && json ? res.status : 502;
+    return fail(status, typeof detail === "string" ? detail : `Analysis failed (${res.status}).`);
   }
   return Response.json(json ?? {}, { status: 200 });
 }

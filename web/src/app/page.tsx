@@ -27,7 +27,7 @@ export default function Home() {
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2">Today</p>
           <h2 className="mt-2 font-display text-xl font-medium">Your first take</h2>
           <p className="mt-1.5 text-[15px] leading-normal text-ink-2">
-            Talk for a minute or two on a prompt. Scores arrive once analysis is switched on.
+            Talk for a minute or two on a prompt. Your scorecard opens right after.
           </p>
         </div>
         <Link

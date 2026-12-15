@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AudioPlayer } from "@/app/record/AudioPlayer";
 import { SubmitMessage, useSubmit } from "@/app/record/submit";
@@ -10,8 +11,8 @@ import { createClient } from "@/lib/supabase/client";
 type RowStatus = "none" | "uploaded" | "processing" | "done" | "failed" | "unknown";
 
 // The newest recording saved on this device, playable after closing and reopening the app (#4),
-// with Analyse if it hasn't been scored yet (#5). Stands in until the Scorecard and Progress
-// screens list recordings properly.
+// with Analyse if it hasn't been scored yet (#5) and a link to its scorecard once it has (#27).
+// Stands in until the Progress screen lists recordings properly.
 export function LastTake() {
   const [rec, setRec] = useState<SavedRecording | null>(null);
   const [rowStatus, setRowStatus] = useState<RowStatus>("unknown");
@@ -55,7 +56,14 @@ function AnalyseLastTake({ rec, rowStatus }: { rec: SavedRecording; rowStatus: R
   const busy = submit.phase === "uploading" || submit.phase === "analysing";
 
   if (rowStatus === "done" && submit.phase === "idle")
-    return <p className="text-[13px] text-ink-2">Analysed. The scorecard arrives with Thursday&rsquo;s build.</p>;
+    return (
+      <Link
+        href={`/scorecard/${rec.id}`}
+        className="flex h-[52px] w-full items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink"
+      >
+        See your scorecard
+      </Link>
+    );
   if (rec.durationS < MIN_SECONDS)
     return <p className="text-[13px] text-ink-2">Too short to score (under {MIN_SECONDS} s).</p>;
   if (rowStatus === "unknown" && submit.phase === "idle") return null; // still checking, or offline
@@ -63,7 +71,7 @@ function AnalyseLastTake({ rec, rowStatus }: { rec: SavedRecording; rowStatus: R
   return (
     <div className="flex flex-col">
       <SubmitMessage submit={submit} />
-      {submit.phase !== "done" && (
+      {submit.phase !== "done" && submit.phase !== "off" && (
         <button
           type="button"
           onClick={submit.run}
@@ -75,7 +83,7 @@ function AnalyseLastTake({ rec, rowStatus }: { rec: SavedRecording; rowStatus: R
             ? "Sending your take..."
             : submit.phase === "analysing"
               ? "Listening back..."
-              : submit.phase === "failed"
+              : submit.phase === "failed" || submit.phase === "cancelled" || rowStatus === "failed"
                 ? "Retry"
                 : "Analyse"}
         </button>
