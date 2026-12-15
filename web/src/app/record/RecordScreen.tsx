@@ -20,7 +20,7 @@ import {
   type SavedRecording,
 } from "@/lib/device/store";
 import { AudioPlayer } from "./AudioPlayer";
-import { SubmitMessage, Waiting, useSubmit } from "./submit";
+import { Failed, SubmitMessage, Waiting, useSubmit } from "./submit";
 
 export type Prompt = { id: string; text: string };
 
@@ -275,8 +275,22 @@ function Stopped({
   const saved = useSavedOnDevice(take);
   const submit = useSubmit(take, saved.state === "saved");
 
-  if (submit.phase === "uploading" || submit.phase === "analysing") {
-    return <Waiting phase={submit.phase} />;
+  if (submit.phase === "uploading" || submit.phase === "analysing" || submit.phase === "done") {
+    return <Waiting phase={submit.phase} onCancel={submit.cancel} />;
+  }
+  if (submit.phase === "failed" && submit.failure) {
+    return (
+      <Failed
+        failure={submit.failure}
+        onRetry={submit.run}
+        onRerecord={onRerecord}
+        top={
+          <header className="-mx-2.5 flex items-center justify-between gap-2">
+            <BackLink />
+          </header>
+        }
+      />
+    );
   }
   const line = tooShort
     ? "Too short to score. Have another go?"
@@ -308,25 +322,23 @@ function Stopped({
       <div className="flex-1" />
       <SubmitMessage submit={submit} />
       <div className="flex flex-col gap-2.5">
-        {submit.phase !== "done" && (
+        {submit.phase === "off" ? (
+          <Link href="/" className={primary}>
+            Done
+          </Link>
+        ) : (
           <button
             type="button"
             onClick={submit.run}
             disabled={tooShort || saved.state === "saving"}
             className={primary}
           >
-            {submit.phase === "failed" ? "Retry" : "Analyse"}
+            {submit.phase === "cancelled" ? "Try again" : "Analyse"}
           </button>
         )}
-        {submit.phase === "done" ? (
-          <Link href="/" className={primary}>
-            Done
-          </Link>
-        ) : (
-          <button type="button" onClick={onRerecord} className={ghost}>
-            Re-record
-          </button>
-        )}
+        <button type="button" onClick={onRerecord} className={ghost}>
+          Re-record
+        </button>
       </div>
     </main>
   );
