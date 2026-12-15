@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { overall, type Features, type ScoreRow } from "@/lib/scorecard/model";
+import type { Transcript } from "@/lib/scorecard/words";
 import { ScorecardView } from "./ScorecardView";
 
 // Scorecard for one take: /scorecard/[id]. ui-spec → Core screens → Scorecard.
@@ -36,7 +37,7 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
 
   const [{ data: scores }, { data: analysis }, previousOverall] = await Promise.all([
     supabase.from("scores").select(SCORE_COLUMNS).eq("recording_id", id),
-    supabase.from("analyses").select("features").eq("recording_id", id).maybeSingle(),
+    supabase.from("analyses").select("features, transcript, pitch_track").eq("recording_id", id).maybeSingle(),
     previousTakeOverall(supabase, recording.created_at),
   ]);
 
@@ -46,6 +47,8 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       rows={(scores ?? []) as ScoreRow[]}
       features={(analysis?.features ?? null) as Features | null}
       previousOverall={previousOverall}
+      pitchTrack={(analysis?.pitch_track ?? null) as (number | null)[] | null}
+      transcript={(analysis?.transcript ?? null) as Transcript | null}
     />
   );
 }
