@@ -76,6 +76,7 @@ def test_a_broken_metric_is_contained_and_context_reaches_tonality(tmp_path, mon
         context={"prompt": "Tell us a story", "five_words": ["warm", "sure"]},
     )
     assert seen == {"p": "Tell us a story", "w": ["warm", "sure"]}
+    assert set(r["timings_s"]) == {"transcribe", "pitch", "loudness", "silences", "tonality"}
     assert r["metrics"]["tonality"]["score"] == 2
     assert r["metrics"]["melody"]["score"] == 1
     assert r["metrics"]["volume"]["status"] == "failed"

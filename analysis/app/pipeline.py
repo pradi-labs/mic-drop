@@ -9,6 +9,7 @@ Tonality reads them per sentence. One broken metric never sinks the others or th
 """
 
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -77,11 +78,20 @@ def analyze_wav(wav: Path, transcriber=transcribe, context: dict | None = None) 
 
     `context`: {"prompt": the prompt's text, "five_words": [...]} for the Tonality judge."""
     context = context or {}
+    timings: dict[str, float] = {}  # seconds per stage, for #24 (saved in features.timings_s)
+
+    def timed(name, fn, *args, **kwargs):
+        t0 = time.perf_counter()
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            timings[name] = round(time.perf_counter() - t0, 2)
+
     with ThreadPoolExecutor(max_workers=4) as pool:
-        t_future = pool.submit(transcriber, wav)
-        track_future = pool.submit(_safe, pitch_track, wav)
-        loud_future = pool.submit(_safe, loudness, wav)
-        silences_future = pool.submit(_safe, silences, wav)  # None: Pause uses word gaps
+        t_future = pool.submit(timed, "transcribe", transcriber, wav)
+        track_future = pool.submit(timed, "pitch", _safe, pitch_track, wav)
+        loud_future = pool.submit(timed, "loudness", _safe, loudness, wav)
+        silences_future = pool.submit(timed, "silences", _safe, silences, wav)  # None: word gaps
         t = t_future.result()
         track, measured, quiet = (
             track_future.result(),
@@ -100,6 +110,7 @@ def analyze_wav(wav: Path, transcriber=transcribe, context: dict | None = None) 
         "transcript": _transcript_json(t),
         "word_choice": word_choice(t),
         "checks": volume_r.get("checks", []),
+        "timings_s": timings,
     }
     if speaking_s < MIN_SPEECH_S:
         result.update(too_short=True, metrics={}, weakest=None)
@@ -110,7 +121,9 @@ def analyze_wav(wav: Path, transcriber=transcribe, context: dict | None = None) 
         "pause": pause(t, quiet),
         "melody": melody_r,
         "volume": volume_r,
-        "tonality": _scored(
+        "tonality": timed(
+            "tonality",
+            _scored,
             tonality,
             t,
             track,

@@ -7,9 +7,11 @@ directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOK
 """
 
 import hmac
+import json
 import logging
 import os
 import tempfile
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -98,6 +100,7 @@ def analyze(
 
     if not _update(store, rid, {"status": "processing", "error": None}, unless_done=True):
         return _done(store, rid)
+    t0 = time.perf_counter()
     try:
         data = store.download(path)
     except StoreError as e:
@@ -107,6 +110,7 @@ def analyze(
             return _done(store, rid)
         raise HTTPException(status_code=502, detail="Couldn't fetch your take. Try again.")
 
+    t_download = time.perf_counter()
     try:
         duration, analysis = _process(data, Path(path).suffix, analyzer, _context(store, rec))
     except AudioError as e:
@@ -130,6 +134,7 @@ def analyze(
             status_code=500, detail="Something went wrong while scoring. Try again."
         )
 
+    t_analysis = time.perf_counter()
     analysis_row, score_rows = to_rows(rid, rec["user_id"], analysis)
     try:
         store.save_results(analysis_row, score_rows)
@@ -141,7 +146,18 @@ def analyze(
         raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
+    t_saved = time.perf_counter()
     _delete(store, rid, path)
+    # One line per take in Vercel's runtime logs (#24): where the time went, cold start aside.
+    stages = {
+        "download": t_download - t0,
+        "convert_and_analyse": t_analysis - t_download,
+        "save": t_saved - t_analysis,
+        "total": t_saved - t0,
+    }
+    print(json.dumps({"timings_s": {k: round(v, 2) for k, v in stages.items()},
+                      "pipeline_s": analysis.get("timings_s"), "recording_id": rid,
+                      "audio_s": round(duration, 1)}), flush=True)  # fmt: skip
     return {**_result(rid, round(duration, 2)), "analysis": analysis_row, "scores": score_rows}
 
 
