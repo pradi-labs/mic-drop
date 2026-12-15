@@ -23,6 +23,7 @@
   --color-error-tint: var(--color-error-tint);
   --color-warn: var(--color-warn);
   --color-warn-tint: var(--color-warn-tint);
+  --color-on-ink: var(--color-on-ink);
   --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
   --font-voice: var(--font-instrument-serif), Georgia, serif;
@@ -45,4 +46,15 @@ body {
   0% { box-shadow: 0 0 0 0 rgba(255, 200, 61, 0.45); }
   70% { box-shadow: 0 0 0 16px rgba(255, 200, 61, 0); }
   100% { box-shadow: 0 0 0 0 rgba(255, 200, 61, 0); }
+}
+
+/* Score bars fill bottom up, one by one, when the scorecard appears (design: 80 ms apart).
+   --dur and --stagger-score are 0 under reduced motion, so they're simply there. */
+@keyframes score-bar-in {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.score-bar {
+  transform-origin: bottom;
+  animation: score-bar-in var(--dur-slow) var(--ease) both;
 }

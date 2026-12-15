@@ -1,0 +1,146 @@
+// The scorecard's data: the `scores` and `analyses` rows that analysis saves (#22), turned into
+// what the screen shows. Pure functions only, so the screen and the dev preview share them.
+// Spec: docs/plan.md 1.4 and 1.6, docs/ui-spec.md → Scorecard, design/DESIGN.md.
+
+export const METRICS = ["rate", "pause", "melody", "volume", "tonality"] as const;
+export type Metric = (typeof METRICS)[number];
+
+// Plan 1.4 "Picking the weakest metric": on a tie, measured metrics first, in this order.
+const TIE_ORDER: Metric[] = ["pause", "rate", "melody", "volume", "tonality"];
+
+export type ScoreRow = {
+  id: string;
+  metric: Metric;
+  score: number | null;
+  value: number | null;
+  basis: "measured" | "judgement";
+  detail: Record<string, unknown> | null;
+  user_agrees: boolean | null;
+};
+
+export type Features = {
+  weakest?: string | null;
+  too_short?: boolean;
+  checks?: string[];
+  speaking_s?: number;
+  [key: string]: unknown;
+};
+
+export const LABEL: Record<Metric, string> = {
+  rate: "Rate of speech",
+  pause: "Pause",
+  melody: "Melody",
+  volume: "Volume",
+  tonality: "Tonality",
+};
+
+// "Fix it" goes to the metric's first exercise (plan 1.5). The exercise screen is Friday's work.
+export const FIX: Record<Metric, { name: string; minutes: number }> = {
+  rate: { name: "Pace lock", minutes: 2 },
+  pause: { name: "Swap the um", minutes: 2 },
+  melody: { name: "Siren", minutes: 1 },
+  volume: { name: "Volume ladder", minutes: 1 },
+  tonality: { name: "One line, five intents", minutes: 2 },
+};
+
+// The playful line on the weakest card. The number always sits next to it (ui-spec, copy tone).
+export const WEAKEST_LINE: Record<Metric, string> = {
+  rate: "Find your cruising speed.",
+  pause: "Let the silence do the work.",
+  melody: "Flat as a Monday. Siren time.",
+  volume: "Land your endings.",
+  tonality: "Make the voice match the words.",
+};
+
+function trim(n: number, digits = 1): string {
+  return Number(n.toFixed(digits)).toString();
+}
+
+// The measured value in plain words, split so the weakest card can show the number big.
+export function valueParts(metric: Metric, value: number | null): { number: string; unit: string } | null {
+  if (value == null || metric === "tonality") return null;
+  switch (metric) {
+    case "rate":
+      return { number: String(Math.round(value)), unit: "words/min" };
+    case "pause":
+      return { number: trim(value), unit: value === 1 ? "filler a minute" : "fillers a minute" };
+    case "melody":
+      return { number: trim(value), unit: "semitones of variation" };
+    case "volume":
+      return { number: trim(value), unit: "dB drop at your endings" };
+  }
+}
+
+export function valueText(metric: Metric, value: number | null): string | null {
+  const p = valueParts(metric, value);
+  if (!p) return null;
+  // Volume reads better with the words first: "endings drop 2.5 dB".
+  return metric === "volume" ? `endings drop ${p.number} dB` : `${p.number} ${p.unit}`;
+}
+
+// Why a metric has no score, in the user's words. `status` comes from the analysis.
+export function unscoredReason(row: ScoreRow | undefined): string {
+  const status = String(row?.detail?.status ?? "").toLowerCase();
+  if (row?.metric === "tonality" && (!status || status.includes("tomorrow") || status.includes("quota"))) {
+    return "Back tomorrow. The listening quota ran out today.";
+  }
+  if (status.includes("noisy")) return "Couldn’t measure: too noisy in the room";
+  if (status.includes("voiced") || status.includes("few phrases")) {
+    return "Couldn’t measure: not enough clear speech";
+  }
+  if (status.includes("not built")) return "Coming soon";
+  if (!row) return "Not scored on this take";
+  return "Couldn’t measure this one";
+}
+
+// Tonality shows its first reason, never just a number. Accepts a few shapes until #23 settles.
+export function firstReason(detail: Record<string, unknown> | null): string | null {
+  const reasons = detail?.reasons;
+  if (!Array.isArray(reasons) || reasons.length === 0) return null;
+  const r = reasons[0] as unknown;
+  if (typeof r === "string") return r;
+  if (r && typeof r === "object") {
+    const o = r as Record<string, unknown>;
+    const text = o.text ?? o.reason ?? o.why ?? o.quote;
+    return typeof text === "string" ? text : null;
+  }
+  return null;
+}
+
+// Overall = average of the scored metrics, skipping the ones with no score.
+export function overall(rows: ScoreRow[]): number | null {
+  const scored = rows.filter((r) => r.score != null).map((r) => r.score as number);
+  if (scored.length === 0) return null;
+  return Math.round((scored.reduce((a, b) => a + b, 0) / scored.length) * 10) / 10;
+}
+
+// The analysis picks the weakest (features.weakest). Fall back to the same rule if it didn't.
+export function weakestMetric(rows: ScoreRow[], features: Features | null): Metric | null {
+  const picked = features?.weakest;
+  if (picked && (METRICS as readonly string[]).includes(picked)) {
+    const row = rows.find((r) => r.metric === picked);
+    if (row && row.score != null) return picked as Metric;
+  }
+  let best: ScoreRow | null = null;
+  for (const m of TIE_ORDER) {
+    const r = rows.find((x) => x.metric === m);
+    if (r?.score == null) continue;
+    if (!best || (r.score as number) < (best.score as number)) best = r;
+  }
+  return best?.metric ?? null;
+}
+
+// Recording checks from the analysis (not scored), as banner copy (ui-spec → Edge states).
+export function checkBanners(features: Features | null): string[] {
+  const out: string[] = [];
+  for (const c of features?.checks ?? []) {
+    if (c.includes("closer")) out.push("Too quiet: hold the phone closer.");
+    else if (c.includes("too close")) out.push("Too loud: move the phone back a little.");
+  }
+  return out;
+}
+
+// A noisy room makes the measured scores shaky: say so and fade them (Scorecard-Noisy).
+export function isNoisy(rows: ScoreRow[]): boolean {
+  return rows.some((r) => String(r.detail?.status ?? "").includes("noisy"));
+}
