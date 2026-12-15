@@ -92,6 +92,32 @@ def test_each_filler_word_needs_its_own_habit():
     assert t.filler_word_counts() == {"you know": 3} and t.filler_count() == 3
 
 
+def test_prashasti_29_review_edge_cases():
+    # 1. A real question isn't a filler tag; a tag on a statement still is.
+    q = spoken([("Is", 0), ("that", 0.05), ("right?", 0.05), ("Is", 0.5), ("that", 0.05),
+                ("right?", 0.05), ("Was", 0.5), ("I", 0.05), ("right?", 0.05)])  # fmt: skip
+    assert q.filler_count() == 0
+    tag = spoken(habit([("We", 0), ("figured", 0.05), ("it", 0.05), ("out,", 0.05),
+                        ("right?", 0.05)]))  # fmt: skip
+    assert tag.filler_word_counts() == {"right": 3}
+    # Something before the question doesn't hide it (Prashasti's #31 review).
+    lead = spoken(habit([("Okay,", 0), ("is", 0.05), ("that", 0.05), ("right?", 0.05)]))
+    assert "right" not in lead.filler_word_counts()
+    joined = spoken(habit([("And", 0), ("is", 0.05), ("that", 0.05), ("right?", 0.05)]))
+    assert joined.filler_count() == 0
+    # 2. "like so" is not filler; "so" followed by a non-word still is.
+    assert (
+        spoken(habit([("do", 0), ("it", 0.05), ("like", 0.05), ("so.", 0.05)])).filler_count() == 0
+    )
+    # 3. Spellings share one habit.
+    t = spoken(
+        [("Okay,", 0), ("we", 0.05), ("Okay,", 0.5), ("go", 0.05), ("Ok,", 0.5), ("now.", 0.05)]
+    )
+    assert t.filler_word_counts() == {"okay": 3}
+    t = spoken([("achha", 0), ("acha", 0.5), ("achha", 0.5), ("done.", 0.05)])
+    assert t.filler_word_counts() == {"achha": 3}
+
+
 def test_parse_tolerates_missing_words_and_blank_tokens():
     t = parse_response({"text": "hi", "words": [{"word": " ", "start": 0, "end": 0.1}]})
     assert t.words == [] and t.filler_count() == 0
