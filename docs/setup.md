@@ -23,7 +23,7 @@ Budget rule: free plans only, no card on file.
      <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Mic Drop</a>
      ```
 
-     Better: paste `supabase/templates/magic_link.html` as the body (subject "Your first step starts here") for both Magic link and Confirm signup. It has the code (`{{ .Token }}`), which the home screen app needs, and the button (`{{ .ConfirmationURL }}`) for a laptop. Check Authentication → Providers → Email: "Email OTP length" 6.
+     Better: paste `supabase/templates/magic_link.html` as the body (subject "Your first step starts here: {{ .Token }}") for both Magic link and Confirm signup. It has the code (`{{ .Token }}`), which the home screen app needs, and a link (`{{ .ConfirmationURL }}`) for a laptop. It's kept plain (code first, a text link, no colours) so Gmail files it in Primary, not Promotions. Check Authentication → Providers → Email: "Email OTP length" 6.
 
      **Verify** by asking for a link on your laptop and opening it on your phone. Custom SMTP also lifts the built-in sender's limit of a few emails an hour (step 7).
 7. **Email limits (verify):** Supabase's built-in email sender is meant for testing. It sends only a few emails an hour, and it may only send to people on the project's team. If Prashasti's link never arrives, invite her to the Supabase organisation (Organization → Team), or set up a free SMTP sender later.
