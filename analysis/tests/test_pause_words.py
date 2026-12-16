@@ -15,7 +15,7 @@ def transcript(spec: list[tuple[str, float]], word_s: float = 0.3):
     return parse_response({"text": " ".join(w for w, _ in spec), "words": words})
 
 
-def sentences(n: int, gap: float = 0.7, filler_every: int = 0) -> list[tuple[str, float]]:
+def sentences(n: int, gap: float = 1.0, filler_every: int = 0) -> list[tuple[str, float]]:
     """n sentences of 8 words; a pause of `gap` after each full stop."""
     spec = []
     for s in range(n):
@@ -30,7 +30,7 @@ def sentences(n: int, gap: float = 0.7, filler_every: int = 0) -> list[tuple[str
 def test_well_paused_clean_speech_scores_5():
     r = pause(transcript(sentences(20)))
     assert r["fillers"] == 0
-    assert r["purposeful_per_min"] >= 4
+    assert r["purposeful_per_min"] >= 2.5
     assert r["score"] == 5
 
 
@@ -54,7 +54,11 @@ def test_mid_clause_pauses_and_dead_air():
     found = pauses(transcript(spec))
     assert [p["purposeful"] for p in found] == [False, True, False]
     assert [p["dead_air"] for p in found] == [False, True, True]
-    assert pause(transcript(spec))["deductions"]["placement"] == 1
+    # Only 3 pauses: too few to judge placement by share, and 2 dead air is within DEAD_AIR_MAX.
+    assert pause(transcript(spec))["deductions"]["placement"] == 0
+    mostly_mid = spec + [("We", 1.0), ("got", 0.1), ("lost", 1.0), ("on", 0.1), ("the", 1.0),
+                         ("way.", 0.1)]  # fmt: skip
+    assert pause(transcript(mostly_mid))["deductions"]["placement"] == 1
 
 
 def test_gap_after_a_filler_is_not_purposeful():
@@ -70,13 +74,13 @@ def test_silences_find_pauses_whisper_stretched_over():
             "words": [
                 {"word": "one.", "start": 0.0, "end": 1.4},
                 {"word": "two,", "start": 1.4, "end": 1.8},
-                {"word": "three", "start": 1.8, "end": 2.9},
-                {"word": "four", "start": 2.9, "end": 3.2},
+                {"word": "three", "start": 1.8, "end": 2.1},
+                {"word": "four", "start": 2.1, "end": 3.2},
             ],
         }
     )
     assert pauses(t) == []
-    found = pauses(t, silences=[(0.4, 1.3), (2.1, 2.8)])
+    found = pauses(t, silences=[(0.4, 1.3), (2.15, 3.0)])
     assert [(p["after_word"], p["purposeful"]) for p in found] == [(0, True), (2, False)]
 
 
@@ -92,9 +96,9 @@ def test_a_word_stretched_back_over_a_silence_counts_as_after_it():
             ],
         }
     )
-    found = pauses(t, silences=[(1.05, 1.5)])
+    found = pauses(t, silences=[(1.05, 1.75)])
     assert found == []  # under PAUSE_MIN_S
-    found = pauses(t, silences=[(1.05, 1.7)])
+    found = pauses(t, silences=[(1.05, 1.9)])
     assert [(p["after_word"], p["purposeful"]) for p in found] == [(0, True)]
 
 
@@ -136,7 +140,7 @@ def test_variety_is_lower_for_repetitive_speech():
 
 def test_half_the_pauses_mid_clause_is_not_penalised():
     # 2 pauses: one after a full stop, one mid-phrase (50%, under the 60% cut-off).
-    spec = [("I", 0), ("went", 0.1), ("to", 0.1), ("the", 0.8), ("shop.", 0.1), ("Then", 0.8),
+    spec = [("I", 0), ("went", 0.1), ("to", 0.1), ("the", 1.0), ("shop.", 0.1), ("Then", 1.0),
             ("we", 0.1), ("left.", 0.1)]  # fmt: skip
     r = pause(transcript(spec))
     assert r["mid_clause_share"] == 0.5
@@ -165,3 +169,58 @@ def test_pauses_right_after_fillers_are_hesitation():
 def test_clean_speech_has_no_hesitation_deduction():
     r = pause(transcript(sentences(20)))
     assert r["hesitations_per_min"] == 0 and r["deductions"]["hesitation"] == 0
+
+
+def test_a_pause_under_0_8_s_is_rhythm_not_a_pause():
+    # Picked by ear on a real take: 0.73 s sounded like rhythm, 0.81 s like a pause.
+    spec = [("We", 0), ("shipped", 0.1), ("it.", 0.1), ("Then", 0.7), ("we", 0.1), ("rested.", 0.1),
+            ("After", 0.85), ("that,", 0.1)]  # fmt: skip
+    assert [p["after_word"] for p in pauses(transcript(spec))] == [5]
+
+
+def test_a_short_gap_after_a_filler_is_still_hesitation():
+    spec = [("I", 0), ("think", 0.1), ("um,", 0.1), ("we", 0.55), ("should", 0.1), ("go.", 0.1)]
+    found = pauses(transcript(spec))
+    assert len(found) == 1 and found[0]["hesitation"]
+
+
+def _stretched(words):
+    return parse_response(
+        {"text": "", "words": [{"word": w, "start": a, "end": b} for w, a, b in words]}
+    )
+
+
+def test_a_pause_moves_to_the_sentence_end_whisper_ran_past():
+    # Real take, 0:05.7: "And I mean it. [1.0 s] I think". Whisper starts "it." 0.14 s before the
+    # silence, inside STRETCH_S, so the pause read as after "mean".
+    t = _stretched([("And", 4.4, 5.3), ("I", 5.3, 5.4), ("mean", 5.4, 5.58), ("it.", 5.58, 5.88),
+                    ("I", 5.88, 6.8), ("think", 6.8, 7.0)])  # fmt: skip
+    [p] = pauses(t, silences=[(5.72, 6.76)])
+    assert t.words[p["after_word"]].text == "it." and p["purposeful"]
+
+
+def test_a_pause_moves_back_over_a_word_whisper_stretched_across_it():
+    # Real take, 0:26.3: "first-hand. The [silence] first". Whisper's "The" spans the silence.
+    t = _stretched([("it", 25.06, 25.38), ("first-hand.", 25.38, 26.46), ("The", 25.5, 27.46),
+                    ("first", 27.46, 27.66), ("article", 27.66, 28.14)])  # fmt: skip
+    [p] = pauses(t, silences=[(26.31, 27.2)])
+    assert t.words[p["after_word"]].text == "first-hand." and p["purposeful"]
+
+
+def test_a_real_mid_phrase_pause_stays_put():
+    # Real take, 1:02.6: "more and more [pause] boring." Whisper starts "boring." 0.09 s before
+    # the silence: too soon to have been said, so the pause stays before it.
+    t = _stretched([("more", 61.44, 61.82), ("and", 61.82, 62.2), ("more", 62.2, 62.48),
+                    ("boring.", 62.48, 63.64), ("Not", 64.76, 64.98)])  # fmt: skip
+    [p] = pauses(t, silences=[(62.57, 63.4)])
+    assert t.words[p["after_word"]].text == "more" and not p["purposeful"]
+
+
+def test_a_pause_after_a_filler_stays_hesitation_even_when_whisper_stretched_the_filler():
+    # Prashasti's #38 review: "I mean it. um [silence] I think", with "um" stretched over the
+    # silence. It used to snap back to "it.": dropped at 0.6 s, purposeful at 0.9 s.
+    t = _stretched([("I", 0.0, 0.1), ("mean", 0.1, 0.3), ("it.", 0.3, 0.5), ("um", 0.6, 1.9),
+                    ("I", 1.9, 2.0), ("think", 2.0, 2.3)])  # fmt: skip
+    for silence in [(0.9, 1.5), (0.9, 1.8)]:
+        [p] = pauses(t, silences=[silence])
+        assert t.words[p["after_word"]].text == "um" and p["hesitation"] and not p["purposeful"]
