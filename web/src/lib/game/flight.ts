@@ -1,9 +1,11 @@
 // Spotlight Flight (plan 1.5a, "Volume flyer"): the Mic Drop mark flies on your voice. Louder
-// lifts it, softer lowers it, silence lets it sink. Pure functions and one small class, so the
-// game screen, the dev preview and a quick script all share them.
+// lifts it, softer lowers it, silence lets it sink. You read a short script as you fly, and each
+// phrase is a gap at the volume it wants: the big words high, the asides low, the sentence
+// endings held steady to the last word. Pure functions and one small class, so the game screen,
+// the dev preview and a quick script all share them.
 //
 // Heights are fractions of the play area, 0 at the bottom and 1 at the top. Time is in seconds of
-// travel, so a gate "at 8" reaches the mark 8 seconds into the round.
+// travel, so a gap "at 8" reaches the mark 8 seconds into the round.
 
 /** The speaker's own soft and loud voice, measured before each round (dBFS). */
 export type Calibration = { quiet: number; loud: number };
@@ -11,51 +13,104 @@ export type Calibration = { quiet: number; loud: number };
 /** Less than this between soft and loud and the game can't tell them apart (iPhone auto gain). */
 export const MIN_SPREAD_DB = 6;
 
-/** Soft voice flies here, loud voice here; anything in between is in between. */
+/** Soft voice flies here, loud voice here; your normal voice is halfway. */
 export const SOFT_Y = 0.25;
 export const LOUD_Y = 0.75;
-const FLOOR_Y = 0.04; // silence sinks to here
+const FLOOR_Y = 0.04; // a long silence sinks to here
 const CEIL_Y = 0.96;
-/** This far below your soft voice counts as silence (a breath, a gap between words is held). */
+/** This far below your soft voice counts as silence. */
 const SILENCE_BELOW_DB = 9;
+/** A silence shorter than this (the gap between two words, a breath) holds the mark where it is. */
+const HOLD_SILENCE_S = 1.0;
 
-export type GateKind = "low" | "mid" | "high";
-export type Gate = { at: number; length: number; center: number; size: number; kind: GateKind; hold: boolean };
+export type Level = "soft" | "normal" | "loud";
+const CENTER: Record<Level, number> = { soft: SOFT_Y, normal: 0.5, loud: LOUD_Y };
 
-const CENTER: Record<GateKind, number> = { low: SOFT_Y, mid: 0.5, high: LOUD_Y };
-
-function gate(at: number, kind: GateKind, length = 0.7): Gate {
-  const hold = length > 2;
-  return { at, length, center: CENTER[kind], size: hold ? 0.36 : 0.34, kind, hold };
-}
+/** One phrase of the script: the words, how loud, and whether it ends a sentence (hold it). */
+export type Beat = { words: string; level: Level; end?: boolean };
 
 /**
- * The course: about 50 seconds. Soft and loud gates in turn train phrase variety (plan 1.4,
- * 3 to 5 dB between phrases scores best); the two long "hold it" tunnels train keeping your
- * energy to the end instead of trailing off (the end drop).
+ * The scripts, one picked per round. Loud beats carry the word to punch in capitals. Endings are
+ * normal and held, not soft: trailing off at the end of a sentence is what the Volume score marks
+ * down (plan 1.4, end drop), so the game trains landing the last word instead.
  */
-export const COURSE: Gate[] = [
-  gate(4, "mid"),
-  gate(8, "low"),
-  gate(11.5, "high"),
-  gate(15, "low"),
-  gate(18.5, "high", 5),
-  gate(27, "low"),
-  gate(30.5, "high"),
-  gate(34, "mid"),
-  gate(37.5, "high", 5),
-  gate(46, "low"),
+export const SCRIPTS: Beat[][] = [
+  [
+    { words: "Good evening, everyone.", level: "normal", end: true },
+    { words: "Let me tell you a secret:", level: "soft" },
+    { words: "I am SO excited", level: "loud" },
+    { words: "to be on this stage tonight.", level: "normal", end: true },
+    { words: "A year ago,", level: "soft" },
+    { words: "I could barely say my name.", level: "soft", end: true },
+    { words: "But NOW", level: "loud" },
+    { words: "I mean every single word.", level: "normal", end: true },
+    { words: "So turn it UP", level: "loud" },
+    { words: "and stay with me to the end.", level: "normal", end: true },
+  ],
+  [
+    { words: "Picture this.", level: "normal", end: true },
+    { words: "It's quiet, the lights go down,", level: "soft" },
+    { words: "and THEN", level: "loud" },
+    { words: "the whole room starts to cheer.", level: "normal", end: true },
+    { words: "Just between us,", level: "soft" },
+    { words: "I was terrified.", level: "soft", end: true },
+    { words: "But I stood up TALL", level: "loud" },
+    { words: "and finished every line.", level: "normal", end: true },
+    { words: "That was the BEST night", level: "loud" },
+    { words: "of my whole life.", level: "normal", end: true },
+  ],
+  [
+    { words: "Here's the plan.", level: "normal", end: true },
+    { words: "Lean in close,", level: "soft" },
+    { words: "this part is IMPORTANT.", level: "loud", end: true },
+    { words: "We start small,", level: "soft" },
+    { words: "we practise every day,", level: "normal" },
+    { words: "and we get BETTER", level: "loud" },
+    { words: "one take at a time.", level: "normal", end: true },
+    { words: "No more mumbling.", level: "soft", end: true },
+    { words: "Say it like you MEAN it", level: "loud" },
+    { words: "all the way to the end.", level: "normal", end: true },
+  ],
 ];
-export const PASS_GATES = 7;
-export const COURSE_END = COURSE.at(-1)!.at + COURSE.at(-1)!.length + 2;
-/** A gate is cleared when the mark spends this share of its length inside the gap. */
+
+export type Gate = Beat & { at: number; length: number; center: number; size: number };
+
+const LEAD_IN_S = 3; // flying before the first phrase
+const BREATH_S = 0.9; // between phrases
+const PER_WORD_S = 0.45; // an unhurried reading pace, about 130 words a minute
+
+/** The gaps for a script: one per phrase, as long as it takes to say. */
+export function courseFor(script: Beat[]): Gate[] {
+  let at = LEAD_IN_S;
+  return script.map((b) => {
+    const words = b.words.split(/\s+/).length;
+    const length = Math.max(1.4, words * PER_WORD_S + 0.4);
+    const g = { ...b, at, length, center: CENTER[b.level], size: 0.36 };
+    at += length + BREATH_S;
+    return g;
+  });
+}
+
+export const PASS_SHARE = 0.7; // clear 7 of 10
+export function passMark(course: Gate[]): number {
+  return Math.ceil(course.length * PASS_SHARE);
+}
+export function courseEnd(course: Gate[]): number {
+  const last = course.at(-1)!;
+  return last.at + last.length + 1.5;
+}
+/** A gap is cleared when the mark spends this share of its length inside it... */
 const CLEAR_SHARE = 0.75;
+/** ...not counting the first moment, while you move up or down into it. */
+const GRACE_S = 0.5;
 
 /** Where your voice wants the mark to be, 0 to 1. */
 export function targetHeight(db: number, cal: Calibration): number {
-  if (!Number.isFinite(db) || db < cal.quiet - SILENCE_BELOW_DB) return FLOOR_Y;
+  if (!Number.isFinite(db)) return FLOOR_Y;
+  // Below your soft voice it eases down to the floor over SILENCE_BELOW_DB, with no cliff.
+  if (db < cal.quiet) return Math.max(FLOOR_Y, SOFT_Y - ((cal.quiet - db) / SILENCE_BELOW_DB) * (SOFT_Y - FLOOR_Y));
   const t = (db - cal.quiet) / Math.max(1, cal.loud - cal.quiet);
-  return Math.min(CEIL_Y, Math.max(FLOOR_Y, SOFT_Y + t * (LOUD_Y - SOFT_Y)));
+  return Math.min(CEIL_Y, SOFT_Y + t * (LOUD_Y - SOFT_Y));
 }
 
 /**
@@ -74,35 +129,48 @@ export type GateResult = { inside: number; total: number; cleared: boolean | nul
 export class Flight {
   time = 0;
   y = FLOOR_Y;
-  env = -90; // smoothed dB
-  results: GateResult[] = COURSE.map(() => ({ inside: 0, total: 0, cleared: null }));
+  env = -90; // smoothed dB of your voice
+  silentFor = 0;
+  results: GateResult[];
+  readonly end: number;
 
-  constructor(readonly cal: Calibration) {}
+  constructor(
+    readonly cal: Calibration,
+    readonly course: Gate[],
+  ) {
+    this.results = course.map(() => ({ inside: 0, total: 0, cleared: null }));
+    this.end = courseEnd(course);
+  }
 
   get done() {
-    return this.time >= COURSE_END;
+    return this.time >= this.end;
   }
   get cleared() {
     return this.results.filter((r) => r.cleared).length;
   }
   get passed() {
-    return this.cleared >= PASS_GATES;
+    return this.cleared >= passMark(this.course);
   }
 
   /** Advance by dt seconds with the latest reading in dBFS. */
   step(dt: number, db: number) {
     dt = Math.min(dt, 0.1); // a stalled frame doesn't teleport the mark
-    // Speech is loud and soft on every syllable: rise fast, fall slowly, so a word gap holds.
-    const tau = db > this.env ? 0.06 : 0.3;
-    this.env += (db - this.env) * (1 - Math.exp(-dt / tau));
+    const silent = !Number.isFinite(db) || db < this.cal.quiet - SILENCE_BELOW_DB;
+    this.silentFor = silent ? this.silentFor + dt : 0;
+    // Between words the level drops to the room's noise for a moment: hold the mark there
+    // instead of letting it dive. Only a real silence lets it sink, and slowly.
+    if (!silent || this.silentFor > HOLD_SILENCE_S) {
+      const tau = silent ? 0.6 : db > this.env ? 0.12 : 0.35;
+      this.env += (db - this.env) * (1 - Math.exp(-dt / tau));
+    }
     const target = targetHeight(this.env, this.cal);
-    this.y += (target - this.y) * (1 - Math.exp(-dt * 7));
+    this.y += (target - this.y) * (1 - Math.exp(-dt * 4.5));
     this.time += dt;
 
-    COURSE.forEach((g, i) => {
+    this.course.forEach((g, i) => {
       const r = this.results[i];
       if (r.cleared !== null) return;
-      if (this.time >= g.at && this.time <= g.at + g.length) {
+      if (this.time >= g.at + GRACE_S && this.time <= g.at + g.length) {
         r.total += dt;
         if (Math.abs(this.y - g.center) <= g.size / 2) r.inside += dt;
       } else if (this.time > g.at + g.length) {
@@ -111,13 +179,13 @@ export class Flight {
     });
   }
 
-  /** The gate the mark is in or heading for next. */
+  /** The gap the mark is in or heading for next. */
   current(): number {
-    const i = COURSE.findIndex((g) => this.time <= g.at + g.length);
-    return i === -1 ? COURSE.length : i;
+    const i = this.course.findIndex((g) => this.time <= g.at + g.length);
+    return i === -1 ? this.course.length : i;
   }
 }
 
-export function summary(cleared: number): string {
-  return `${cleared} of ${COURSE.length} gaps`;
+export function summary(cleared: number, of: number): string {
+  return `${cleared} of ${of} phrases`;
 }

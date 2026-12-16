@@ -5,14 +5,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MicIcon } from "@/components/MicIcon";
 import { BackLink, MicBlocked } from "@/app/record/RecordScreen";
 import {
+  type Beat,
   type Calibration,
-  COURSE,
-  COURSE_END,
+  courseFor,
   Flight,
+  type Gate,
   LOUD_Y,
   levelOf,
   MIN_SPREAD_DB,
-  PASS_GATES,
+  PASS_SHARE,
+  SCRIPTS,
   SOFT_Y,
   summary,
 } from "@/lib/game/flight";
@@ -33,8 +35,8 @@ type Phase =
   | { name: "soft" | "loud"; endsAt: number }
   | { name: "flat"; spread: number }
   | { name: "unheard" }
-  | { name: "countdown"; endsAt: number; cal: Calibration }
-  | { name: "play"; cal: Calibration }
+  | { name: "countdown"; endsAt: number; cal: Calibration; course: Gate[] }
+  | { name: "play"; cal: Calibration; course: Gate[] }
   | { name: "result"; outcome: FlightOutcome };
 
 const CALIBRATE_S = 3;
@@ -44,8 +46,9 @@ const ghost = `${button} border-line-strong bg-card text-ink`;
 
 /**
  * Spotlight Flight (plan 1.5a, "Volume flyer"): the Volume exercise as a game. A soft and a loud
- * line first, so the screen fits your voice and your phone; then about 50 seconds of flying the
- * mark through 10 gaps. Clear 7 to pass. Nothing is recorded: the game only listens.
+ * line first, so the screen fits your voice and your phone; then about 35 seconds of reading a
+ * short script aloud while the mark flies on your voice, one gap per phrase at the volume that
+ * phrase wants. Clear 7 of 10 to pass. Nothing is recorded: the game only listens.
  */
 export function SpotlightFlight({
   simulate = false,
@@ -86,7 +89,13 @@ export function SpotlightFlight({
       const loud = levelOf(samples.current.loud);
       if (quiet == null || loud == null) setPhase({ name: "unheard" });
       else if (loud - quiet < MIN_SPREAD_DB) setPhase({ name: "flat", spread: Math.max(0, loud - quiet) });
-      else setPhase({ name: "countdown", endsAt: performance.now() + 3000, cal: { quiet, loud } });
+      else
+        setPhase({
+          name: "countdown",
+          endsAt: performance.now() + 4000,
+          cal: { quiet, loud },
+          course: courseFor(SCRIPTS[Math.floor(Math.random() * SCRIPTS.length)]),
+        });
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -94,7 +103,10 @@ export function SpotlightFlight({
 
   useEffect(() => {
     if (phase.name !== "countdown") return;
-    const t = setTimeout(() => setPhase({ name: "play", cal: phase.cal }), phase.endsAt - performance.now());
+    const t = setTimeout(
+      () => setPhase({ name: "play", cal: phase.cal, course: phase.course }),
+      phase.endsAt - performance.now(),
+    );
     return () => clearTimeout(t);
   }, [phase]);
 
@@ -104,8 +116,8 @@ export function SpotlightFlight({
       const outcome: FlightOutcome = {
         passed: flight.passed,
         cleared: flight.cleared,
-        gates: COURSE.length,
-        summary: summary(flight.cleared),
+        gates: flight.course.length,
+        summary: summary(flight.cleared, flight.course.length),
         quiet_db: Math.round(flight.cal.quiet * 10) / 10,
         loud_db: Math.round(flight.cal.loud * 10) / 10,
       };
@@ -127,12 +139,14 @@ export function SpotlightFlight({
           <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Volume · game</p>
           <h1 className="mt-3 font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">Spotlight Flight</h1>
           <p className="mt-3 text-[15px] leading-normal text-ink-2">
-            Fly the mic through the gaps with your voice. Louder lifts it, softer lowers it, and if you go quiet it sinks.
+            Read a short script aloud and fly the mic on your voice. Louder lifts it, softer lowers it, and if you go quiet it sinks.
           </p>
           <ol className="mt-6 flex flex-col gap-3 text-[15px] leading-[1.4]">
             <Step n={1}>Say “one, two, three” softly, then loudly, so the game learns your voice.</Step>
-            <Step n={2}>Keep talking the whole way: count, read anything, or sing. Low gaps want your soft voice, high ones your loud voice.</Step>
-            <Step n={3}>The long “hold it” gaps want the same energy to the very end. Clear {PASS_GATES} of {COURSE.length} to pass.</Step>
+            <Step n={2}>
+              Read each line as it comes up. <Loud>CAPITAL</Loud> words go high and loud, quiet asides go low.
+            </Step>
+            <Step n={3}>Hold the end of every sentence at full voice, right to the last word. Clear 7 of 10 lines to pass.</Step>
           </ol>
           <div className="flex-1" />
           {level.status === "error" && (
@@ -142,7 +156,7 @@ export function SpotlightFlight({
             <MicIcon size={20} />
             Start
           </button>
-          {simulate && <p className="mt-3 text-center text-xs text-ink-2">Preview: hold the screen or Space for your loud voice.</p>}
+          {simulate && <p className="mt-3 text-center text-xs text-ink-2">Preview: hold the screen or Space for your loud voice, N for normal.</p>}
         </Screen>
       );
     case "soft":
@@ -192,14 +206,19 @@ export function SpotlightFlight({
     case "countdown":
       return (
         <Screen>
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-            <p className="text-[15px] text-ink-2">Start talking when it says go.</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
             <Countdown endsAt={phase.endsAt} big />
+            <div className="flex flex-col gap-2">
+              <p className="text-[13px] text-ink-2">Your first line</p>
+              <p className="font-display text-[22px] font-medium leading-[1.25]">
+                <Words beat={phase.course[0]} />
+              </p>
+            </div>
           </div>
         </Screen>
       );
     case "play":
-      return <Play cal={phase.cal} read={level.read} onDone={finish} />;
+      return <Play cal={phase.cal} course={phase.course} read={level.read} onDone={finish} />;
     case "result": {
       const { outcome } = phase;
       return (
@@ -221,7 +240,9 @@ export function SpotlightFlight({
           </h1>
           <p className="mt-2 text-[15px] leading-normal text-ink-2">
             {outcome.summary} cleared
-            {outcome.passed ? "." : `. You need ${PASS_GATES}. Keep talking through the gaps, and hold the long ones all the way.`}
+            {outcome.passed
+              ? "."
+              : `. You need ${Math.ceil(outcome.gates * PASS_SHARE)}. Go big on the capital words, and hold each sentence to the last word.`}
           </p>
           {saved === "saving" && <p className="mt-3 text-sm text-ink-2">Saving…</p>}
           {saved === "failed" && (
@@ -299,9 +320,32 @@ function LiveMeter({ read }: { read: () => number }) {
   );
 }
 
-const HINT = { low: "Softer", mid: "In between", high: "Louder" } as const;
+const TAG = { soft: "Soft", normal: "Normal", loud: "Loud" } as const;
 
-function Play({ cal, read, onDone }: { cal: Calibration; read: () => number; onDone: (f: Flight) => void }) {
+/** A line of the script, with the word to punch (in capitals) on a spotlight. */
+function Words({ beat }: { beat: Beat }) {
+  return (
+    <>
+      {beat.words.split(/(\b[A-Z]{2,}\b)/).map((part, i) => (i % 2 ? <Loud key={i}>{part}</Loud> : part))}
+    </>
+  );
+}
+
+function Loud({ children }: { children: React.ReactNode }) {
+  return <span className="rounded-md bg-spotlight px-1 font-semibold">{children}</span>;
+}
+
+function Play({
+  cal,
+  course,
+  read,
+  onDone,
+}: {
+  cal: Calibration;
+  course: Gate[];
+  read: () => number;
+  onDone: (f: Flight) => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hud, setHud] = useState({ cleared: 0, gate: 0 });
   const doneRef = useRef(onDone);
@@ -312,7 +356,7 @@ function Play({ cal, read, onDone }: { cal: Calibration; read: () => number; onD
   useEffect(() => {
     const el = canvas.current!;
     const ctx = el.getContext("2d")!;
-    const flight = new Flight(cal);
+    const flight = new Flight(cal, course);
     let raf = 0;
     let last = performance.now();
     let shown = { cleared: -1, gate: -1 };
@@ -344,29 +388,47 @@ function Play({ cal, read, onDone }: { cal: Calibration; read: () => number; onD
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [cal, read]);
+  }, [cal, course, read]);
 
-  const g = COURSE[hud.gate];
+  const g = course[hud.gate];
+  const after = course[hud.gate + 1];
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
       <header className="flex items-center justify-between">
         <span className="text-[13px] text-ink-2">
-          Gap {Math.min(hud.gate + 1, COURSE.length)} of {COURSE.length}
+          Line {Math.min(hud.gate + 1, course.length)} of {course.length}
         </span>
         <span className="font-display text-base font-medium tabular-nums" aria-live="polite">
           {hud.cleared} cleared
         </span>
       </header>
-      <p className="py-3 text-center font-display text-[22px] font-medium leading-none" aria-live="polite">
-        {g ? (g.hold ? `Hold it ${g.kind === "high" ? "loud" : "steady"}` : HINT[g.kind]) : "Land it"}
-      </p>
+      {/* The line to say now, big, with how loud; the next one underneath so you can read ahead. */}
+      <div className="flex min-h-[112px] flex-col justify-center gap-1.5 py-3" data-level={g?.level ?? "done"} aria-live="polite">
+        {g ? (
+          <>
+            <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
+              {TAG[g.level]}
+              {g.end ? " · hold it to the last word" : ""}
+            </p>
+            <p className="font-display text-[24px] font-medium leading-[1.2]">
+              <Words beat={g} />
+            </p>
+            {after && (
+              <p className="text-[14px] leading-[1.3] text-ink-2">
+                Next: {after.words}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="font-display text-[24px] font-medium leading-[1.2]">Land it.</p>
+        )}
+      </div>
       <canvas
         ref={canvas}
         className="w-full flex-1 rounded-2xl border border-line bg-card"
-        style={{ minHeight: 360 }}
+        style={{ minHeight: 320 }}
         aria-label="The mic flies on your voice through the gaps"
       />
-      <p className="pt-3 text-center text-[13px] text-ink-2">Keep talking: louder lifts, softer lowers.</p>
     </main>
   );
 }
@@ -389,6 +451,7 @@ function draw(ctx: CanvasRenderingContext2D, flight: Flight, w: number, h: numbe
   const Y = (f: number) => bottom - f * (bottom - top);
   const pps = w / VIEW_S;
   const X = (t: number) => w * MARK_AT + (t - flight.time) * pps;
+  const course = flight.course;
 
   ctx.clearRect(0, 0, w, h);
 
@@ -400,6 +463,7 @@ function draw(ctx: CanvasRenderingContext2D, flight: Flight, w: number, h: numbe
   ctx.fillStyle = INK_2;
   for (const [f, label] of [
     [SOFT_Y, "soft"],
+    [(SOFT_Y + LOUD_Y) / 2, "normal"],
     [LOUD_Y, "loud"],
   ] as const) {
     ctx.beginPath();
@@ -411,7 +475,7 @@ function draw(ctx: CanvasRenderingContext2D, flight: Flight, w: number, h: numbe
   ctx.setLineDash([]);
 
   // The gates: two pillars each, ink until passed, then green (cleared) or coral (missed).
-  COURSE.forEach((g, i) => {
+  course.forEach((g, i) => {
     const x0 = X(g.at);
     const x1 = X(g.at + g.length);
     if (x1 < -20 || x0 > w + 20) return;
@@ -421,13 +485,16 @@ function draw(ctx: CanvasRenderingContext2D, flight: Flight, w: number, h: numbe
     const gapBottom = Y(g.center - g.size / 2);
     roundRect(ctx, x0, -10, x1 - x0, gapTop + 10, 8);
     roundRect(ctx, x0, gapBottom, x1 - x0, h - gapBottom + 10, 8);
-    if (g.hold && r.cleared === null) {
-      ctx.fillStyle = INK_2;
-      ctx.font = "12px system-ui, sans-serif";
-      const label = "hold it";
-      const lw = ctx.measureText(label).width;
-      const lx = Math.max(x0 + 8, Math.min(x1 - lw - 8, w * MARK_AT + 30));
-      ctx.fillText(label, lx, (gapTop + gapBottom) / 2 + 4);
+    // The phrase, written in its gap, so the words and the height arrive together.
+    if (r.cleared === null) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, gapTop, x1 - x0, gapBottom - gapTop);
+      ctx.clip();
+      ctx.fillStyle = g.level === "loud" ? INK : INK_2;
+      ctx.font = `${g.level === "loud" ? "600 " : ""}12px system-ui, sans-serif`;
+      ctx.fillText(g.words, x0 + 8, gapTop + 18);
+      ctx.restore();
     }
   });
 
@@ -459,7 +526,7 @@ function draw(ctx: CanvasRenderingContext2D, flight: Flight, w: number, h: numbe
   ctx.fillStyle = LINE;
   ctx.fillRect(0, h - 3, w, 3);
   ctx.fillStyle = INK;
-  ctx.fillRect(0, h - 3, (w * Math.min(flight.time, COURSE_END)) / COURSE_END, 3);
+  ctx.fillRect(0, h - 3, (w * Math.min(flight.time, flight.end)) / flight.end, 3);
 }
 
 function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

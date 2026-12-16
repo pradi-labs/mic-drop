@@ -10,7 +10,7 @@ export type LevelStatus = "idle" | "starting" | "live" | "blocked" | "error";
  *
  * `read()` is cheap and meant for every animation frame, so it doesn't go through React state.
  * With `simulate`, the dev preview has no mic: holding the pointer down (or Space) is your loud
- * voice and letting go is your soft voice.
+ * voice, holding N your normal voice, and letting go your soft voice.
  */
 export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) {
   const [status, setStatus] = useState<LevelStatus>("idle");
@@ -18,7 +18,7 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const bufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
-  const simLoudRef = useRef(false);
+  const simRef = useRef<"soft" | "normal" | "loud">("soft");
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -33,12 +33,12 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
   useEffect(() => {
     if (!simulate) return;
     const down = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.code !== "Space") return;
-      simLoudRef.current = true;
+      if (!(e instanceof KeyboardEvent)) simRef.current = "loud";
+      else if (e.code === "Space") simRef.current = "loud";
+      else if (e.code === "KeyN") simRef.current = "normal";
     };
     const up = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.code !== "Space") return;
-      simLoudRef.current = false;
+      if (!(e instanceof KeyboardEvent) || e.code === "Space" || e.code === "KeyN") simRef.current = "soft";
     };
     window.addEventListener("pointerdown", down);
     window.addEventListener("pointerup", up);
@@ -89,7 +89,7 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
     if (simulate) {
       // A voice that flutters a little on each syllable, like the real thing.
       const flutter = Math.sin(performance.now() / 45) * 2;
-      return (simLoudRef.current ? -20 : -36) + flutter;
+      return { soft: -36, normal: -28, loud: -20 }[simRef.current] + flutter;
     }
     const analyser = analyserRef.current;
     const buf = bufRef.current;
