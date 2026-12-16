@@ -8,8 +8,13 @@ import {
   type Beat,
   type Calibration,
   courseFor,
+  type Demo,
+  DEMO_CAL,
+  DEMOS,
+  demoVoice,
   Flight,
   type Gate,
+  loudMark,
   LOUD_Y,
   levelOf,
   MIN_SPREAD_DB,
@@ -25,6 +30,8 @@ export type FlightOutcome = {
   passed: boolean;
   cleared: number;
   gates: number;
+  loud_cleared: number;
+  loud_needed: number;
   summary: string;
   quiet_db: number;
   loud_db: number;
@@ -52,9 +59,11 @@ const ghost = `${button} border-line-strong bg-card text-ink`;
  */
 export function SpotlightFlight({
   simulate = false,
+  demo,
   save,
 }: {
   simulate?: boolean;
+  demo?: Demo; // dev preview: a demo player reads the script, right or with a mistake
   save?: (o: FlightOutcome) => Promise<boolean>;
 }) {
   const level = useLiveLevel({ simulate });
@@ -64,11 +73,16 @@ export function SpotlightFlight({
   const [saved, setSaved] = useState<"saving" | "saved" | "failed" | null>(null);
 
   const begin = useCallback(async () => {
+    setSaved(null);
+    if (demo) {
+      setPhase({ name: "countdown", endsAt: performance.now() + 4000, cal: DEMO_CAL, course: courseFor(pickScript()) });
+      return;
+    }
     if (!(await level.start())) return;
     samples.current = { soft: [], loud: [] };
     setSaved(null);
     setPhase({ name: "soft", endsAt: performance.now() + CALIBRATE_S * 1000 });
-  }, [level]);
+  }, [level, demo]);
 
   // Calibration: listen for 3 s at each level, then check the two are far enough apart.
   useEffect(() => {
@@ -94,7 +108,7 @@ export function SpotlightFlight({
           name: "countdown",
           endsAt: performance.now() + 4000,
           cal: { quiet, loud },
-          course: courseFor(SCRIPTS[Math.floor(Math.random() * SCRIPTS.length)]),
+          course: courseFor(pickScript()),
         });
     };
     raf = requestAnimationFrame(tick);
@@ -117,6 +131,8 @@ export function SpotlightFlight({
         passed: flight.passed,
         cleared: flight.cleared,
         gates: flight.course.length,
+        loud_cleared: flight.loudCleared,
+        loud_needed: loudMark(flight.course),
         summary: summary(flight.cleared, flight.course.length),
         quiet_db: Math.round(flight.cal.quiet * 10) / 10,
         loud_db: Math.round(flight.cal.loud * 10) / 10,
@@ -129,6 +145,17 @@ export function SpotlightFlight({
     },
     [level, save],
   );
+
+  // A demo starts by itself, once.
+  const demoStarted = useRef(false);
+  useEffect(() => {
+    if (!demo || demoStarted.current) return;
+    const t = setTimeout(() => {
+      demoStarted.current = true;
+      begin();
+    }, 300);
+    return () => clearTimeout(t);
+  }, [demo, begin]);
 
   if (level.status === "blocked") return <MicBlocked />;
 
@@ -156,7 +183,22 @@ export function SpotlightFlight({
             <MicIcon size={20} />
             Start
           </button>
-          {simulate && <p className="mt-3 text-center text-xs text-ink-2">Preview: hold the screen or Space for your loud voice, N for normal.</p>}
+          {simulate && (
+            <div className="mt-4 flex flex-col gap-2 text-center text-xs text-ink-2">
+              <p>Preview: hold the screen or Space for your loud voice, N for normal.</p>
+              <p>
+                Or watch a demo:{" "}
+                {(Object.keys(DEMOS) as Demo[]).map((d, i) => (
+                  <span key={d}>
+                    {i > 0 && " · "}
+                    <a href={`?demo=${d}`} className="underline">
+                      {d}
+                    </a>
+                  </span>
+                ))}
+              </p>
+            </div>
+          )}
         </Screen>
       );
     case "soft":
@@ -218,7 +260,16 @@ export function SpotlightFlight({
         </Screen>
       );
     case "play":
-      return <Play cal={phase.cal} course={phase.course} read={level.read} onDone={finish} />;
+      return (
+        <Play
+          cal={phase.cal}
+          course={phase.course}
+          read={level.read}
+          voice={demo ? (t) => demoVoice(demo, phase.course, t) : undefined}
+          banner={demo ? `Demo · ${DEMOS[demo]}` : undefined}
+          onDone={finish}
+        />
+      );
     case "result": {
       const { outcome } = phase;
       return (
@@ -238,11 +289,14 @@ export function SpotlightFlight({
           <h1 className="mt-4 font-display text-[28px] font-medium leading-[1.1]">
             {outcome.passed ? "Passed. Mic’s hot." : "Not this time"}
           </h1>
+          {demo && <p className="mt-2 text-[13px] font-medium text-ink-2">Demo · {DEMOS[demo]}</p>}
           <p className="mt-2 text-[15px] leading-normal text-ink-2">
-            {outcome.summary} cleared
+            {outcome.summary} cleared, and {outcome.loud_cleared} of the punchlines.
             {outcome.passed
-              ? "."
-              : `. You need ${Math.ceil(outcome.gates * PASS_SHARE)}. Go big on the capital words, and hold each sentence to the last word.`}
+              ? ""
+              : outcome.cleared < Math.ceil(outcome.gates * PASS_SHARE)
+                ? ` You need ${Math.ceil(outcome.gates * PASS_SHARE)} lines. Go big on the capital words, keep the asides soft, and hold each sentence to the last word.`
+                : ` You need ${outcome.loud_needed} punchlines. The capital words are the joke: hit them loud.`}
           </p>
           {saved === "saving" && <p className="mt-3 text-sm text-ink-2">Saving…</p>}
           {saved === "failed" && (
@@ -261,6 +315,10 @@ export function SpotlightFlight({
       );
     }
   }
+}
+
+function pickScript() {
+  return SCRIPTS[Math.floor(Math.random() * SCRIPTS.length)];
 }
 
 function Screen({ children }: { children: React.ReactNode }) {
@@ -339,19 +397,25 @@ function Play({
   cal,
   course,
   read,
+  voice,
+  banner,
   onDone,
 }: {
   cal: Calibration;
   course: Gate[];
   read: () => number;
+  voice?: (time: number) => number; // a demo player instead of the mic
+  banner?: string;
   onDone: (f: Flight) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hud, setHud] = useState({ cleared: 0, gate: 0 });
   const doneRef = useRef(onDone);
+  const voiceRef = useRef(voice);
   useEffect(() => {
     doneRef.current = onDone;
-  }, [onDone]);
+    voiceRef.current = voice;
+  }, [onDone, voice]);
 
   useEffect(() => {
     const el = canvas.current!;
@@ -364,7 +428,7 @@ function Play({
     const frame = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
-      flight.step(dt, read());
+      flight.step(dt, voiceRef.current ? voiceRef.current(flight.time) : read());
       const dpr = window.devicePixelRatio || 1;
       const w = el.clientWidth;
       const h = el.clientHeight;
@@ -394,6 +458,9 @@ function Play({
   const after = course[hud.gate + 1];
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+      {banner && (
+        <p className="mb-3 rounded-full bg-off px-3 py-1.5 text-center text-[12px] font-medium text-ink-2">{banner}</p>
+      )}
       <header className="flex items-center justify-between">
         <span className="text-[13px] text-ink-2">
           Line {Math.min(hud.gate + 1, course.length)} of {course.length}

@@ -30,46 +30,47 @@ const CENTER: Record<Level, number> = { soft: SOFT_Y, normal: 0.5, loud: LOUD_Y 
 export type Beat = { words: string; level: Level; end?: boolean };
 
 /**
- * The scripts, one picked per round. Loud beats carry the word to punch in capitals. Endings are
- * normal and held, not soft: trailing off at the end of a sentence is what the Volume score marks
- * down (plan 1.4, end drop), so the game trains landing the last word instead.
+ * The scripts, one picked per round: tiny stand-up bits, so you're performing a set, not reading
+ * a drill. Loud beats carry the word to punch in capitals; the asides are soft, like leaning in to
+ * the front row. Endings are normal and held, not soft: trailing off at the end of a sentence is
+ * what the Volume score marks down (plan 1.4, end drop), so the game trains landing the last word.
  */
 export const SCRIPTS: Beat[][] = [
   [
-    { words: "Good evening, everyone.", level: "normal", end: true },
-    { words: "Let me tell you a secret:", level: "soft" },
-    { words: "I am SO excited", level: "loud" },
-    { words: "to be on this stage tonight.", level: "normal", end: true },
-    { words: "A year ago,", level: "soft" },
-    { words: "I could barely say my name.", level: "soft", end: true },
-    { words: "But NOW", level: "loud" },
-    { words: "I mean every single word.", level: "normal", end: true },
-    { words: "So turn it UP", level: "loud" },
-    { words: "and stay with me to the end.", level: "normal", end: true },
+    { words: "So I joined a gym last week.", level: "normal", end: true },
+    { words: "Between you and me,", level: "soft" },
+    { words: "I only went for the free water.", level: "soft", end: true },
+    { words: "The trainer YELLED", level: "loud" },
+    { words: "“one more rep!” right in my face.", level: "normal", end: true },
+    { words: "I whispered back,", level: "soft" },
+    { words: "“Sir, that was my first rep.”", level: "normal", end: true },
+    { words: "Now I'm a LEGEND", level: "loud" },
+    { words: "at the water fountain.", level: "normal", end: true },
+    { words: "See you all next YEAR!", level: "loud", end: true },
   ],
   [
-    { words: "Picture this.", level: "normal", end: true },
-    { words: "It's quiet, the lights go down,", level: "soft" },
-    { words: "and THEN", level: "loud" },
-    { words: "the whole room starts to cheer.", level: "normal", end: true },
-    { words: "Just between us,", level: "soft" },
-    { words: "I was terrified.", level: "soft", end: true },
-    { words: "But I stood up TALL", level: "loud" },
-    { words: "and finished every line.", level: "normal", end: true },
-    { words: "That was the BEST night", level: "loud" },
-    { words: "of my whole life.", level: "normal", end: true },
+    { words: "My mom called me yesterday.", level: "normal", end: true },
+    { words: "She doesn't text,", level: "soft" },
+    { words: "she sends voice notes.", level: "soft", end: true },
+    { words: "SEVEN minutes long", level: "loud" },
+    { words: "just to ask if I ate lunch.", level: "normal", end: true },
+    { words: "I told her, very quietly,", level: "soft" },
+    { words: "“chips count as lunch.”", level: "normal", end: true },
+    { words: "She said WHAT?!", level: "loud" },
+    { words: "and booked me a doctor.", level: "normal", end: true },
+    { words: "For TOMORROW morning.", level: "loud", end: true },
   ],
   [
-    { words: "Here's the plan.", level: "normal", end: true },
-    { words: "Lean in close,", level: "soft" },
-    { words: "this part is IMPORTANT.", level: "loud", end: true },
-    { words: "We start small,", level: "soft" },
-    { words: "we practise every day,", level: "normal" },
-    { words: "and we get BETTER", level: "loud" },
-    { words: "one take at a time.", level: "normal", end: true },
-    { words: "No more mumbling.", level: "soft", end: true },
-    { words: "Say it like you MEAN it", level: "loud" },
-    { words: "all the way to the end.", level: "normal", end: true },
+    { words: "I had a job interview today.", level: "normal", end: true },
+    { words: "They asked my biggest weakness.", level: "normal", end: true },
+    { words: "I leaned in and whispered,", level: "soft" },
+    { words: "“honestly? Mondays.”", level: "soft", end: true },
+    { words: "Then they asked my STRENGTH.", level: "loud" },
+    { words: "I said I can eat a whole pizza", level: "normal" },
+    { words: "in ONE meeting.", level: "loud", end: true },
+    { words: "They never called back.", level: "soft", end: true },
+    { words: "But the pizza place DID,", level: "loud" },
+    { words: "and now I run the place.", level: "normal", end: true },
   ],
 ];
 
@@ -84,25 +85,29 @@ export function courseFor(script: Beat[]): Gate[] {
   let at = LEAD_IN_S;
   return script.map((b) => {
     const words = b.words.split(/\s+/).length;
-    const length = Math.max(1.4, words * PER_WORD_S + 0.4);
+    const length = Math.max(2, words * PER_WORD_S + 0.4);
     const g = { ...b, at, length, center: CENTER[b.level], size: 0.36 };
     at += length + BREATH_S;
     return g;
   });
 }
 
-export const PASS_SHARE = 0.7; // clear 7 of 10
+export const PASS_SHARE = 0.7; // clear 7 of 10...
 export function passMark(course: Gate[]): number {
   return Math.ceil(course.length * PASS_SHARE);
+}
+/** ...including two thirds of the loud lines: the punchlines are the point. */
+export function loudMark(course: Gate[]): number {
+  return Math.ceil((course.filter((g) => g.level === "loud").length * 2) / 3);
 }
 export function courseEnd(course: Gate[]): number {
   const last = course.at(-1)!;
   return last.at + last.length + 1.5;
 }
 /** A gap is cleared when the mark spends this share of its length inside it... */
-const CLEAR_SHARE = 0.75;
+const CLEAR_SHARE = 0.7;
 /** ...not counting the first moment, while you move up or down into it. */
-const GRACE_S = 0.5;
+const GRACE_S = 0.6;
 
 /** Where your voice wants the mark to be, 0 to 1. */
 export function targetHeight(db: number, cal: Calibration): number {
@@ -148,8 +153,11 @@ export class Flight {
   get cleared() {
     return this.results.filter((r) => r.cleared).length;
   }
+  get loudCleared() {
+    return this.results.filter((r, i) => r.cleared && this.course[i].level === "loud").length;
+  }
   get passed() {
-    return this.cleared >= passMark(this.course);
+    return this.cleared >= passMark(this.course) && this.loudCleared >= loudMark(this.course);
   }
 
   /** Advance by dt seconds with the latest reading in dBFS. */
@@ -188,4 +196,31 @@ export class Flight {
 
 export function summary(cleared: number, of: number): string {
   return `${cleared} of ${of} phrases`;
+}
+
+/**
+ * Demo players for the dev preview (/home-preview/game?demo=...): a voice that reads the script
+ * right, or makes one of the usual mistakes, so you can watch the game catch it.
+ */
+export const DEMOS = {
+  good: "Reads every line at the right volume",
+  flat: "Reads everything in one normal voice",
+  shy: "Stays soft the whole way",
+  shouter: "Shouts every single line",
+  trails: "Starts each line right, then trails off",
+  nopunch: "Gets it right but never punches the capital words",
+} as const;
+export type Demo = keyof typeof DEMOS;
+export const DEMO_CAL: Calibration = { quiet: -36, loud: -20 };
+
+export function demoVoice(demo: Demo, course: Gate[], time: number): number {
+  const g = course.find((g) => time >= g.at + 0.15 && time <= g.at + g.length);
+  if (!g) return -75; // a breath between lines
+  const inWord = (time - g.at) % 0.45 < 0.33;
+  if (!inWord) return -75;
+  const at = { soft: DEMO_CAL.quiet, normal: (DEMO_CAL.quiet + DEMO_CAL.loud) / 2, loud: DEMO_CAL.loud };
+  const level: Level =
+    demo === "flat" ? "normal" : demo === "shy" ? "soft" : demo === "shouter" ? "loud" : demo === "nopunch" && g.level === "loud" ? "normal" : g.level;
+  const fade = demo === "trails" ? ((time - g.at) / g.length) * 14 : 0;
+  return at[level] - fade + Math.sin(time * 31) * 1.5;
 }
