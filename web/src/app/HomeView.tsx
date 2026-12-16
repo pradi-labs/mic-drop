@@ -26,7 +26,6 @@ export type StreakData = { streak: { title: string; hint: string | null }; dots:
 
 /** The streak and this week's dots. On Dashboard since #59 (it was on Home). */
 export function StreakRow({ streak, dots }: StreakData) {
-  const done = dots.filter((d) => d.state === "done").length;
   return (
     <section className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5">
@@ -36,15 +35,23 @@ export function StreakRow({ streak, dots }: StreakData) {
         </div>
         {streak.hint && <p className="text-[13px] leading-[1.35] text-ink-2">{streak.hint}</p>}
       </div>
-      <div className="flex justify-between" role="img" aria-label={`This week: ${done} ${done === 1 ? "day" : "days"} done`}>
-        {dots.map((d) => (
-          <div key={d.date} className="flex flex-col items-center gap-1.5">
-            <DotMark state={d.state} />
-            <span className="text-[11px] leading-none text-ink-2">{d.letter}</span>
-          </div>
-        ))}
-      </div>
+      <WeekDots dots={dots} />
     </section>
+  );
+}
+
+/** Monday to Sunday, ticked on the days an exercise was passed. */
+export function WeekDots({ dots }: { dots: Dot[] }) {
+  const done = dots.filter((d) => d.state === "done").length;
+  return (
+    <div className="flex justify-between" role="img" aria-label={`This week: ${done} ${done === 1 ? "day" : "days"} done`}>
+      {dots.map((d) => (
+        <div key={d.date} className="flex flex-col items-center gap-1.5">
+          <DotMark state={d.state} />
+          <span className="text-[11px] leading-none text-ink-2">{d.letter}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -170,7 +177,7 @@ export function RecordCard({ first }: { first: boolean }) {
   );
 }
 
-function Flame() {
+export function Flame() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
       <path
