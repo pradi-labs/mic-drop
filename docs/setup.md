@@ -16,14 +16,14 @@ Budget rule: free plans only, no card on file.
 6. **Make the magic link work when it opens in another browser** (Gmail's in-app browser, for example). **Needs your own email sender first:** Supabase now only lets you edit email templates after you set up custom SMTP (Authentication → Emails → SMTP Settings). On the built-in sender the templates are locked. Checked 13 Dec on the live `mic-drop` project.
 
    - **For now (built-in sender):** sign-in works with Supabase's default link, because `web/src/app/auth/confirm/route.ts` handles both link shapes. The default link only works **in the same browser that asked for it**: ask on your laptop, open on your laptop; ask on your phone, open on your phone. Opening it anywhere else shows "That link has expired".
-   - **iPhone home screen app:** it keeps its own cookies, apart from Safari, and email links always open in Safari. So the link goes to `/auth/handoff/<key>`: Safari leaves the sign-in code under that key (`sign_in_handoffs`, migration `20261216010000`), and the app, still on "Check your email", collects it and signs itself in. Safari shows "Go back to Mic Drop". This needs the Redirect URLs entry `https://<vercel url>/**` (step 1.5).
+   - **iPhone home screen app:** it keeps its own cookies, apart from Safari, and email links always open in Safari. So sign-in is by a code: the email carries `{{ .Token }}`, and "Check your email" asks for it (`verifyOtp`). A link opened in a browser that didn't ask for it lands on the sign-in screen with "Type the code from the email instead". Needs the template below; on Supabase's default template there is no code.
    - **Later (with a free SMTP sender such as Resend or Brevo):** go to Authentication → Emails → Magic link or OTP and replace the link in the template with:
 
      ```
      <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Mic Drop</a>
      ```
 
-     Better: paste `supabase/templates/magic_link.html` as the body (subject "Your first step starts here") for both Magic link and Confirm signup. It keeps `{{ .ConfirmationURL }}`, which the home screen app's sign-in handoff needs; the `token_hash` link above would skip it.
+     Better: paste `supabase/templates/magic_link.html` as the body (subject "Your first step starts here") for both Magic link and Confirm signup. It has the code (`{{ .Token }}`), which the home screen app needs, and the button (`{{ .ConfirmationURL }}`) for a laptop. Check Authentication → Providers → Email: "Email OTP length" 6.
 
      **Verify** by asking for a link on your laptop and opening it on your phone. Custom SMTP also lifts the built-in sender's limit of a few emails an hour (step 7).
 7. **Email limits (verify):** Supabase's built-in email sender is meant for testing. It sends only a few emails an hour, and it may only send to people on the project's team. If Prashasti's link never arrives, invite her to the Supabase organisation (Organization → Team), or set up a free SMTP sender later.

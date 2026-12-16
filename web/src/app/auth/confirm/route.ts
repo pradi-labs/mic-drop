@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 // The magic link lands here. Two shapes are handled:
 // - ?token_hash=...&type=email : works even if the link opens in another browser
 //   (needs the email template change in docs/setup.md).
-// - ?code=... : Supabase's default link; only works in the browser that asked for it.
+// - ?code=... : Supabase's default link; only works in the browser that asked for it. Anywhere
+//   else the sign-in screen asks for the code from the same email (SignInForm).
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const tokenHash = searchParams.get("token_hash");
@@ -13,14 +14,15 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const supabase = await createClient();
 
-  let ok = false;
   if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    ok = !error;
-  } else if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    ok = !error;
+    return NextResponse.redirect(error ? `${origin}/signin?error=expired` : `${origin}/`);
   }
-
-  return NextResponse.redirect(ok ? `${origin}/` : `${origin}/signin?error=expired`);
+  if (code) {
+    // Fails in any browser but the one that asked (Safari, for the home screen app), which
+    // then gets pointed at the code in the same email.
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    return NextResponse.redirect(error ? `${origin}/signin?error=elsewhere` : `${origin}/`);
+  }
+  return NextResponse.redirect(`${origin}/signin?error=expired`);
 }

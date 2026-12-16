@@ -6,25 +6,20 @@ import { createClient } from "@/lib/supabase/client";
 
 type State = "idle" | "sending" | "sent" | "error";
 
-// Sign-in handoff (auth/handoff): the link carries a random key, and this screen collects the
-// sign-in code under it when the link opens in another browser (on iPhone, Safari, when this is
-// the home screen app). Kept in localStorage so it survives iPhone closing the app meanwhile.
+// Sign-in by code: the email carries a code ({{ .Token }}) that's typed here, in the app that
+// asked for it. The iPhone home screen app keeps its cookies apart from Safari, and email links
+// always open in Safari, so a link alone can't sign the app in. A code also can't sign in anyone
+// but the person reading the email. The email's button still works in the browser that asked
+// (a laptop). The email address is kept in localStorage, so the code screen survives iPhone
+// closing the app while you're in Mail.
 const PENDING_KEY = "micdrop.signin";
-const PENDING_MAX_MS = 15 * 60 * 1000; // as long as the server keeps a code
-const POLL_MS = 2500;
+const PENDING_MAX_MS = 60 * 60 * 1000; // Supabase's default code lifetime
 
-type Pending = { nonce: string; email: string; at: number };
-
-function newNonce(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
+type Pending = { email: string; at: number };
 
 function readPending(): Pending | null {
   try {
-    const p = JSON.parse(
-      localStorage.getItem(PENDING_KEY) ?? "null",
-    ) as Pending | null;
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
     return p && Date.now() - p.at < PENDING_MAX_MS ? p : null;
   } catch {
     return null;
@@ -34,14 +29,20 @@ function readPending(): Pending | null {
 const button =
   "flex h-[52px] w-full items-center justify-center rounded-full border text-[15px] font-medium disabled:opacity-50";
 
+const NOTICE: Record<string, string> = {
+  expired: "That link has expired. Send a new one.",
+  // The email's button opened in a browser that didn't ask for it (Safari, from the home
+  // screen app): the code in the same email is the way in.
+  elsewhere: "That link only works in the browser that asked for it. Type the code from the email instead.",
+};
+
 export function SignInForm() {
-  const expired = useSearchParams().get("error") === "expired";
+  const notice = NOTICE[useSearchParams().get("error") ?? ""];
   const [email, setEmail] = useState("");
   const [state, setState] = useState<State>("idle");
   const [message, setMessage] = useState("");
-  const [nonce, setNonce] = useState<string | null>(null);
 
-  // Back from Mail after iPhone closed the app: carry on waiting for the same link.
+  // Back from Mail after iPhone closed the app: still on the code screen.
   useEffect(() => {
     const p = readPending();
     if (p) {
@@ -49,42 +50,9 @@ export function SignInForm() {
       // differ from the server render); restoring it once after mount is the intent.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setEmail(p.email);
-      setNonce(p.nonce);
       setState("sent");
     }
   }, []);
-
-  useEffect(() => {
-    if (state !== "sent" || !nonce) return;
-    const supabase = createClient();
-    let busy = false;
-    let done = false;
-    async function collect() {
-      if (busy || done || document.visibilityState !== "visible") return;
-      if (!readPending()) return; // waited too long: Resend asks again
-      busy = true;
-      try {
-        const { data: code } = await supabase.rpc("handoff_take", {
-          p_nonce: nonce,
-        });
-        if (typeof code === "string" && code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          done = true;
-          localStorage.removeItem(PENDING_KEY);
-          window.location.replace(error ? "/signin?error=expired" : "/");
-        }
-      } finally {
-        busy = false;
-      }
-    }
-    collect();
-    const timer = window.setInterval(collect, POLL_MS);
-    document.addEventListener("visibilitychange", collect);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", collect);
-    };
-  }, [state, nonce]);
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
@@ -93,70 +61,38 @@ export function SignInForm() {
       setMessage("That doesn't look like an email address.");
       return;
     }
-    setState("sending");
-    const key = newNonce();
+    if (state !== "sent") setState("sending"); // a resend stays on the code screen
     const { error } = await createClient().auth.signInWithOtp({
       email,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/handoff/${key}`,
-      },
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
     });
     if (error) {
       setState("error");
       setMessage(error.message);
     } else {
-      localStorage.setItem(
-        PENDING_KEY,
-        JSON.stringify({ nonce: key, email, at: Date.now() }),
-      );
-      setNonce(key);
+      localStorage.setItem(PENDING_KEY, JSON.stringify({ email, at: Date.now() }));
       setState("sent");
     }
   }
 
   if (state === "sent") {
     return (
-      <div className="flex flex-col gap-3">
-        <h2 className="font-display text-[22px] font-medium">
-          Check your email
-        </h2>
-        <p className="text-[15px] leading-normal text-ink-2">
-          We sent a sign-in link to{" "}
-          <span className="font-medium text-ink">{email}</span>. Open it on this
-          device, then come back here: this screen signs you in.
-        </p>
-        <div className="flex gap-5">
-          <button
-            type="button"
-            onClick={() => send()}
-            className="text-[15px] underline"
-          >
-            Resend
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              localStorage.removeItem(PENDING_KEY);
-              setNonce(null);
-              setState("idle");
-            }}
-            className="text-[15px] text-ink-2 underline"
-          >
-            Use another email
-          </button>
-        </div>
-      </div>
+      <CodeForm
+        email={email}
+        onResend={() => send()}
+        onOtherEmail={() => {
+          localStorage.removeItem(PENDING_KEY);
+          setState("idle");
+        }}
+      />
     );
   }
 
   return (
     <form onSubmit={send} className="flex flex-col gap-2.5" noValidate>
-      {expired && state === "idle" && (
-        <p
-          role="alert"
-          className="rounded-[14px] bg-error-tint px-4 py-3 text-[13px] text-error"
-        >
-          That link has expired. Send a new one.
+      {notice && state === "idle" && (
+        <p role="alert" className="rounded-[14px] bg-error-tint px-4 py-3 text-[13px] text-error">
+          {notice}
         </p>
       )}
       <label htmlFor="email" className="text-[13px] font-medium leading-none">
@@ -177,20 +113,84 @@ export function SignInForm() {
           {message}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={state === "sending"}
-        className={`${button} border-ink bg-ink text-white`}
-      >
-        {state === "sending"
-          ? "Sending..."
-          : expired
-            ? "Send a new link"
-            : "Send me a link"}
+      <button type="submit" disabled={state === "sending"} className={`${button} border-ink bg-ink text-white`}>
+        {state === "sending" ? "Sending..." : "Email me a code"}
       </button>
-      <p className="text-[13px] leading-normal text-ink-2">
-        No password. We email you a link that signs you in.
+      <p className="text-[13px] leading-normal text-ink-2">No password. We email you a code that signs you in.</p>
+    </form>
+  );
+}
+
+function CodeForm({ email, onResend, onOtherEmail }: { email: string; onResend: () => void; onOtherEmail: () => void }) {
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+  const [resent, setResent] = useState(false);
+
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    const token = code.replace(/\D/g, "");
+    if (token.length < 6) {
+      setError("Type the code from the email.");
+      return;
+    }
+    setChecking(true);
+    setError("");
+    const { error } = await createClient().auth.verifyOtp({ email, token, type: "email" });
+    if (error) {
+      setChecking(false);
+      setError("That code didn't work. Check it, or send a new one.");
+      return;
+    }
+    localStorage.removeItem(PENDING_KEY);
+    window.location.replace("/");
+  }
+
+  return (
+    <form onSubmit={verify} className="flex flex-col gap-2.5" noValidate>
+      <h2 className="font-display text-[22px] font-medium">Check your email</h2>
+      <p className="text-[15px] leading-normal text-ink-2">
+        We sent a code to <span className="font-medium text-ink">{email}</span>. Type it here.
       </p>
+      <label htmlFor="code" className="mt-2 text-[13px] font-medium leading-none">
+        Code
+      </label>
+      <input
+        id="code"
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={10}
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+        aria-invalid={!!error}
+        aria-describedby={error ? "code-error" : undefined}
+        className="h-[52px] rounded-[14px] border border-line-strong bg-card px-4 text-center font-display text-2xl tracking-[0.3em] tabular-nums"
+      />
+      {error && (
+        <p id="code-error" role="alert" className="text-[13px] text-error">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={checking} className={`${button} border-ink bg-ink text-white`}>
+        {checking ? "Checking..." : "Sign in"}
+      </button>
+      <div className="flex gap-5 pt-1">
+        <button
+          type="button"
+          onClick={() => {
+            setResent(true);
+            setCode("");
+            onResend();
+          }}
+          className="text-[15px] underline"
+        >
+          {resent ? "Sent again" : "Resend"}
+        </button>
+        <button type="button" onClick={onOtherEmail} className="text-[15px] text-ink-2 underline">
+          Use another email
+        </button>
+      </div>
     </form>
   );
 }
