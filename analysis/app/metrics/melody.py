@@ -33,6 +33,9 @@ NEIGHBOURS = 5  # frames on each side for that local median
 # below, while lively and normal speech never went more than 9 semitones under. Only the low
 # side is cut: frames high above the median were real excited notes in the lively take.
 CREAK_BELOW_ST = 10.0
+# A siren (exercise M1) is sung, not spoken: it glides well above speech and its low end is real,
+# so it gets a higher first-pass ceiling and keeps the frames far below its median.
+GLIDE_CEILING_HZ = 1000.0
 
 MIN_VOICED_S = 5.0  # less voiced speech than this: too little to judge
 
@@ -85,6 +88,9 @@ class PitchTrack:
             direction = "flat"
         return {"direction": direction, "change_st": round(change, 1)}
 
+    def percentile(self, q: float) -> float | None:
+        return float(np.percentile(self.semitones, q)) if len(self.semitones) else None
+
     def line(self, duration_s: float) -> list[float | None]:
         """Semitones every 20 ms from 0 to duration_s; None where there's no voice (gaps)."""
         n = int(np.ceil(duration_s / TRACK_STEP_S))
@@ -115,14 +121,16 @@ def _drop_octave_jumps(st: np.ndarray) -> np.ndarray:
     return keep
 
 
-def pitch_track(wav: Path) -> PitchTrack:
+def pitch_track(wav: Path, glide: bool = False) -> PitchTrack:
+    """`glide`: a sung siren, not speech (see GLIDE_CEILING_HZ)."""
     sound = parselmouth.Sound(str(wav))
-    times, hz = _f0(sound, FIRST_PASS_FLOOR_HZ, FIRST_PASS_CEILING_HZ)
+    first_ceiling = GLIDE_CEILING_HZ if glide else FIRST_PASS_CEILING_HZ
+    times, hz = _f0(sound, FIRST_PASS_FLOOR_HZ, first_ceiling)
     if len(hz) >= 2:
         floor = FLOOR_FACTOR * float(np.percentile(hz, FLOOR_PERCENTILE))
         ceiling = CEILING_FACTOR * float(np.percentile(hz, CEILING_PERCENTILE))
         # Praat needs floor < ceiling and a floor that isn't absurdly low or high.
-        floor = min(max(floor, 50.0), FIRST_PASS_CEILING_HZ)
+        floor = min(max(floor, 50.0), first_ceiling)
         if ceiling > floor * 1.5:
             times, hz = _f0(sound, floor, ceiling)
     if not len(hz):
@@ -130,7 +138,9 @@ def pitch_track(wav: Path) -> PitchTrack:
 
     median = float(np.median(hz))
     st = 12 * np.log2(hz / median)
-    keep = _drop_octave_jumps(st) & (st > -CREAK_BELOW_ST)
+    keep = _drop_octave_jumps(st)
+    if not glide:
+        keep &= st > -CREAK_BELOW_ST
     times, hz = times[keep], hz[keep]
     # Re-centre on the median of the frames we kept.
     median = float(np.median(hz)) if len(hz) else median

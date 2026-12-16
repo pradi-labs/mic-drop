@@ -31,6 +31,22 @@ class FakeStore:
         self.scores: dict[tuple[str, str], dict] = {}
         self.weeks: list[dict] = []
         self.timezone = "Asia/Kolkata"
+        self.exercises = {
+            "R1-pace-lock": {
+                "id": "R1-pace-lock",
+                "metric": "rate",
+                "check_type": "wpm_band",
+                "check_params": {"min_wpm": 125, "max_wpm": 155},
+            },
+            "P1-swap-the-um": {
+                "id": "P1-swap-the-um",
+                "metric": "pause",
+                "check_type": "filler_rate",
+                "check_params": {"max_per_min": 2, "or_below_baseline_ratio": 0.5},
+            },
+        }
+        self.baseline_scores: dict[tuple[str, str], dict] = {}
+        self.sessions: dict[str, dict] = {}
 
     def get_recording(self, recording_id):
         return dict(self.row) if self.row and self.row["id"] == recording_id else None
@@ -73,6 +89,19 @@ class FakeStore:
             raise StoreError("starting the focus week failed (409): duplicate key")  # the index
         self.weeks.append({**row, "id": f"week-{len(self.weeks) + 1}"})
         return self.weeks[-1]
+
+    def get_exercise(self, exercise_id):
+        return self.exercises.get(exercise_id)
+
+    def get_score(self, recording_id, metric):
+        return self.baseline_scores.get((recording_id, metric))
+
+    def save_exercise_session(self, row):
+        self.sessions[row["recording_id"]] = {**row, "id": "session-1"}  # upsert on recording_id
+        return self.sessions[row["recording_id"]]
+
+    def get_exercise_session(self, recording_id):
+        return self.sessions.get(recording_id)
 
     def get_results(self, recording_id):
         return {
@@ -348,10 +377,83 @@ def test_a_scored_take_starts_a_focus_week_and_the_next_keeps_it(run, tmp_path):
     assert len(store.weeks) == 1
 
 
+def exercise_analyzer(measures: dict):
+    calls = []
+
+    def analyzer(wav, exercise=None, **kwargs):
+        assert "context" not in kwargs  # no prompt lookup and no Tonality judge for exercises
+        calls.append(exercise)
+        return {"analyzer_version": "test", "duration_s": 3.0, "checks": [],
+                "transcript": {"text": "", "words": []}, "timings_s": {},
+                "exercise": {"check_type": exercise, "measures": measures}}  # fmt: skip
+
+    analyzer.calls = calls
+    return analyzer
+
+
+def exercise_row(exercise_id="R1-pace-lock"):
+    return row(kind="exercise", exercise_id=exercise_id)
+
+
 @needs_ffmpeg
 def test_exercise_takes_never_start_a_focus_week(run, tmp_path):
-    store = FakeStore(row(kind="exercise"), {PATH: clip(tmp_path, 3.0)})
-    assert run(store).json()["focus_week"] is None and store.weeks == []
+    store = FakeStore(exercise_row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=exercise_analyzer({"wpm": 140}))
+    assert r.json()["focus_week"] is None and store.weeks == []
+
+
+@needs_ffmpeg
+def test_an_exercise_take_saves_one_session_and_no_scores(run, tmp_path):
+    store = FakeStore(exercise_row(), {PATH: clip(tmp_path, 3.0)})
+    analyzer = exercise_analyzer({"wpm": 142})
+    r = run(store, analyzer=analyzer)
+    assert r.status_code == 200, r.text
+    assert analyzer.calls == ["wpm_band"]
+    body = r.json()
+    assert body["exercise"]["passed"] is True
+    assert body["exercise"]["result"]["summary"] == "142 wpm, inside 125 to 155"
+    assert body["scores"] == [] and store.scores == {}
+    assert RID in store.analyses  # the transcript and measures are still kept
+    s = store.sessions[RID]
+    assert (s["user_id"], s["exercise_id"], s["passed"]) == (USER, "R1-pace-lock", True)
+    assert len(s["local_date"]) == 10
+    assert store.row["status"] == "done" and PATH not in store.files
+
+    again = run(store, analyzer=analyzer)  # already done: the saved session comes back
+    assert again.json()["exercise"] == body["exercise"] and len(analyzer.calls) == 1
+
+
+@needs_ffmpeg
+def test_swap_the_um_passes_on_half_the_baseline_rate(run, tmp_path):
+    store = FakeStore(exercise_row("P1-swap-the-um"), {PATH: clip(tmp_path, 3.0)})
+    base = "6f3b2b0e-0000-4000-8000-0000000000aa"
+    store.weeks.append({"user_id": USER, "metric": "pause", "start_date": "2026-12-15",
+                        "baseline_recording_id": base})  # fmt: skip
+    store.baseline_scores[(base, "pause")] = {"value": 8.0}
+    r = run(store, analyzer=exercise_analyzer({"fillers_per_min": 3.5, "fillers": 5}))
+    result = r.json()["exercise"]
+    assert result["passed"] is True  # over 2 a minute, but under half of 8
+    assert result["result"]["baseline_target"] == 4.0
+
+
+@needs_ffmpeg
+def test_an_exercise_take_without_a_known_exercise_fails(run, tmp_path):
+    store = FakeStore(exercise_row("nope"), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=exercise_analyzer({}))
+    assert r.status_code == 422
+    assert store.row["status"] == "failed" and store.sessions == {}
+
+
+@needs_ffmpeg
+def test_an_exercise_that_cant_be_saved_isnt_done(run, tmp_path):
+    class NoSessions(FakeStore):
+        def save_exercise_session(self, row):
+            raise StoreError("boom")
+
+    store = NoSessions(exercise_row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=exercise_analyzer({"wpm": 142}))
+    assert r.status_code == 502
+    assert store.row["status"] == "failed" and PATH in store.files
 
 
 @needs_ffmpeg
