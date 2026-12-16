@@ -20,8 +20,14 @@ const FLOOR_Y = 0.04; // a long silence sinks to here
 const CEIL_Y = 0.96;
 /** This far below your soft voice counts as silence. */
 const SILENCE_BELOW_DB = 9;
-/** A silence shorter than this (the gap between two words, a breath) holds the mark where it is. */
-const HOLD_SILENCE_S = 1.0;
+/** A pause shorter than this (between words, a breath, a moment to think) holds the mark. */
+const HOLD_PAUSE_S = 1.6;
+/** Within this much of the room's own noise counts as a pause, however noisy the room. */
+const PAUSE_ABOVE_NOISE_DB = 4;
+/** Quieter speech holds this long before the mark comes down: the dip between syllables is shorter. */
+const HOLD_DIP_S = 0.25;
+/** How fast the mark glides to where your voice puts it (per second). */
+const GLIDE = 3.5;
 
 export type Level = "soft" | "normal" | "loud";
 const CENTER: Record<Level, number> = { soft: SOFT_Y, normal: 0.5, loud: LOUD_Y };
@@ -191,6 +197,9 @@ export function courseEnd(course: Gate[]): number {
 const CLEAR_SHARE = 0.7;
 /** ...not counting the first moment, while you move up or down into it. */
 const GRACE_S = 0.6;
+/** Every line must also be held for its last stretch: that's where trailing off happens. */
+const TAIL_S = 0.8;
+const TAIL_SHARE = 0.6;
 
 /** Where your voice wants the mark to be, 0 to 1. */
 export function targetHeight(db: number, cal: Calibration): number {
@@ -212,13 +221,17 @@ export function levelOf(samples: number[]): number | null {
   return top[Math.floor(top.length / 2)];
 }
 
-export type GateResult = { inside: number; total: number; cleared: boolean | null };
+export type GateResult = { inside: number; total: number; tailInside: number; tailTotal: number; cleared: boolean | null };
 
 export class Flight {
   time = 0;
   y = FLOOR_Y;
-  env = -90; // smoothed dB of your voice
-  silentFor = 0;
+  env = -90; // your voice's recent peak level, dB
+  noise: number; // the room's own level, dB: learnt as you play, from the quiet moments
+  pausedFor = 0;
+  sinceTop = 0; // since a syllable at the level
+  recent = -90; // the loudest syllable lately, dB
+  recentAge = 0;
   results: GateResult[];
   readonly end: number;
 
@@ -226,7 +239,8 @@ export class Flight {
     readonly cal: Calibration,
     readonly course: Gate[],
   ) {
-    this.results = course.map(() => ({ inside: 0, total: 0, cleared: null }));
+    this.results = course.map(() => ({ inside: 0, total: 0, tailInside: 0, tailTotal: 0, cleared: null }));
+    this.noise = cal.quiet - 12;
     this.end = courseEnd(course);
   }
 
@@ -246,26 +260,49 @@ export class Flight {
   /** Advance by dt seconds with the latest reading in dBFS. */
   step(dt: number, db: number) {
     dt = Math.min(dt, 0.1); // a stalled frame doesn't teleport the mark
-    const silent = !Number.isFinite(db) || db < this.cal.quiet - SILENCE_BELOW_DB;
-    this.silentFor = silent ? this.silentFor + dt : 0;
-    // Between words the level drops to the room's noise for a moment: hold the mark there
-    // instead of letting it dive. Only a real silence lets it sink, and slowly.
-    if (!silent || this.silentFor > HOLD_SILENCE_S) {
-      const tau = silent ? 0.6 : db > this.env ? 0.12 : 0.35;
-      this.env += (db - this.env) * (1 - Math.exp(-dt / tau));
+    const heard = Number.isFinite(db) ? db : -90;
+    const ease = (to: number, tau: number) => (this.env += (to - this.env) * (1 - Math.exp(-dt / tau)));
+    // The room's level follows the quietest moments fast and creeps up slowly, so a fan or
+    // traffic under your pauses is learnt, and talking for a while doesn't fool it.
+    this.noise += (heard - this.noise) * (1 - Math.exp(-dt / (heard < this.noise ? 0.3 : 4)));
+    const pause = heard < Math.min(this.noise + PAUSE_ABOVE_NOISE_DB, this.cal.quiet - 3);
+    this.pausedFor = pause ? this.pausedFor + dt : 0;
+    this.sinceTop += dt;
+    this.recentAge += dt;
+    if (!pause && (heard > this.recent || this.recentAge > 0.3)) {
+      this.recent = heard;
+      this.recentAge = 0;
+    }
+    if (!pause && heard >= this.env - 3) {
+      // A syllable at or above the level: rise to it quickly.
+      this.sinceTop = 0;
+      if (heard > this.env) ease(heard, 0.08);
+    } else if (this.sinceTop > HOLD_DIP_S && this.recentAge < 0.6) {
+      // Still talking, but quieter for longer than the dip between syllables: follow it down,
+      // to your recent syllables, not to the pauses between them.
+      ease(this.recent, 0.25);
+    } else if (this.pausedFor > HOLD_PAUSE_S) {
+      // A long silence: let it sink, slowly. A shorter pause holds the mark where it was.
+      ease(heard, 0.8);
     }
     const target = targetHeight(this.env, this.cal);
-    this.y += (target - this.y) * (1 - Math.exp(-dt * 4.5));
+    this.y += (target - this.y) * (1 - Math.exp(-dt * GLIDE));
     this.time += dt;
 
     this.course.forEach((g, i) => {
       const r = this.results[i];
       if (r.cleared !== null) return;
       if (this.time >= g.at + GRACE_S && this.time <= g.at + g.length) {
+        const inside = Math.abs(this.y - g.center) <= g.size / 2;
         r.total += dt;
-        if (Math.abs(this.y - g.center) <= g.size / 2) r.inside += dt;
+        if (inside) r.inside += dt;
+        if (this.time >= g.at + g.length - TAIL_S) {
+          r.tailTotal += dt;
+          if (inside) r.tailInside += dt;
+        }
       } else if (this.time > g.at + g.length) {
-        r.cleared = r.total > 0 && r.inside / r.total >= CLEAR_SHARE;
+        const held = r.tailTotal > 0 && r.tailInside / r.tailTotal >= TAIL_SHARE;
+        r.cleared = r.total > 0 && r.inside / r.total >= CLEAR_SHARE && held;
       }
     });
   }

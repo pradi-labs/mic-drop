@@ -173,7 +173,7 @@ export function SpotlightFlight({
             <Step n={2}>
               Read each line as it comes up. <Loud>CAPITAL</Loud> words go high and loud, quiet asides go low.
             </Step>
-            <Step n={3}>It’s a one-minute story. Hold the end of every sentence right to the last word, and clear 7 in 10 lines to pass.</Step>
+            <Step n={3}>It’s a one-minute story. Pause whenever you like, the mic waits for you. Hold every line to the last word, and clear 7 in 10 lines to pass.</Step>
           </ol>
           <div className="flex-1" />
           {level.status === "error" && (
@@ -295,7 +295,7 @@ export function SpotlightFlight({
             {outcome.passed
               ? ""
               : outcome.cleared < Math.ceil(outcome.gates * PASS_SHARE)
-                ? ` You need ${Math.ceil(outcome.gates * PASS_SHARE)} lines. Go big on the capital words, keep the asides soft, and hold each sentence to the last word.`
+                ? ` You need ${Math.ceil(outcome.gates * PASS_SHARE)} lines. Go big on the capital words, keep the asides soft, and hold each line to the last word.`
                 : ` You need ${outcome.loud_needed} punchlines. The capital words are the joke: hit them loud.`}
           </p>
           {saved === "saving" && <p className="mt-3 text-sm text-ink-2">Saving…</p>}
