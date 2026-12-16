@@ -118,7 +118,7 @@ function ExerciseCard({ exercise, passed }: { exercise: Exercise; passed: Sessio
     <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card p-[18px]">
       <div className="flex items-center justify-between">
         <h2 className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Today’s exercise</h2>
-        <span className="text-xs leading-none text-ink-2">{LABEL[exercise.metric]}</span>
+        <span className="text-xs leading-none text-ink-2">Focus: {LABEL[exercise.metric]}</span>
       </div>
       {passed ? (
         <div className="flex items-start gap-2.5">

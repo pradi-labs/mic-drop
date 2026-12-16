@@ -11,7 +11,6 @@ import { SAVE_ON_DEVICE, deleteRecording, getDevice, saveRecording } from "@/lib
 import { type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
-import { LABEL } from "@/lib/scorecard/model";
 
 export type Prompt = { id: string; text: string };
 
@@ -32,7 +31,7 @@ export function ExerciseScreen({ exercise, prompt }: { exercise: ExerciseRow; pr
 
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
-      <Top exercise={exercise} />
+      <Top />
       {recording ? (
         <Recording exercise={exercise} prompt={prompt} elapsed={rec.elapsed} levels={rec.levels} live={rec.status === "recording"} />
       ) : (
@@ -69,11 +68,12 @@ export function ExerciseScreen({ exercise, prompt }: { exercise: ExerciseRow; pr
   );
 }
 
-function Top({ exercise }: { exercise: ExerciseRow }) {
+// Just the way back. A metric name up here ("Pause") read as a button that pauses the recording,
+// and the title below already says what the exercise is.
+function Top() {
   return (
-    <header className="-mx-2.5 flex items-center justify-between">
+    <header className="-mx-2.5 flex items-center">
       <BackLink />
-      <span className="pr-2.5 text-xs leading-none text-ink-2">{LABEL[exercise.metric]}</span>
     </header>
   );
 }
@@ -218,7 +218,7 @@ function Checking({ exercise, phase }: { exercise: ExerciseRow; phase: Phase }) 
   }, []);
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10" aria-busy="true">
-      <Top exercise={exercise} />
+      <Top />
       <div className="flex-1" />
       <div className="flex flex-col gap-3" aria-live="polite">
         <span className="size-8 animate-spin rounded-full border-[3px] border-off border-t-ink" aria-hidden="true" />
@@ -238,7 +238,7 @@ export function Result({ exercise, outcome, onAgain }: { exercise: ExerciseRow; 
   const { passed, summary } = outcome;
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
-      <Top exercise={exercise} />
+      <Top />
       <div className="flex-1" />
       <section className="flex flex-col gap-3.5" role="status">
         {passed === true ? (
