@@ -23,7 +23,7 @@ from app.metrics.volume import loudness, volume
 from app.metrics.words import word_choice
 from app.transcribe import Transcript, transcribe
 
-ANALYZER_VERSION = "0.5.0"
+ANALYZER_VERSION = "0.5.1"
 MIN_SPEECH_S = 30.0  # plan 1.4: under this, "too short to score"
 # Plan 1.4: lowest score wins; ties go to the measured metrics first, tonality last.
 TIE_ORDER = ["pause", "rate", "melody", "volume", "tonality"]
