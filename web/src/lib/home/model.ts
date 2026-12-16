@@ -1,19 +1,16 @@
 // Home (#42, plan 2.2): the streak, this week's focus and today's exercise, worked out from rows.
 // Pure functions, so the dev preview and the real page share them.
 
-import type { Metric } from "@/lib/scorecard/model";
+import { FIX, type Metric } from "@/lib/scorecard/model";
 
 export const WEEK_DAYS = 7;
 export const DEFAULT_TZ = "Asia/Kolkata";
 
-// Day 5 has one exercise per metric (#40): the one the analysis service can check.
-export const TODAYS_EXERCISE: Record<Metric, string> = {
-  rate: "R1-pace-lock",
-  pause: "P1-swap-the-um",
-  melody: "M1-siren",
-  volume: "V2-land-the-last-word",
-  tonality: "T2-land-it-down",
-};
+// Day 5 has one exercise per metric (#40): the one the analysis service can check. The
+// scorecard's "Fix it" opens the same one.
+export const TODAYS_EXERCISE: Record<Metric, string> = Object.fromEntries(
+  Object.entries(FIX).map(([metric, fix]) => [metric, fix.id]),
+) as Record<Metric, string>;
 
 export type FocusWeek = { metric: Metric; start_date: string; baseline_recording_id: string | null };
 export type Streak = { current_streak: number; longest_streak: number | null; last_done: string | null };

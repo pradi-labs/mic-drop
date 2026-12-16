@@ -34,13 +34,14 @@ export const LABEL: Record<Metric, string> = {
   tonality: "Tonality",
 };
 
-// "Fix it" goes to the metric's first exercise (plan 1.5). The exercise screen is Friday's work.
-export const FIX: Record<Metric, { name: string; minutes: number }> = {
-  rate: { name: "Pace lock", minutes: 2 },
-  pause: { name: "Swap the um", minutes: 2 },
-  melody: { name: "Siren", minutes: 1 },
-  volume: { name: "Volume ladder", minutes: 1 },
-  tonality: { name: "One line, five intents", minutes: 2 },
+// "Fix it" opens the exercise Home offers for the metric this week (#42, #43): one per metric
+// on Day 5, the ones the analysis service checks (#40). Home's TODAYS_EXERCISE reads from here.
+export const FIX: Record<Metric, { id: string; name: string; seconds: number }> = {
+  rate: { id: "R1-pace-lock", name: "Pace lock", seconds: 120 },
+  pause: { id: "P1-swap-the-um", name: "Swap the um", seconds: 90 },
+  melody: { id: "M1-siren", name: "Siren", seconds: 60 },
+  volume: { id: "V2-land-the-last-word", name: "Land the last word", seconds: 120 },
+  tonality: { id: "T2-land-it-down", name: "Land it down", seconds: 60 },
 };
 
 // The playful line on the weakest card. The number always sits next to it (ui-spec, copy tone).
