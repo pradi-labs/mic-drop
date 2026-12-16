@@ -1,5 +1,12 @@
 import type { MetadataRoute } from "next";
 
+// Android builds the installed app's opening screen from this: background_color fills the screen
+// and the icon sits in the middle. The icon is the yellow tile, so a yellow background makes the
+// whole screen yellow with the mic in the middle, instead of a hard-edged yellow square on white.
+// theme_color colours the status bar over that screen; once a page loads, its own theme-color
+// (paper, layout.tsx) takes over.
+const SPOTLIGHT = "#FFC83D";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Mic Drop",
@@ -7,10 +14,14 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A fitness tracker for your voice.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FAF8F5",
-    theme_color: "#FAF8F5",
+    background_color: SPOTLIGHT,
+    theme_color: SPOTLIGHT,
     icons: [
-      { src: "/icon", sizes: "512x512", type: "image/png" },
+      { src: "/icon", sizes: "512x512", type: "image/png", purpose: "any" },
+      // The same full-bleed tile, marked safe to crop: Android shapes it to the phone's icon
+      // shape (circle, squircle) instead of shrinking a square onto a white badge. The mic
+      // fills 55% of the tile, inside the 80% safe zone.
+      { src: "/icon", sizes: "512x512", type: "image/png", purpose: "maskable" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },
     ],
   };
