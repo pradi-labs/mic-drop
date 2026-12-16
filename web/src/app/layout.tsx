@@ -25,6 +25,10 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     startupImage: startupImages, // the iPhone launch screen (app/launch)
   },
+  // Next writes `capable: true` as the newer mobile-web-app-capable tag only. iPhone still needs
+  // the apple- one before it shows the launch images above, so the home screen app opened on
+  // black without it.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = {
