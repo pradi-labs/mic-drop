@@ -1,5 +1,5 @@
 -- Spotlight Flight (plan 1.5a, "Volume flyer"): the Volume exercise as a game. The mic mark flies
--- on your voice while you read a one-minute stand-up story, one gap per line at the volume it
+-- on your voice while you read an 80-second stand-up story, one gap per line at the volume it
 -- wants; clear 70% of the lines and two thirds of the punchlines to pass. It's played and checked on the phone with no
 -- recording, so the web app saves the round itself, which needs an insert rule for game rows.
 
@@ -11,7 +11,7 @@ values (
   'Mic Drop game (plan 1.5a)',
   'Read a short stand-up story aloud and fly the mic on your voice: louder lifts it, softer lowers it.',
   '["Say \"one, two, three\" softly, then loudly, so the game learns your voice.", "Read each line as it comes up: CAPITAL words go high and loud, asides go low.", "Hold the end of every sentence right to the last word."]',
-  60,
+  80,
   null,
   'Goal: clear 7 in 10 lines and land the punchlines.',
   'game',

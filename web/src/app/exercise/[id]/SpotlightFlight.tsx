@@ -53,7 +53,7 @@ const ghost = `${button} border-line-strong bg-card text-ink`;
 
 /**
  * Spotlight Flight (plan 1.5a, "Volume flyer"): the Volume exercise as a game. A soft and a loud
- * line first, so the screen fits your voice and your phone; then about a minute of reading a
+ * line first, so the screen fits your voice and your phone; then about 80 seconds of reading a
  * short script aloud while the mark flies on your voice, one gap per phrase at the volume that
  * phrase wants. Clear 7 in 10 lines, and most punchlines, to pass. Nothing is recorded: the game only listens.
  */
@@ -173,7 +173,7 @@ export function SpotlightFlight({
             <Step n={2}>
               Read each line as it comes up. <Loud>CAPITAL</Loud> words go high and loud, quiet asides go low.
             </Step>
-            <Step n={3}>It’s a one-minute story. Pause whenever you like, the mic waits for you. Hold every line to the last word, and clear 7 in 10 lines to pass.</Step>
+            <Step n={3}>It’s a short story, about 80 seconds. Pause whenever you like, the mic waits for you. Hold every line to the last word, and clear 7 in 10 lines to pass.</Step>
           </ol>
           <div className="flex-1" />
           {level.status === "error" && (
