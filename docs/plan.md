@@ -2,6 +2,13 @@
 
 Written 12 Dec 2026. Users: Aditya and Prashasti. Deadline: working v1 by Sun 20 Dec 2026 (if "end of next week" means Fri 18 Dec, see the cut line in section 1.6).
 
+**Revised 16 Dec 2026, after Day 5** (decided by Aditya):
+
+1. **Core use case first.** Onboarding (5 words, mic check, baseline) moves from Day 6 to Day 7, the last day.
+2. **Scores out of 10, not 5.** Whole numbers from 0 to 10. A 10 needs near-ideal numbers, so a good take lands at 7 or 8 and every score has room to improve (section 1.4).
+3. **Five exercises in the app,** one per voice foundation (rate, pause, melody, volume, tonality), chosen by Aditya. The other exercises stay in the library (section 1.5) but aren't offered in the app.
+4. **Three screens:** Stage (practice), Dashboard (progress) and Profile (personalisation), as tabs (section 2.1).
+
 Anything marked **verify** is a library limit, threshold or price that has not been tested in this project yet.
 
 ## 0. What the workbook gives us (and what it doesn't)
@@ -48,15 +55,15 @@ Changes to your default:
 **v1 (by Sun 20 Dec): record, score, one exercise, streak.**
 
 - Magic-link sign in (email), two users.
-- Onboarding: your 5 words (p.05), a 10-second mic check, a 2-minute baseline recording.
+- Onboarding: your 5 words (p.05), a 10-second mic check, a 2-minute baseline recording. **Day 7**, after the core loop works.
 - Record an answer to a prompt (60 to 120 seconds), audio only.
-- Scorecard: 5 metrics from 0 to 5, weakest highlighted, the measured number behind each score, transcript with fillers highlighted (p.10), a static pitch line.
+- Scorecard: 5 metrics from 0 to 10, weakest highlighted, the measured number behind each score, transcript with fillers highlighted (p.10), a static pitch line.
 - One "agree / sounds wrong" tap per metric. This is how we calibrate thresholds with only 2 users.
 - Word choice card (not scored): word variety, overused words, vague words and hedges, all counted from the transcript in code (section 1.4).
 - Focus week: the weakest metric becomes this week's focus (p.13).
-- One daily exercise for the focus metric, with an automatic check.
+- One daily exercise for the focus metric, with an automatic check. The app offers 5 exercises, one per metric (section 1.5).
 - Streak: a day counts if you pass today's exercise.
-- Progress: each metric's score over time.
+- Three screens as tabs: **Stage** (today's take and exercise), **Dashboard** (streak, focus weeks, each metric's score over time, past takes) and **Profile** (name, 5 words, time zone, recordings on this device, sign out).
 - Recordings saved on the user's device for playback, with "Save a copy" (section 1.3a). The server keeps no audio.
 
 **Later (not in v1):**
@@ -124,7 +131,7 @@ How it works, in plain words:
 - **The server never keeps audio.** The temporary copy in Supabase Storage is deleted as soon as the analysis finishes (and a daily clean-up job removes any copy older than 24 hours, in case an analysis failed).
 - **The database records where the audio is:** each recording stores the id of the device that saved it, so the scorecard can say "Audio saved on your iPhone" when you're looking at it from your laptop.
 - **Re-scoring old recordings:** when the scoring rules change, the app can re-upload recordings from the device for a fresh analysis. Recordings that aren't on the device keep their old scores.
-- **Space used:** about 0.5 to 1 MB per minute, so roughly 100 to 200 MB a month for a daily user. Settings shows the space used (`navigator.storage.estimate()`) and has "Delete recordings older than 30 / 90 days" and "Delete all".
+- **Space used:** about 0.5 to 1 MB per minute, so roughly 100 to 200 MB a month for a daily user. Profile shows the space used (`navigator.storage.estimate()`) and has "Delete recordings older than 30 / 90 days" and "Delete all".
 
 Limits to know (all **verify**):
 
@@ -137,6 +144,7 @@ Limits to know (all **verify**):
 
 Rules for all five:
 
+- **Scores are whole numbers from 0 to 10** (changed 16 Dec from 0 to 5). A 10 needs near-ideal numbers on that metric, so it should be rare; a good take lands at 7 or 8. Every band below is a **rough estimate** for calibration on Day 7. Takes scored on the old scale are re-scored from their saved numbers (#57).
 - Minimum 30 seconds of speech, otherwise "too short to score".
 - **Measured** scores (rate, pause, melody, volume) show the number they come from, e.g. "152 words/min".
 - **Tonality** is labelled **"Judgement"** with a different badge, and it shows its reasons, never just a number.
@@ -148,11 +156,16 @@ What: words per minute = spoken words (fillers excluded) ÷ minutes from the fir
 
 | Score | Words per minute |
 |---|---|
-| 5 | 130 to 165 |
-| 4 | 120 to 129, or 166 to 180 |
-| 3 | 110 to 119, or 181 to 195 |
-| 2 | 95 to 109, or 196 to 210 |
-| 1 | 80 to 94, or 211 to 230 |
+| 10 | 145 to 155 |
+| 9 | 140 to 144, or 156 to 160 |
+| 8 | 130 to 139, or 161 to 165 |
+| 7 | 120 to 129, or 166 to 175 |
+| 6 | 115 to 119, or 176 to 185 |
+| 5 | 110 to 114, or 186 to 195 |
+| 4 | 100 to 109, or 196 to 205 |
+| 3 | 95 to 99, or 206 to 215 |
+| 2 | 85 to 94, or 216 to 225 |
+| 1 | 80 to 84, or 226 to 230 |
 | 0 | under 80, or over 230 |
 
 Source and reasoning: conversational English averages about 150 wpm (US National Center for Voice and Speech), and common presentation advice is 140 to 160. Indian English speakers are often faster, and interview answers under nerves run faster still. **Rough estimate for Indian English, verify with your own clips.** Also shown, without being scored: pace per 15-second window, so you can see where you sped up.
@@ -167,14 +180,16 @@ What, from word timestamps cross-checked against librosa's silence detection:
   - **Filler words**: real words a speaker leans on that add no meaning (so, like, right, okay, basically, actually, literally, you know, I mean, and Indian-English na, matlab, toh, achha). One "so," is normal speech; the same crutch again and again is the habit. So a filler word counts only once it's used as filler **3 or more times in one take** (rough estimate). So, like, right and okay are also ordinary words ("so big", "the right moment"), so they count as filler only before a comma, question mark, pause or another filler. The list lives in `analysis/app/transcribe.py` and is maintained there: add a word when hand-checks show people using it as filler.
 - **Dead air**: silences over 3 seconds.
 
-Score = 5 minus deductions (lowest 0):
+Score = 10 minus deductions (lowest 0):
 
 | Check | Deduction |
 |---|---|
-| Fillers: 2 or fewer per min / 2 to 4 / 4 to 7 / more than 7 | 0 / −1 / −2 / −3 |
-| Purposeful pauses: 2.5 or more per min / 1.2 to 2.5 / under 1.2 | 0 / −1 / −2 |
-| More than 60% of long pauses mid-clause (with 4 or more pauses), or more than 2 dead-air gaps | −1 |
-| Hesitation: more than 2 pauses a minute right after a filler ("um, ... [pause]"); these don't count as mid-clause | −1 |
+| Fillers: 1 or fewer per min / 1 to 2 / 2 to 4 / 4 to 7 / more than 7 | 0 / −1 / −3 / −5 / −6 |
+| Purposeful pauses: 2.5 or more per min / 1.8 to 2.5 / 1.2 to 1.8 / under 1.2 | 0 / −1 / −2 / −4 |
+| More than 60% of long pauses mid-clause (with 4 or more pauses), or more than 2 dead-air gaps | −2 |
+| Hesitation: more than 2 pauses a minute right after a filler ("um, ... [pause]"); these don't count as mid-clause | −2 |
+
+A 10 needs at most 1 filler a minute, 2.5 or more purposeful pauses a minute, and no misplaced pauses or hesitation.
 
 Source and reasoning: 250 to 300 ms is the usual research cut-off for a pause (De Jong and Bosker 2013, verify). The 800 ms pause line and all the filler bands are **rough estimates**.
 
@@ -188,11 +203,16 @@ Metric: standard deviation of semitones across voiced frames (octave-jump frames
 
 | Score | Spread (SD in semitones) |
 |---|---|
-| 5 | 4.0 or more |
-| 4 | 3.2 to 4.0 |
-| 3 | 2.5 to 3.2 |
-| 2 | 1.8 to 2.5 |
-| 1 | 1.2 to 1.8 |
+| 10 | 4.5 or more |
+| 9 | 4.0 to 4.5 |
+| 8 | 3.6 to 4.0 |
+| 7 | 3.2 to 3.6 |
+| 6 | 2.85 to 3.2 |
+| 5 | 2.5 to 2.85 |
+| 4 | 2.15 to 2.5 |
+| 3 | 1.8 to 2.15 |
+| 2 | 1.5 to 1.8 |
+| 1 | 1.2 to 1.5 |
 | 0 | under 1.2 (monotone) |
 
 Source and reasoning: research on monotone speakers (e.g. Hincks' pitch variation work on presenters) shows engaging speakers vary noticeably more than flat ones, but the published units differ. These semitone bands are **rough estimates**, to be calibrated in week one. A spread over 6 gets a "possibly sing-song" note, not a penalty.
@@ -206,10 +226,10 @@ The app **cannot measure how loud you are in the room.** Mic distance, phone gai
 
 | Check | Points |
 |---|---|
-| End drop: 2 dB or less / 2 to 4 / 4 to 6 / more than 6 | 3 / 2 / 1 / 0 |
-| Phrase variety: 2 to 6 dB / 1 to 2 or 6 to 9 / under 1 or over 9 | 2 / 1 / 0 |
+| End drop: 1 dB or less / 1 to 2 / 2 to 3 / 3 to 4 / 4 to 6 / 6 to 8 / more than 8 | 6 / 5 / 4 / 3 / 2 / 1 / 0 |
+| Phrase variety: 3 to 5 dB / 2 to 3 or 5 to 6 / 1.5 to 2 or 6 to 7.5 / 1 to 1.5 or 7.5 to 9 / under 1 or over 9 | 4 / 3 / 2 / 1 / 0 |
 
-Score = sum (0 to 5). All bands are **rough estimates.**
+Score = sum (0 to 10). All bands are **rough estimates.**
 
 Recording checks, not part of the score: median level below −35 dBFS ("move closer to the mic") and clipping on more than 1% of samples ("too close"). The recorder asks the browser to turn off auto gain (`autoGainControl: false`); iPhone Safari may ignore this (**verify**). If it does, variety reads lower on iPhone than on a laptop.
 
@@ -221,17 +241,20 @@ Input to the LLM:
 
 - the transcript, split into sentences;
 - per sentence: pitch direction in the last 500 ms (falling, flat or rising, in semitones), average loudness, pace;
-- per sentence, pitch range (90th minus 10th percentile, in semitones), and for the whole take the pitch spread with what it means (flat under 2, lively 3+). Added in #23: with only the endings, the monotone and lively clips both scored 4. A flat voice (spread under 2) scores 2 at most;
+- per sentence, pitch range (90th minus 10th percentile, in semitones), and for the whole take the pitch spread with what it means (flat under 2, lively 3+). Added in #23: with only the endings, the monotone and lively clips both scored 4. A flat voice (spread under 2) scores 2 at most on the old scale, 4 at most out of 10;
 - real questions marked as questions, so their natural rise isn't read as upspeak;
 - **upspeak ratio**: share of statements that end on a rising pitch of 2 semitones or more (measured);
 - the prompt you answered and **your 5 words** from onboarding (p.05).
 
-The model returns JSON: a score from 0 to 5, two reasons each quoting a sentence, and one thing to try next time. Rubric given to the model:
+The model returns JSON: a score from 0 to 10, two reasons each quoting a sentence, and one thing to try next time. Rubric given to the model:
 
-- 5: the voice clearly matches the intent and your 5 words; statements land with a downward finish; key words are stressed.
-- 3: mostly neutral; intent is readable from the words more than from the voice.
-- 1: tone works against the content (upspeak on claims, flat on a story that should be exciting).
+- 10: only for near-perfect: every statement lands with a downward finish, key words are stressed, and the voice matches the intent and your 5 words throughout.
+- 8: clearly matches the intent, with one or two lapses.
+- 5: mostly neutral; intent is readable from the words more than from the voice.
+- 2: tone works against the content (upspeak on claims, flat on a story that should be exciting).
 - 0: not enough speech to judge.
+
+A flat voice (pitch spread under 2 semitones) scores 4 at most.
 
 Model: `openai/gpt-oss-120b` on Groq's free plan, asked for JSON output (**verify** Groq's JSON mode on this model). Fallback when it hits its daily limit: `qwen/qwen3.8-27b`, which has its own separate limit. If both are out, the scorecard shows the 4 measured scores and "Tonality: back tomorrow". The same clip can get a slightly different score on a re-run, which is one more reason to label it a judgement.
 
@@ -253,6 +276,8 @@ Each item shows the count and the words, highlighted in the transcript in their 
 Lowest score wins. On a tie, measured metrics come before tonality (they're more reliable), in this order: pause, rate, melody, volume, tonality. The pick becomes the **focus for 7 days** (p.13), then a fresh recording re-picks.
 
 ## 1.5 Exercise library
+
+**In the app (16 Dec):** only 5 exercises, one per metric, chosen by Aditya (#58). The rest of this library stays here for later and is kept in the `exercises` table, but the app doesn't offer it. Until the list arrives, the app's 5 are R1, P1, M1, V2 and T2, the ones checked on Day 5.
 
 **Source note:** none of these come from the workbook, which has no exercises (section 0). Each is labelled with the practice it comes from. Every exercise is recorded in the app so it can be checked.
 
@@ -399,11 +424,11 @@ exercise_sessions (
 | **Tue 15** | Recorder (timer, level meter, auto gain off), save to the device (IndexedDB) and play back from there, temporary upload to Storage, `recordings` row. `/analyze` stub: download, ffmpeg, duration, delete the temporary copy | Record on iPhone Safari and laptop Chrome; play it back after closing and reopening the app; see the server report the right duration and the temporary file disappear from Storage |
 | **Wed 16** | Groq transcript, WPM, pauses, fillers, word choice counts, parselmouth pitch, librosa loudness, the 4 measured scores, unit tests. Record 6 test clips on purpose: fast, slow, monotone, lively, trailing off, filler-heavy | Run the analyzer on the 6 clips from the command line; each clip's bad metric scores lowest. Hand-check fillers on 10 clips |
 | **Thu 17** | Tonality call, save analyses and scores, scorecard screen (weakest highlighted, transcript with fillers, pitch line, agree taps, word choice card) | Record on your phone and get a full scorecard in under 30 seconds |
-| **Fri 18** | Focus week, exercise screen, the checks for one exercise per metric (R1, P1, M1, V2, T2), streak view | Do today's exercise, see pass or fail, streak shows 1 |
-| **Sat 19** | Progress screen, onboarding (5 words, mic check, baseline), error states (too short, noisy, upload failed), remaining exercises | Prashasti signs up fresh on her phone and gets through onboarding without help |
-| **Sun 20** | Deploy (both Vercel projects). Calibration: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds | Both of you use it on real phones; v1 done |
+| **Fri 18** (Day 5, done 16 Dec) | Focus week, exercise screen, the checks for one exercise per metric (R1, P1, M1, V2, T2), streak view | Do today's exercise, see pass or fail, streak shows 1 |
+| **Sat 19** (Day 6) | **Scores out of 10** (#57 analysis, #62 screens; old takes re-scored). **The app's 5 exercises** (#58, Aditya's list; the rest stay in the library). **Three screens as tabs** (#59 tabs and Stage, #60 Dashboard, #61 Profile): Stage (today's take and exercise, with the scorecard and exercise result opening from it), Dashboard (streak, focus weeks, each metric over time, past takes), Profile (name, 5 words, time zone, recordings on this device, sign out) | A take scores out of 10 with no 10 unless it's near-perfect; you move between Stage, Dashboard and Profile from the tabs; Dashboard shows your real history; Profile saves your name, so Stage greets you by it |
+| **Sun 20** (Day 7) | **Onboarding** (moved from Day 6): 5 words, mic check, 2-minute baseline that starts the first focus week. Error states still missing (too noisy). Calibration on the 10-point bands: you and Prashasti each record 5 clips, score them by ear blind, compare with the app, adjust thresholds. Final deploy check of both Vercel projects | Prashasti signs up fresh on her phone and gets through onboarding without help; both of you use it on real phones; v1 done |
 
-**Cut line if the deadline is Fri 18:** keep Mon to Thu, merge Fri and Sat into one day with only R1, P1, M1, V2 and T2 and no progress chart, and deploy Friday night. Calibration moves to the following week.
+**Out of v1 (16 Dec):** the progress chart's 30-day and all-time ranges if Day 6 runs long (7 days first), the other 15 exercises in the library, and the remaining exercise checks.
 
 ## 1.8 Costs: $0, and where the free limits bite
 
@@ -455,48 +480,47 @@ Notes on the tokens-per-minute cap: 8,000 tokens per minute means only about 2 t
 
 ## 2.1 Screens and flow
 
-Screens:
+**Three main screens, as tabs at the bottom** (changed 16 Dec):
 
-1. Sign in (magic link)
-2. Onboarding: your 5 words (p.05)
-3. Onboarding: mic check (10 seconds of reading, noise and level check)
-4. Baseline recording (2 minutes on a workbook p.03 question)
-5. Scorecard (the baseline's scorecard also announces the focus week)
-6. Home (streak, focus, today's exercise)
-7. Exercise (instructions, record, pass or fail)
-8. Record (daily answer to a prompt)
-9. Progress (scores over time)
-10. Settings (5 words, "Save recordings on this device", space used, delete old recordings, sign out)
+| Tab | What it's for | What's on it |
+|---|---|---|
+| **Stage** | Practice | Greeting, this week's focus and day N of 7, today's exercise (Start, or ticked once passed), today's take (Record), the last take. Record, the scorecard and the exercise screens open from here, full screen, and come back to it |
+| **Dashboard** | Progress | Current and longest streak with the week's dots, the focus week (metric, start score → latest), each metric's score over time (out of 10), past focus weeks, past takes that open their scorecard |
+| **Profile** | Personalisation | Your name (the greeting), your 5 words (fed to the tonality judge), time zone, "Save recordings on this device" with space used and delete, sign out |
+
+Other screens, outside the tabs:
+
+1. Sign in (6-digit code)
+2. Onboarding (Day 7): your 5 words (p.05), mic check (10 seconds of reading, noise and level check), baseline recording (2 minutes on a workbook p.03 question) and its scorecard, which announces the focus week
+3. Record, Scorecard and Exercise, opened from Stage
 
 First open:
 
 ```
 Sign in → 5 words → Mic check → Baseline (2 min) → "Listening back..." → Scorecard
-   → "This week's focus: Melody" → First exercise → Streak: day 1 → Home
+   → "This week's focus: Melody" → First exercise → Streak: day 1 → Stage
 ```
 
 Daily routine (about 5 minutes):
 
 ```
-Home → Today's exercise (1-2 min) → pass → Daily recording (60-90 s) → Scorecard → Home
+Stage → Today's exercise (1-2 min) → pass → Daily recording (60-90 s) → Scorecard → Stage
                                      fail → "Try again" (up to 3 tries, the streak still needs a pass)
 Day 7 of the focus week → re-test recording → new weakest → new focus week
 ```
 
 ## 2.2 Wireframes
 
-**Home**
+**Stage** (was Home; the streak moved to Dashboard, tabs at the bottom)
 
 ```
 ┌──────────────────────────────────┐
-│ Mic Drop                    ⚙     │
-│                                  │
-│      🔥 6-day streak              │
-│      ● ● ● ● ● ● ○               │
+│ Mic Drop                         │
+│ Hey Aditya.                      │
 │                                  │
 │  THIS WEEK'S FOCUS  (day 3 of 7) │
 │  ┌────────────────────────────┐  │
-│  │ MELODY        2 → 3 ↑      │  │
+│  │ MELODY        4 → 6 ↑      │  │
 │  │ "Your voice is flatter     │  │
 │  │  than your stories are."   │  │
 │  └────────────────────────────┘  │
@@ -511,7 +535,7 @@ Day 7 of the focus week → re-test recording → new weakest → new focus week
 │  Then: 90 s on                   │
 │  "Tell me about yourself"        │
 │                                  │
-│ [Home]   [Record]   [Progress]   │
+│ [Stage]  [Dashboard]  [Profile]  │
 └──────────────────────────────────┘
 ```
 
@@ -546,7 +570,7 @@ Day 7 of the focus week → re-test recording → new weakest → new focus week
 ┌──────────────────────────────────┐
 │ ←  Scorecard           12 Dec    │
 │                                  │
-│  Overall 3.2 / 5   (+0.4 ↑)      │
+│  Overall 6.4 / 10  (+0.8 ↑)      │
 │                                  │
 │  Rate of speech  ●●●●○  4        │
 │  158 words/min · measured   👍 👎 │
@@ -605,29 +629,49 @@ Day 7 of the focus week → re-test recording → new weakest → new focus week
 └──────────────────────────────────┘
 ```
 
-**Progress**
+**Dashboard** (was Progress; scores are now out of 10)
 
 ```
 ┌──────────────────────────────────┐
-│ ←  Progress     [7d] [30d] [All] │
+│ Dashboard       [7d] [30d] [All] │
 │                                  │
 │  Longest streak 9 · Current 6    │
 │                                  │
-│  5 ┤                    ●        │
-│  4 ┤        ●   ●   ●            │  ← Melody
-│  3 ┤    ●                        │
-│  2 ┤●                            │
+│ 10 ┤                    ●        │
+│  8 ┤        ●   ●   ●            │  ← Melody
+│  6 ┤    ●                        │
+│  4 ┤●                            │
 │    └─┬───┬───┬───┬───┬───┬──     │
 │      W1  W2  W3  W4  W5  W6      │
 │                                  │
-│  Rate      4 ─────── 4           │
-│  Pause     2 ↗────── 3           │
-│  Melody    2 ↗↗───── 4  ★        │
-│  Volume    3 ─────── 3           │
-│  Tonality  3 ↗────── 3 (judged)  │
+│  Rate      8 ─────── 8           │
+│  Pause     4 ↗────── 6           │
+│  Melody    4 ↗↗───── 8  ★        │
+│  Volume    6 ─────── 6           │
+│  Tonality  5 ↗────── 6 (judged)  │
 │                                  │
 │  Focus weeks: Melody ✓ · Pause ✓ │
 │  · Rate (now)                    │
+└──────────────────────────────────┘
+```
+
+**Profile**
+
+```
+┌──────────────────────────────────┐
+│ Profile                          │
+│                                  │
+│  Name          Aditya        ›   │
+│  Your 5 words  calm, sure, …  ›  │
+│  Time zone     India (IST)   ›   │
+│                                  │
+│  RECORDINGS                      │
+│  Save on this device      [on]   │
+│  142 MB used                     │
+│  Delete older than 30 days       │
+│                                  │
+│  Sign out                        │
+│ [Stage]  [Dashboard]  [Profile]  │
 └──────────────────────────────────┘
 ```
 
