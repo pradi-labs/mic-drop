@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MicIcon } from "@/components/MicIcon";
 import { type Dot, type Exercise, type Session, WEEK_DAYS } from "@/lib/home/model";
-import { LABEL, type Metric, WEAKEST_LINE } from "@/lib/scorecard/model";
+import { LABEL, type Metric, SCORE_MAX, WEAKEST_LINE } from "@/lib/scorecard/model";
 
 // Stage (#59, was Home): this week's focus and today's exercise. The streak moved to Dashboard.
 export type HomeData = {
@@ -90,7 +90,7 @@ function FocusRow({ focus }: { focus: NonNullable<HomeData["focus"]> }) {
             ) : (
               startScore
             )}
-            <span className="font-sans text-xs font-normal text-ink-2"> / 5</span>
+            <span className="font-sans text-xs font-normal text-ink-2"> / {SCORE_MAX}</span>
           </p>
         )}
       </div>

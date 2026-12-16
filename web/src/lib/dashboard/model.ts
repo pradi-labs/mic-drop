@@ -4,8 +4,7 @@
 import { addDays, type FocusWeek, focusDay, localDate, WEEK_DAYS } from "@/lib/home/model";
 import { METRICS, type Metric, type ScoreRow, weakestMetric } from "@/lib/scorecard/model";
 
-// Scores are whole numbers out of 10 since #57.
-export const SCORE_MAX = 10;
+export { SCORE_MAX } from "@/lib/scorecard/model";
 
 export const RANGES = { "7d": "7 days", "30d": "30 days", all: "All" } as const;
 export type Range = keyof typeof RANGES;

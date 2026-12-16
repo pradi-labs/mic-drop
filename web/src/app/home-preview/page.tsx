@@ -50,7 +50,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     focus:
       state === "none" || state === "first"
         ? null
-        : { metric: "melody", day: state === "day7" ? 7 : 3, startScore: 2, latestScore: state === "today" ? 2 : 3 },
+        : { metric: "melody", day: state === "day7" ? 7 : 3, startScore: 4, latestScore: state === "today" ? 4 : 6 },
     exercise: SIREN,
     passedToday:
       state === "done"
