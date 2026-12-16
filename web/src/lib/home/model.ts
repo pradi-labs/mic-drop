@@ -36,11 +36,15 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Day 1 to 7 of the running week, or null once it's over (day 8 picks again, #44). */
+/**
+ * Day 1 to 7 of the running week, or null once it's over (day 8 picks again, #44). A start date
+ * after today (a move to a time zone behind the one the week started in) is day 1: the service
+ * counts that week as running too, so Home must not ask for a new one.
+ */
 export function focusDay(week: FocusWeek | null, today: string): number | null {
   if (!week) return null;
   const n = daysBetween(week.start_date.slice(0, 10), today) + 1;
-  return n >= 1 && n <= WEEK_DAYS ? n : null;
+  return n <= WEEK_DAYS ? Math.max(1, n) : null;
 }
 
 /** Monday to Sunday of the week `today` falls in. */
