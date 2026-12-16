@@ -134,8 +134,9 @@ def words_at(wpm: float, seconds: float) -> dict:
 
 @pytest.mark.parametrize(
     ("wpm", "score"),
-    [(150, 5), (130, 5), (165, 5), (125, 4), (175, 4), (115, 3), (190, 3), (100, 2), (205, 2),
-     (85, 1), (225, 1), (70, 0), (250, 0)],
+    [(150, 10), (145, 10), (155, 10), (144, 9), (160, 9), (130, 8), (165, 8), (125, 7), (175, 7),
+     (115, 6), (185, 6), (110, 5), (190, 5), (100, 4), (205, 4), (95, 3), (215, 3), (85, 2),
+     (225, 2), (80, 1), (230, 1), (79, 0), (231, 0), (70, 0), (250, 0)],
 )  # fmt: skip
 def test_score_bands(wpm, score):
     assert score_for(wpm) == score
@@ -143,7 +144,7 @@ def test_score_bands(wpm, score):
 
 def test_rate_on_a_minute_at_150():
     r = rate(parse_response(words_at(150, 60)))
-    assert r["wpm"] == 150 and r["score"] == 5
+    assert r["wpm"] == 150 and r["score"] == 10
     assert len(r["windows"]) == 4
     assert all(abs(w["wpm"] - 150) <= 8 for w in r["windows"])
 
@@ -153,7 +154,7 @@ def test_rate_excludes_fillers():
     for i in range(0, len(data["words"]), 5):  # every 5th word is "um"
         data["words"][i]["word"] = "um"
     r = rate(parse_response(data))
-    assert r["wpm"] == 120 and r["score"] == 4
+    assert r["wpm"] == 120 and r["score"] == 7
 
 
 def test_rate_empty_transcript():
