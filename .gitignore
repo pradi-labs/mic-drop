@@ -27,3 +27,7 @@ recordings/
 # Reference material (third-party, not ours to redistribute)
 *.pdf
 .vercel
+
+# Supabase CLI scratch files
+supabase/.temp/
+**/supabase/.temp/

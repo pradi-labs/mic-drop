@@ -8,6 +8,7 @@ Env:
   SUPABASE_SERVICE_ROLE_KEY  the secret key (sb_secret_...) or the legacy service_role JWT
 """
 
+import functools
 import os
 from typing import Protocol
 
@@ -17,7 +18,28 @@ BUCKET = "recordings"
 
 
 class StoreError(Exception):
-    """Supabase refused or couldn't be reached."""
+    """Supabase refused or couldn't be reached (an error reply, a dropped connection, a timeout)."""
+
+
+def _network_errors_as_store_errors(cls):
+    """Every public method raises StoreError for a network failure too, not only for an error
+    reply (_check). Callers handle StoreError (retry, keep the file, never fail a scored take);
+    an httpx.ConnectError or TimeoutException would slip past them (#44 review)."""
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def call(*args, **kwargs):
+            try:
+                return fn(*args, **kwargs)
+            except httpx.HTTPError as e:
+                raise StoreError(f"{fn.__name__}: {type(e).__name__}: {e}"[:300]) from e
+
+        return call
+
+    for name, fn in list(vars(cls).items()):
+        if callable(fn) and not name.startswith("_"):
+            setattr(cls, name, wrap(fn))
+    return cls
 
 
 class Store(Protocol):
@@ -30,8 +52,12 @@ class Store(Protocol):
     def save_results(self, analysis: dict, scores: list[dict]) -> None: ...
     def get_results(self, recording_id: str) -> dict: ...
     def get_context(self, user_id: str, prompt_id: str | None) -> dict: ...
+    def get_timezone(self, user_id: str) -> str | None: ...
+    def latest_focus_week(self, user_id: str) -> dict | None: ...
+    def start_focus_week(self, row: dict) -> dict: ...
 
 
+@_network_errors_as_store_errors
 class SupabaseStore:
     def __init__(self, url: str, key: str, timeout: float = 30.0):
         headers = {"apikey": key}
@@ -51,7 +77,7 @@ class SupabaseStore:
             "/rest/v1/recordings",
             params={
                 "id": f"eq.{recording_id}",
-                "select": "id,user_id,tmp_audio_path,status,duration_s,prompt_id",
+                "select": "id,user_id,kind,tmp_audio_path,status,duration_s,prompt_id",
             },
         )
         rows = self._check(r, "reading the recording").json()
@@ -112,6 +138,32 @@ class SupabaseStore:
             rows = self._check(r, "reading the prompt").json()
             context["prompt"] = rows[0]["text"] if rows else None
         return context
+
+    def get_timezone(self, user_id: str) -> str | None:
+        r = self._http.get(
+            "/rest/v1/profiles", params={"id": f"eq.{user_id}", "select": "timezone"}
+        )
+        rows = self._check(r, "reading the timezone").json()
+        return rows[0].get("timezone") if rows else None
+
+    def latest_focus_week(self, user_id: str) -> dict | None:
+        r = self._http.get(
+            "/rest/v1/focus_weeks",
+            params={
+                "user_id": f"eq.{user_id}",
+                "select": "id,metric,start_date,baseline_recording_id",
+                "order": "start_date.desc,created_at.desc",
+                "limit": "1",
+            },
+        )
+        rows = self._check(r, "reading the focus week").json()
+        return rows[0] if rows else None
+
+    def start_focus_week(self, row: dict) -> dict:
+        r = self._http.post(
+            "/rest/v1/focus_weeks", json=row, headers={"Prefer": "return=representation"}
+        )
+        return self._check(r, "starting the focus week").json()[0]
 
     def get_results(self, recording_id: str) -> dict:
         rid = {"recording_id": f"eq.{recording_id}"}
