@@ -61,3 +61,14 @@ body {
   transform-origin: bottom;
   animation: score-bar-in var(--dur-slow) var(--ease) both;
 }
+
+/* Loading screen: the app mark breathes while the server works (app/loading.tsx). */
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.94);
+  }
+}

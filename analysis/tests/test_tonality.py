@@ -9,7 +9,16 @@ import numpy as np
 import pytest
 
 from app.metrics.melody import PitchTrack
-from app.metrics.tonality import BACK_TOMORROW, MODELS, _find, features, sentences, tonality
+from app.metrics.tonality import (
+    BACK_TOMORROW,
+    MODELS,
+    _find,
+    _trim,
+    _widen,
+    features,
+    sentences,
+    tonality,
+)
 from app.metrics.volume import Loudness
 from app.transcribe import parse_response
 
@@ -214,3 +223,19 @@ def test_a_quote_must_match_whole_words():
     assert _find("doubled sign", "It doubled sign-ups.") == "doubled sign"
     assert _find("double", "It doubled sign-ups.") is None
     assert _find("", "It doubled.") is None
+
+
+def test_a_long_quote_keeps_its_last_12_words():
+    # A run-on quote filled the scorecard row (a ~50-word sentence on a real take).
+    long = "Hey, hi, so, right now, I have given an HR round on founders of his role, okay, which is in IND Money"
+    cut = _trim(long)
+    assert cut.startswith("…") and len(cut[1:].split()) == 12 and cut.endswith("IND Money")
+    assert _trim("And I mean it") == "And I mean it"
+
+
+def test_a_short_quote_grows_back_to_6_words_of_its_sentence():
+    # Live run: the judge quoted "right" and "that statement".
+    s = "And honestly it is the best thing to do that statement"
+    assert _widen("that statement", s) == "…best thing to do that statement"
+    assert _widen("Very good", "Very good.") == "Very good"
+    assert _widen("it", "I mean it.") == "I mean it"
