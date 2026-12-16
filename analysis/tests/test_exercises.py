@@ -38,7 +38,14 @@ def test_swap_the_um():
     assert check(P1, {"fillers_per_min": 3.0})["passed"] is False
     r = check(P1, {"fillers_per_min": 3.0}, {"fillers_per_min": 7.0})
     assert r["passed"] is True and r["result"]["baseline_target"] == 3.5
-    assert r["result"]["summary"] == "3 fillers a minute, goal 2 or fewer (or 3.5, half your usual)"
+    assert r["result"]["summary"] == "3 fillers a minute, goal 3.5 or fewer (half your usual)"
+    # Half of a low baseline is the harder goal, so the line shows the fixed one.
+    r = check(P1, {"fillers_per_min": 1.5}, {"fillers_per_min": 3.0})
+    assert r["result"]["summary"] == "1.5 fillers a minute, goal 2 or fewer"
+    assert (
+        check(P1, {"fillers_per_min": 3.0})["result"]["summary"]
+        == "3 fillers a minute, goal 2 or fewer"
+    )
     assert check(P1, {"fillers_per_min": 4.0}, {"fillers_per_min": 7.0})["passed"] is False
 
 

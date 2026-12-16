@@ -48,9 +48,11 @@ def filler_rate(params: dict, m: dict, baseline: dict | None = None) -> dict:
     under_limit = rate <= limit
     under_target = target is not None and rate <= target
     passed = under_limit or under_target
-    summary = f"{_n(rate)} fillers a minute, goal {_n(limit)} or fewer"
-    if target is not None:
-        summary += f" (or {_n(target)}, half your usual)"
+    # Show only the goal that decides it: the easier of the two.
+    if target is not None and target > limit:
+        summary = f"{_n(rate)} fillers a minute, goal {_n(target)} or fewer (half your usual)"
+    else:
+        summary = f"{_n(rate)} fillers a minute, goal {_n(limit)} or fewer"
     return {
         "passed": passed,
         "result": {"fillers_per_min": rate, "fillers": m.get("fillers"), "max_per_min": limit,
