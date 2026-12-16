@@ -55,6 +55,10 @@ class Store(Protocol):
     def get_timezone(self, user_id: str) -> str | None: ...
     def latest_focus_week(self, user_id: str) -> dict | None: ...
     def start_focus_week(self, row: dict) -> dict: ...
+    def get_exercise(self, exercise_id: str) -> dict | None: ...
+    def get_score(self, recording_id: str, metric: str) -> dict | None: ...
+    def save_exercise_session(self, row: dict) -> dict: ...
+    def get_exercise_session(self, recording_id: str) -> dict | None: ...
 
 
 @_network_errors_as_store_errors
@@ -77,7 +81,7 @@ class SupabaseStore:
             "/rest/v1/recordings",
             params={
                 "id": f"eq.{recording_id}",
-                "select": "id,user_id,kind,tmp_audio_path,status,duration_s,prompt_id",
+                "select": "id,user_id,kind,tmp_audio_path,status,duration_s,prompt_id,exercise_id",
             },
         )
         rows = self._check(r, "reading the recording").json()
@@ -164,6 +168,42 @@ class SupabaseStore:
             "/rest/v1/focus_weeks", json=row, headers={"Prefer": "return=representation"}
         )
         return self._check(r, "starting the focus week").json()[0]
+
+    def get_exercise(self, exercise_id: str) -> dict | None:
+        r = self._http.get(
+            "/rest/v1/exercises",
+            params={"id": f"eq.{exercise_id}", "select": "id,metric,check_type,check_params"},
+        )
+        rows = self._check(r, "reading the exercise").json()
+        return rows[0] if rows else None
+
+    def get_score(self, recording_id: str, metric: str) -> dict | None:
+        r = self._http.get(
+            "/rest/v1/scores",
+            params={"recording_id": f"eq.{recording_id}", "metric": f"eq.{metric}",
+                    "select": "score,value,detail"},
+        )  # fmt: skip
+        rows = self._check(r, "reading the baseline score").json()
+        return rows[0] if rows else None
+
+    def save_exercise_session(self, row: dict) -> dict:
+        """Upsert on recording_id (unique), so a retry overwrites instead of adding a day."""
+        r = self._http.post(
+            "/rest/v1/exercise_sessions",
+            params={"on_conflict": "recording_id"},
+            json=row,
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+        )
+        return self._check(r, "saving the exercise").json()[0]
+
+    def get_exercise_session(self, recording_id: str) -> dict | None:
+        r = self._http.get(
+            "/rest/v1/exercise_sessions",
+            params={"recording_id": f"eq.{recording_id}",
+                    "select": "exercise_id,local_date,passed,result"},
+        )  # fmt: skip
+        rows = self._check(r, "reading the exercise").json()
+        return rows[0] if rows else None
 
     def get_results(self, recording_id: str) -> dict:
         rid = {"recording_id": f"eq.{recording_id}"}

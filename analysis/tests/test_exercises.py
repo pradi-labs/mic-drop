@@ -1,0 +1,146 @@
+"""Exercise checks (#40): each one passing, failing and unmeasured; the siren's pitch glide."""
+
+import wave
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from app import pipeline
+from app.exercises import check
+from app.metrics.melody import pitch_track
+from app.pipeline import analyze_wav
+
+R1 = {"check_type": "wpm_band", "check_params": {"min_wpm": 125, "max_wpm": 155}}
+P1 = {
+    "check_type": "filler_rate",
+    "check_params": {"max_per_min": 2, "or_below_baseline_ratio": 0.5},
+}
+M1 = {"check_type": "pitch_range",
+      "check_params": {"high_pct": 90, "low_pct": 10, "min_semitones": 10}}  # fmt: skip
+V2 = {"check_type": "end_drop", "check_params": {"max_db": 2, "sentences": 8}}
+T2 = {"check_type": "falling_endings",
+      "check_params": {"min_fall_semitones": 1, "min_falling": 7, "statements": 8}}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("wpm", "passed", "summary"),
+    [(142, True, "142 wpm, inside 125 to 155"), (170, False, "170 wpm, above 125 to 155"),
+     (110, False, "110 wpm, below 125 to 155"), (125, True, "125 wpm, inside 125 to 155")],
+)  # fmt: skip
+def test_pace_lock(wpm, passed, summary):
+    r = check(R1, {"wpm": wpm})
+    assert r["passed"] is passed and r["result"]["summary"] == summary
+
+
+def test_swap_the_um():
+    assert check(P1, {"fillers_per_min": 1.5})["passed"] is True
+    assert check(P1, {"fillers_per_min": 3.0})["passed"] is False
+    r = check(P1, {"fillers_per_min": 3.0}, {"fillers_per_min": 7.0})
+    assert r["passed"] is True and r["result"]["baseline_target"] == 3.5
+    assert r["result"]["summary"] == "3 fillers a minute, goal 2 or fewer (or 3.5, half your usual)"
+    assert check(P1, {"fillers_per_min": 4.0}, {"fillers_per_min": 7.0})["passed"] is False
+
+
+def test_siren():
+    r = check(M1, {"pitch_p10": -6.0, "pitch_p90": 5.2, "voiced_s": 40.0})
+    assert r["passed"] is True and r["result"]["range_st"] == 11.2
+    assert check(M1, {"pitch_p10": -3.0, "pitch_p90": 4.0})["passed"] is False
+
+
+def test_land_the_last_word():
+    assert check(V2, {"end_drop_db": 1.4})["passed"] is True
+    r = check(V2, {"end_drop_db": 3.1, "phrases": 9})
+    assert (
+        r["passed"] is False and r["result"]["summary"] == "Endings drop 3.1 dB, goal 2 dB or less"
+    )
+
+
+def ending(st, question=False):
+    return {"text": "It works.", "question": question, "end_st": st}
+
+
+def test_land_it_down():
+    seven = [ending(-1.2)] * 7 + [ending(0.4)]
+    r = check(T2, {"endings": seven})
+    assert r["passed"] is True and r["result"]["summary"] == "7 of 8 endings landed down, goal 7"
+    six = [ending(-1.2)] * 6 + [ending(-0.9), ending(2.0)]
+    assert check(T2, {"endings": six})["passed"] is False
+    # Questions and unmeasured endings aren't counted.
+    r = check(T2, {"endings": seven + [ending(3.0, question=True), ending(None)]})
+    assert r["result"]["measured"] == 8
+
+
+def test_land_it_down_scales_the_goal_to_the_endings_heard():
+    # The transcript joined two pairs of lines: 6 of 6 is a perfect take, so it passes.
+    r = check(T2, {"endings": [ending(-1.2)] * 6})
+    assert r["passed"] is True and r["result"]["summary"] == "6 of 6 endings landed down, goal 6"
+    assert check(T2, {"endings": [ending(-1.2)] * 5 + [ending(0.4)]})["passed"] is False
+    assert check(T2, {"endings": [ending(-1.2)] * 5})["result"]["min_falling"] == 5
+    # Split lines raise it: 9 heard needs 8.
+    assert check(T2, {"endings": [ending(-1.2)] * 8 + [ending(0.4)]})["result"]["min_falling"] == 8
+
+
+def test_land_it_down_with_too_few_endings_is_unmeasured():
+    r = check(T2, {"endings": [ending(-1.2)] * 4})
+    assert r["passed"] is None and "enough" in r["result"]["summary"]
+
+
+@pytest.mark.parametrize("ex", [R1, P1, M1, V2, T2])
+def test_nothing_measured_is_neither_pass_nor_fail(ex):
+    r = check(ex, {})
+    assert r["passed"] is None and r["result"]["summary"]
+
+
+def test_an_unchecked_exercise_says_so():
+    r = check({"check_type": "llm_intents", "check_params": {}}, {"wpm": 140})
+    assert r["passed"] is None and "isn't checked" in r["result"]["summary"]
+
+
+def glide(path: Path, lo_hz: float, hi_hz: float, seconds: float = 8.0) -> Path:
+    """A siren: up and back down, pitch moving evenly in semitones, with a few harmonics."""
+    rate = 16_000
+    t = np.arange(int(rate * seconds)) / rate
+    up = np.minimum(t, seconds - t) / (seconds / 2)  # 0 -> 1 -> 0
+    f = lo_hz * (hi_hz / lo_hz) ** up
+    phase = 2 * np.pi * np.cumsum(f) / rate
+    x = sum(np.sin(k * phase) / k for k in (1, 2, 3)) * 0.3
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes((x * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def test_pitch_tracking_follows_a_siren(tmp_path):
+    # 150 to 600 Hz is 24 semitones: the 10th to 90th percentile of an even glide is 80% of it.
+    track = pitch_track(glide(tmp_path / "siren.wav", 150, 600), glide=True)
+    span = track.percentile(90) - track.percentile(10)
+    assert span == pytest.approx(0.8 * 24, abs=1.5)
+    # Tracked as speech, the low end is cut as creak and the top is out of range.
+    speech = pitch_track(glide(tmp_path / "high.wav", 200, 900))
+    sung = pitch_track(tmp_path / "high.wav", glide=True)
+    assert sung.percentile(90) - sung.percentile(10) > speech.percentile(90) - speech.percentile(10)
+
+
+def test_a_siren_take_is_never_transcribed(tmp_path):
+    def no_transcript(wav):
+        raise AssertionError("the siren needs no words")
+
+    r = analyze_wav(glide(tmp_path / "s.wav", 150, 600), transcriber=no_transcript,
+                    exercise="pitch_range")  # fmt: skip
+    m = r["exercise"]["measures"]
+    assert check(M1, m)["passed"] is True
+    assert "metrics" not in r and r["transcript"]["words"] == []
+
+
+def test_an_exercise_take_skips_the_judge_and_the_too_short_rule(tmp_path, monkeypatch):
+    from tests.test_pipeline import fake_transcriber, silent_wav
+
+    monkeypatch.setattr(pipeline, "tonality", lambda *a, **k: 1 / 0)
+    r = analyze_wav(silent_wav(tmp_path / "a.wav", 20), transcriber=fake_transcriber(20),
+                    exercise="wpm_band")  # fmt: skip
+    m = r["exercise"]["measures"]
+    assert 145 <= m["wpm"] <= 155 and check(R1, m)["passed"] is True
+    assert len(m["endings"]) == 5

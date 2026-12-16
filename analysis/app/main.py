@@ -2,7 +2,8 @@
 
 /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the real
 duration, runs the analysis pipeline (#13, with the prompt and 5 words for Tonality, #23), saves the `analyses` row and the `scores` rows (#22),
-marks the take done and only then deletes the temporary copy. The browser never calls this
+marks the take done and only then deletes the temporary copy. An exercise take (#40) saves no
+scores: its check's pass or fail goes to `exercise_sessions` instead. The browser never calls this
 directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
 """
 
@@ -21,6 +22,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from app.audio import AudioError, to_wav, wav_duration
+from app.exercises import NEEDS_BASELINE, check
 from app.focus import SCORED_KINDS, local_today, new_week
 from app.pipeline import ANALYZER_VERSION, analyze_wav
 from app.results import to_rows
@@ -83,7 +85,7 @@ def analyze(
 
     rec = _load(store, rid)
     if rec["status"] == "done":
-        return {**_result(rid, rec["duration_s"]), **_saved(store, rid)}
+        return {**_result(rid, rec["duration_s"]), **_saved(store, rec)}
     # "processing" is not refused: if the service died mid-run the row would be stuck there.
     # So two runs can overlap (Retry after Cancel or a timeout). The first to finish marks the
     # row done; the other never moves it off done (unless_done) and returns the saved result.
@@ -98,6 +100,7 @@ def analyze(
     if not path.startswith(f"tmp/{rec['user_id']}/") or ".." in path:
         _fail(store, rid, "bad audio path")
         raise HTTPException(status_code=422, detail="This take's upload is in the wrong place.")
+    exercise = _exercise(store, rec)  # None unless kind = 'exercise'
 
     if not _update(store, rid, {"status": "processing", "error": None}, unless_done=True):
         return _done(store, rid)
@@ -113,7 +116,11 @@ def analyze(
 
     t_download = time.perf_counter()
     try:
-        duration, analysis = _process(data, Path(path).suffix, analyzer, _context(store, rec))
+        if exercise is not None:
+            kwargs = {"exercise": exercise["check_type"]}
+        else:
+            kwargs = {"context": _context(store, rec)}
+        duration, analysis = _process(data, Path(path).suffix, analyzer, kwargs)
     except AudioError as e:
         if not _fail(store, rid, str(e)):
             return _done(store, rid)
@@ -137,8 +144,11 @@ def analyze(
 
     t_analysis = time.perf_counter()
     analysis_row, score_rows = to_rows(rid, rec["user_id"], analysis)
+    if exercise is not None:
+        score_rows = []  # an exercise take would skew the scorecard and progress (#40)
     try:
         store.save_results(analysis_row, score_rows)
+        session = _save_exercise(store, rec, exercise, analysis) if exercise else None
     except StoreError as e:
         # Keep the file: saving may work on a retry, and the take isn't done until it's saved.
         log.error("save %s: %s", rid, e)
@@ -166,7 +176,61 @@ def analyze(
         "analysis": analysis_row,
         "scores": score_rows,
         "focus_week": focus,  # set only when this take started a new week (#41)
+        **({"exercise": _reply(session)} if session else {}),
     }
+
+
+def _exercise(store: Store, rec: dict) -> dict | None:
+    """The exercise an exercise take was for. A take that names none can't be checked."""
+    if rec.get("kind") != "exercise":
+        return None
+    try:
+        ex = store.get_exercise(rec["exercise_id"]) if rec.get("exercise_id") else None
+    except StoreError as e:
+        log.error("exercise %s: %s", rec["id"], e)
+        raise HTTPException(status_code=502, detail="Couldn't reach the database. Try again.")
+    if ex is None:
+        _fail(store, rec["id"], "exercise take without a known exercise")
+        raise HTTPException(status_code=422, detail="This take isn't linked to an exercise.")
+    return ex
+
+
+def _save_exercise(store: Store, rec: dict, exercise: dict, analysis: dict) -> dict:
+    """Check the take against the exercise's goal and save the day's session (raises StoreError)."""
+    measures = (analysis.get("exercise") or {}).get("measures") or {}
+    baseline = _baseline(store, rec, exercise)
+    try:
+        outcome = check(exercise, measures, baseline)
+    except Exception:
+        # A bug in a check (say, a check_params key missing from a new seed) shouldn't fail the
+        # take or keep the audio: save it as not checked, which the app shows as "try again".
+        log.exception("exercise check %s", rec["id"])
+        outcome = {"passed": None, "result": {"summary": "Couldn't check this one. Try it again."}}
+    return store.save_exercise_session(
+        {
+            "user_id": rec["user_id"],
+            "exercise_id": exercise["id"],
+            "recording_id": rec["id"],
+            "local_date": local_today(store.get_timezone(rec["user_id"])).isoformat(),
+            **outcome,
+        }
+    )
+
+
+def _baseline(store: Store, rec: dict, exercise: dict) -> dict | None:
+    """P1 compares with the focus week's baseline take: {"fillers_per_min": its rate}."""
+    metric = NEEDS_BASELINE.get(exercise["check_type"])
+    if not metric:
+        return None
+    week = store.latest_focus_week(rec["user_id"])
+    base_id = (week or {}).get("baseline_recording_id")
+    score = store.get_score(base_id, metric) if base_id else None
+    value = (score or {}).get("value")
+    return {"fillers_per_min": float(value)} if value is not None else None
+
+
+def _reply(session: dict) -> dict:
+    return {"passed": session.get("passed"), "result": session.get("result")}
 
 
 def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
@@ -196,7 +260,7 @@ def _context(store: Store, rec: dict) -> dict:
         return {}
 
 
-def _process(data: bytes, suffix: str, analyzer: Analyzer, context: dict) -> tuple[float, dict]:
+def _process(data: bytes, suffix: str, analyzer: Analyzer, kwargs: dict) -> tuple[float, dict]:
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / f"in{suffix or '.bin'}"
         dst = Path(d) / "audio.wav"
@@ -205,7 +269,7 @@ def _process(data: bytes, suffix: str, analyzer: Analyzer, context: dict) -> tup
         duration = wav_duration(dst)
         if duration < MIN_AUDIO_SECONDS:
             raise AudioError("the recording is empty")
-        return duration, analyzer(dst, context=context)
+        return duration, analyzer(dst, **kwargs)
 
 
 def _result(rid: str, duration) -> dict:
@@ -220,13 +284,19 @@ def _result(rid: str, duration) -> dict:
 def _done(store: Store, rid: str) -> dict:
     """Another run finished this take first: answer with what it saved."""
     rec = _load(store, rid)
-    return {**_result(rid, rec["duration_s"]), **_saved(store, rid)}
+    return {**_result(rid, rec["duration_s"]), **_saved(store, rec)}
 
 
-def _saved(store: Store, rid: str) -> dict:
+def _saved(store: Store, rec: dict) -> dict:
     """A take that's already done: the saved rows, same shape as a fresh run returns."""
+    rid = rec["id"]
     try:
-        return store.get_results(rid)
+        saved = store.get_results(rid)
+        if rec.get("kind") == "exercise":
+            session = store.get_exercise_session(rid)
+            if session:
+                saved["exercise"] = _reply(session)
+        return saved
     except StoreError as e:
         log.error("read results %s: %s", rid, e)
         raise HTTPException(status_code=502, detail="Couldn't reach the database. Try again.")
