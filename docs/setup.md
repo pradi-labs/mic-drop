@@ -16,6 +16,7 @@ Budget rule: free plans only, no card on file.
 6. **Make the magic link work when it opens in another browser** (Gmail's in-app browser, for example). **Needs your own email sender first:** Supabase now only lets you edit email templates after you set up custom SMTP (Authentication → Emails → SMTP Settings). On the built-in sender the templates are locked. Checked 13 Dec on the live `mic-drop` project.
 
    - **For now (built-in sender):** sign-in works with Supabase's default link, because `web/src/app/auth/confirm/route.ts` handles both link shapes. The default link only works **in the same browser that asked for it**: ask on your laptop, open on your laptop; ask on your phone, open on your phone. Opening it anywhere else shows "That link has expired".
+   - **iPhone home screen app:** it keeps its own cookies, apart from Safari, and email links always open in Safari. So the link goes to `/auth/handoff/<key>`: Safari leaves the sign-in code under that key (`sign_in_handoffs`, migration `20261216010000`), and the app, still on "Check your email", collects it and signs itself in. Safari shows "Go back to Mic Drop". This needs the Redirect URLs entry `https://<vercel url>/**` (step 1.5).
    - **Later (with a free SMTP sender such as Resend or Brevo):** go to Authentication → Emails → Magic link or OTP and replace the link in the template with:
 
      ```
