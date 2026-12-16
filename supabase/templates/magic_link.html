@@ -1,37 +1,32 @@
 <!--
   Supabase → Authentication → Emails → Magic link (also use it for "Confirm signup").
-  Subject: Your first step starts here
+  Subject: Your first step starts here: {{ .Token }}
   Editable only with a custom SMTP sender (docs/setup.md 1.6). Keep {{ .Token }}: the home screen
-  app signs in with the code (SignInForm). {{ .ConfirmationURL }} is for a laptop, where the
+  app signs in with the code (SignInForm). {{ .ConfirmationURL }} is for a computer, where the
   browser that asked is the one the link opens in.
+  Kept plain on purpose, so Gmail files it as a sign-in email (Primary), not marketing
+  (Promotions): the code first, a text link instead of a button, no background colours.
 -->
-<div style="background:#FAF8F5;padding:32px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1A20;">
-  <div style="max-width:480px;margin:0 auto;">
-    <p style="margin:0 0 24px;font-size:18px;font-weight:600;">Mic Drop</p>
-    <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">Hi,</p>
-    <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">
-      Nobody is born sounding confident. The people you listen to in a meeting, an interview or
-      a room they lead got there one rep at a time.
-    </p>
-    <p style="margin:0 0 24px;font-size:16px;line-height:1.5;">
-      Mic Drop is where you put in those reps. A minute a day, five scores, one thing to fix each
-      week.
-    </p>
-    <p style="margin:0 0 8px;font-size:15px;line-height:1.5;color:#6B6670;">Your sign-in code</p>
-    <p style="margin:0 0 16px;font-size:32px;font-weight:600;letter-spacing:6px;font-variant-numeric:tabular-nums;">{{ .Token }}</p>
-    <p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#6B6670;">
-      Type it in Mic Drop, on the screen that asked for it. It takes you straight to today's take.
-    </p>
-    <p style="margin:0 0 16px;">
-      <a href="{{ .ConfirmationURL }}"
-         style="display:inline-block;background:#FFC83D;color:#1C1A20;text-decoration:none;font-size:15px;font-weight:600;padding:14px 28px;border-radius:999px;">
-        Sign in to Mic Drop
-      </a>
-    </p>
-    <p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#6B6670;">
-      On a computer, the button works too. The code works once, for an hour. If you didn't ask
-      for it, you can ignore this email.
-    </p>
-    <p style="margin:0;font-size:15px;">Mic Drop</p>
-  </div>
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1A20;font-size:16px;line-height:1.5;max-width:480px;">
+  <p style="margin:0 0 4px;">Your Mic Drop sign-in code:</p>
+  <p style="margin:0 0 16px;font-size:28px;font-weight:600;letter-spacing:4px;">{{ .Token }}</p>
+  <p style="margin:0 0 24px;">
+    Type it in Mic Drop, on the screen that asked for it. It takes you straight to today's take.
+  </p>
+  <p style="margin:0 0 16px;">Hi,</p>
+  <p style="margin:0 0 16px;">
+    Nobody is born sounding confident. The people you listen to in a meeting, an interview or
+    a room they lead got there one rep at a time.
+  </p>
+  <p style="margin:0 0 24px;">
+    Mic Drop is where you put in those reps. A minute a day, five scores, one thing to fix each
+    week.
+  </p>
+  <p style="margin:0 0 16px;">
+    On a computer, you can <a href="{{ .ConfirmationURL }}" style="color:#1C1A20;">sign in to Mic Drop</a> with this link instead.
+  </p>
+  <p style="margin:0 0 24px;">
+    The code works once, for an hour. If you didn't ask for it, you can ignore this email.
+  </p>
+  <p style="margin:0;">Mic Drop</p>
 </div>
