@@ -21,6 +21,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from app.audio import AudioError, to_wav, wav_duration
+from app.focus import SCORED_KINDS, local_today, new_week
 from app.pipeline import ANALYZER_VERSION, analyze_wav
 from app.results import to_rows
 from app.store import Store, StoreError, store_from_env
@@ -146,6 +147,7 @@ def analyze(
         raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
+    focus = _focus(store, rec, analysis.get("weakest"))
     t_saved = time.perf_counter()
     _delete(store, rid, path)
     # One line per take in Vercel's runtime logs (#24): where the time went, cold start aside.
@@ -158,7 +160,26 @@ def analyze(
     print(json.dumps({"timings_s": {k: round(v, 2) for k, v in stages.items()},
                       "pipeline_s": analysis.get("timings_s"), "recording_id": rid,
                       "audio_s": round(duration, 1)}), flush=True)  # fmt: skip
-    return {**_result(rid, round(duration, 2)), "analysis": analysis_row, "scores": score_rows}
+    return {
+        **_result(rid, round(duration, 2)),
+        "analysis": analysis_row,
+        "scores": score_rows,
+        "focus_week": focus,  # set only when this take started a new week (#41)
+    }
+
+
+def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
+    """Start a focus week if none is running (#41). Never fails the take: the scores are saved,
+    and the next scored take tries again."""
+    if rec.get("kind") not in SCORED_KINDS or not weakest:
+        return None
+    try:
+        today = local_today(store.get_timezone(rec["user_id"]))
+        row = new_week(rec, weakest, store.latest_focus_week(rec["user_id"]), today)
+        return store.start_focus_week(row) if row else None
+    except StoreError as e:
+        log.error("focus week %s: %s", rec["id"], e)
+        return None
 
 
 def _context(store: Store, rec: dict) -> dict:
