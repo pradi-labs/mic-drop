@@ -20,6 +20,7 @@ import {
 } from "@/lib/scorecard/model";
 import { PitchLine } from "@/components/PitchLine";
 import { durationText } from "@/lib/exercise/model";
+import type { Exercise } from "@/lib/home/model";
 import { pausesAfter, type Transcript, type WordChoice } from "@/lib/scorecard/words";
 import { TonalityNotes } from "./TonalityNotes";
 import { Votes } from "./Votes";
@@ -36,9 +37,11 @@ export type ScorecardData = {
   readOnly?: boolean; // the dev preview: taps don't write
   pitchTrack?: (number | null)[] | null; // analyses.pitch_track
   transcript?: Transcript | null; // analyses.transcript
+  // The app's exercise per metric (#58), for "Fix it". Missing (the dev preview): the Day 5 five.
+  fixes?: Partial<Record<Metric, Exercise>>;
 };
 
-export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript }: ScorecardData) {
+export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes }: ScorecardData) {
   const date = new Date(recordedAt).toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -102,7 +105,7 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
           const prevIsWeakest = i > 0 && METRICS[i - 1] === weakest;
           if (m === weakest && row) {
             const slot = m === "melody" && hasPitch ? <PitchLine track={pitchTrack!} tone="coral" label={pitchLabel} /> : null;
-            return <WeakestCard key={m} row={row} readOnly={readOnly} slot={slot} />;
+            return <WeakestCard key={m} row={row} readOnly={readOnly} slot={slot} fix={fixes?.[m]} />;
           }
           return (
             <MetricRow
@@ -286,12 +289,22 @@ function MetricRow({
   );
 }
 
-function WeakestCard({ row, readOnly, slot }: { row: ScoreRow; readOnly?: boolean; slot?: ReactNode }) {
+function WeakestCard({
+  row,
+  readOnly,
+  slot,
+  fix: offered,
+}: {
+  row: ScoreRow;
+  readOnly?: boolean;
+  slot?: ReactNode;
+  fix?: Exercise;
+}) {
   const m = row.metric;
   const parts = valueParts(m, row.value);
   const notes = m === "tonality" ? reasons(row.detail).slice(0, 2) : [];
   const tip = m === "tonality" ? tryNext(row.detail) : null;
-  const fix = FIX[m];
+  const fix = offered ? { id: offered.id, name: offered.title, seconds: offered.duration_s } : FIX[m];
   return (
     <section
       aria-label={`${LABEL[m]}, your weakest`}
