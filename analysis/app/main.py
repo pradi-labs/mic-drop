@@ -198,7 +198,14 @@ def _exercise(store: Store, rec: dict) -> dict | None:
 def _save_exercise(store: Store, rec: dict, exercise: dict, analysis: dict) -> dict:
     """Check the take against the exercise's goal and save the day's session (raises StoreError)."""
     measures = (analysis.get("exercise") or {}).get("measures") or {}
-    outcome = check(exercise, measures, _baseline(store, rec, exercise))
+    baseline = _baseline(store, rec, exercise)
+    try:
+        outcome = check(exercise, measures, baseline)
+    except Exception:
+        # A bug in a check (say, a check_params key missing from a new seed) shouldn't fail the
+        # take or keep the audio: save it as not checked, which the app shows as "try again".
+        log.exception("exercise check %s", rec["id"])
+        outcome = {"passed": None, "result": {"summary": "Couldn't check this one. Try it again."}}
     return store.save_exercise_session(
         {
             "user_id": rec["user_id"],

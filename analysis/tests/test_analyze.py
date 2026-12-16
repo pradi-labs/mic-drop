@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app import exercises
 from app.main import app, get_analyzer, get_store
 from app.store import StoreError
 from app.transcribe import TranscribeError
@@ -497,3 +498,17 @@ def test_a_second_week_on_the_same_day_is_refused_and_the_take_still_finishes(ru
     r = run(store, recording_id=second)
     assert r.status_code == 200 and r.json()["focus_week"] is None
     assert len(store.weeks) == 1 and path not in store.files
+
+
+@needs_ffmpeg
+def test_a_check_that_crashes_saves_the_take_as_not_checked(run, tmp_path, monkeypatch):
+    def broken(params, m, baseline=None):
+        raise KeyError("max_wpm")
+
+    monkeypatch.setitem(exercises.CHECKS, "wpm_band", broken)
+    store = FakeStore(exercise_row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store, analyzer=exercise_analyzer({"wpm": 142}))
+    assert r.status_code == 200, r.text
+    assert r.json()["exercise"]["passed"] is None
+    assert store.sessions[RID]["passed"] is None
+    assert store.row["status"] == "done" and PATH not in store.files

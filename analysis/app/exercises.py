@@ -9,6 +9,7 @@ passed is None when the take couldn't be measured (no words heard, too little vo
 streak only counts passed days, and the screen asks for another try instead of saying "failed".
 """
 
+import math
 from collections.abc import Callable
 
 
@@ -49,7 +50,7 @@ def filler_rate(params: dict, m: dict, baseline: dict | None = None) -> dict:
     passed = under_limit or under_target
     summary = f"{_n(rate)} fillers a minute, goal {_n(limit)} or fewer"
     if target is not None:
-        summary += f" or half your baseline ({_n(target)})"
+        summary += f" (or {_n(target)}, half your usual)"
     return {
         "passed": passed,
         "result": {"fillers_per_min": rate, "fillers": m.get("fillers"), "max_per_min": limit,
@@ -85,20 +86,29 @@ def end_drop(params: dict, m: dict, baseline: dict | None = None) -> dict:
     }  # fmt: skip
 
 
+# Fewer endings than this and T2 can't tell landing down from luck: unmeasured, not a fail.
+MIN_ENDINGS = 5
+
+
 def falling_endings(params: dict, m: dict, baseline: dict | None = None) -> dict:
-    """T2 land it down: at least min_falling statements end falling by min_fall_semitones+."""
-    need, fall = params["min_falling"], params["min_fall_semitones"]
+    """T2 land it down: min_falling of the script's statements end falling by min_fall_semitones+.
+
+    The goal scales with the endings measured, since the transcript can join or split lines:
+    7 of 8 becomes 6 of 6, or 5 of 5."""
+    fall = params["min_fall_semitones"]
     endings = [e for e in m.get("endings") or [] if not e["question"] and e["end_st"] is not None]
-    if not endings:
-        return _unmeasured("Couldn't hear the sentence endings. Try again closer to the mic.")
+    if len(endings) < MIN_ENDINGS:
+        return _unmeasured("Couldn't hear enough sentence endings. Try again closer to the mic.")
+    measured = len(endings)
+    statements = params.get("statements") or measured
+    need = math.ceil(params["min_falling"] * measured / statements)
     falling = sum(1 for e in endings if e["end_st"] <= -fall)
-    passed = falling >= need
     return {
-        "passed": passed,
-        "result": {"falling": falling, "measured": len(endings), "min_falling": need,
+        "passed": falling >= need,
+        "result": {"falling": falling, "measured": measured, "min_falling": need,
                    "min_fall_semitones": fall,
                    "endings": [{"text": e["text"], "end_st": e["end_st"]} for e in endings],
-                   "summary": f"{falling} of {len(endings)} endings landed down, goal {need}"},
+                   "summary": f"{falling} of {measured} endings landed down, goal {need}"},
     }  # fmt: skip
 
 

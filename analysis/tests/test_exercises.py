@@ -38,9 +38,7 @@ def test_swap_the_um():
     assert check(P1, {"fillers_per_min": 3.0})["passed"] is False
     r = check(P1, {"fillers_per_min": 3.0}, {"fillers_per_min": 7.0})
     assert r["passed"] is True and r["result"]["baseline_target"] == 3.5
-    assert (
-        r["result"]["summary"] == "3 fillers a minute, goal 2 or fewer or half your baseline (3.5)"
-    )
+    assert r["result"]["summary"] == "3 fillers a minute, goal 2 or fewer (or 3.5, half your usual)"
     assert check(P1, {"fillers_per_min": 4.0}, {"fillers_per_min": 7.0})["passed"] is False
 
 
@@ -71,6 +69,21 @@ def test_land_it_down():
     # Questions and unmeasured endings aren't counted.
     r = check(T2, {"endings": seven + [ending(3.0, question=True), ending(None)]})
     assert r["result"]["measured"] == 8
+
+
+def test_land_it_down_scales_the_goal_to_the_endings_heard():
+    # The transcript joined two pairs of lines: 6 of 6 is a perfect take, so it passes.
+    r = check(T2, {"endings": [ending(-1.2)] * 6})
+    assert r["passed"] is True and r["result"]["summary"] == "6 of 6 endings landed down, goal 6"
+    assert check(T2, {"endings": [ending(-1.2)] * 5 + [ending(0.4)]})["passed"] is False
+    assert check(T2, {"endings": [ending(-1.2)] * 5})["result"]["min_falling"] == 5
+    # Split lines raise it: 9 heard needs 8.
+    assert check(T2, {"endings": [ending(-1.2)] * 8 + [ending(0.4)]})["result"]["min_falling"] == 8
+
+
+def test_land_it_down_with_too_few_endings_is_unmeasured():
+    r = check(T2, {"endings": [ending(-1.2)] * 4})
+    assert r["passed"] is None and "enough" in r["result"]["summary"]
 
 
 @pytest.mark.parametrize("ex", [R1, P1, M1, V2, T2])
