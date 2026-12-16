@@ -157,7 +157,7 @@ function tipLine(status: string, hint: string, error: string): string {
   return "Quiet room, phone about 20 cm away.";
 }
 
-function BackLink() {
+export function BackLink() {
   return (
     <div className="min-w-11">
       <Link href="/" aria-label="Back" className="flex size-11 items-center justify-center rounded-full">
@@ -198,7 +198,7 @@ function Timer({ elapsed, active }: { elapsed: number; active: boolean }) {
 }
 
 // Full-width band, 160 px tall, so a live pitch line can replace it later (ui-spec).
-function LevelMeter({ levels, live }: { levels: number[]; live: boolean }) {
+export function LevelMeter({ levels, live }: { levels: number[]; live: boolean }) {
   return (
     <div
       className="flex h-[160px] items-center gap-[3px]"
@@ -388,7 +388,7 @@ function SaveStatus({ state }: { state: SaveState }) {
   return null;
 }
 
-function MicBlocked() {
+export function MicBlocked() {
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center">
