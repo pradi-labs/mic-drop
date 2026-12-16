@@ -13,7 +13,7 @@ import {
 } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import {
-  SAVE_ON_DEVICE,
+  saveOnDevice,
   deleteRecording,
   getRecording,
   saveRecording,
@@ -352,11 +352,11 @@ type SaveState = "saving" | "saved" | "failed" | "off";
  */
 function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecording | null } {
   const [result, setResult] = useState<{ state: SaveState; recording: SavedRecording | null }>({
-    state: SAVE_ON_DEVICE ? "saving" : "off",
+    state: saveOnDevice() ? "saving" : "off",
     recording: null,
   });
   useEffect(() => {
-    if (!SAVE_ON_DEVICE) return;
+    if (!saveOnDevice()) return;
     let cancelled = false;
     saveRecording(take)
       .then(() => getRecording(take.id))

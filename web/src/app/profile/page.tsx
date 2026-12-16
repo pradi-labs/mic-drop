@@ -1,0 +1,42 @@
+import { Suspense } from "react";
+import { DEFAULT_TZ } from "@/lib/home/model";
+import { createClient } from "@/lib/supabase/server";
+import { cleanWords } from "./model";
+import { ProfileView } from "./ProfileView";
+
+// Profile (#61, plan 2.1 and 2.2): your name, your 5 words, time zone, recordings on this
+// device and sign out. Design: design/screens/Settings.html (Settings is Profile since #59).
+export default function Profile() {
+  return (
+    <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
+      <h1 className="pb-5 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.01em]">Profile</h1>
+      <Suspense fallback={<div className="min-h-[480px]" />}>
+        <WithProfile />
+      </Suspense>
+    </main>
+  );
+}
+
+async function WithProfile() {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return null;
+  const email = (claims?.claims?.email as string | undefined) ?? "";
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("display_name, five_words, timezone")
+    .eq("id", userId)
+    .maybeSingle();
+  return (
+    <ProfileView
+      userId={userId}
+      email={email}
+      initial={{
+        name: profile?.display_name ?? "",
+        words: cleanWords(profile?.five_words as string[] | null),
+        timezone: profile?.timezone || DEFAULT_TZ,
+      }}
+    />
+  );
+}
