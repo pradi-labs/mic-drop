@@ -69,6 +69,7 @@ Changes to your default:
 **Later (not in v1):**
 
 - Live feedback during exercises (moving pitch line, volume meter). v1 is designed for it (section 1.3).
+- **Games** for the exercises, a daily tongue twister and improv games: section 1.5a. First after v1.
 - Next-day "listen back" review with your own self-rating, as in p.04 and p.06.
 - Weekly 5-minute full review (p.03) and the 4-week plan view.
 - Body language from video (p.08).
@@ -325,6 +326,24 @@ Lowest score wins. On a tie, measured metrics come before tonality (they're more
 | T2 | **Land it down** (voice-coaching practice for upspeak) | Read 8 statements, ending each with a falling pitch | 1 min | Measured: at least 7 of 8 sentence endings fall by 1 semitone or more |
 | T3 | **Audible smile** (voice and call-centre training) | Read a welcome message twice, neutral then smiling | 1 min | Measured: the smiling take has a higher median pitch and more spread; the LLM confirms it sounds warmer (judgement) |
 | T4 | **Be your 5 words** (based on workbook p.05) | Introduce yourself in 45 seconds, aiming to sound like your 5 words | 1 min | The LLM rates the match to your 5 words at 3 or more (judgement) |
+
+## 1.5a Games (after v1)
+
+Added 16 Dec 2026 (Aditya and Prashasti). The idea: make practice a game. A game is an exercise with a live goal, so each one still ends in the same pass or fail check (section 1.5) and counts for the streak. Visuals are not decided yet; the mechanics come first.
+
+**Two screens per game:** a **script screen** first, showing what to say (a paragraph, a tongue twister, or "count 1 to 10"), then the **game screen**. Reading and playing at once doesn't work, so a game that needs words shows them before play starts, and games driven by voice alone (volume, siren) skip the paragraph.
+
+| Game | How it plays | What drives it | Hard part |
+|---|---|---|---|
+| **Volume flyer** (volume) | A character flies up as you get louder and drops as you get quieter, through gaps between obstacles | Live loudness on the phone, the same reading as the recorder's level meter, about 60 times a second; no server | iPhone Safari may ignore `autoGainControl: false` and level the volume, so loud and quiet look alike. **Test first:** a bare bar that moves with your voice on iPhone, before any art. Calibrate each round: 3 s quiet, 3 s loud, mapped to the bottom and top of the screen |
+| **Siren trace** (melody) | Your pitch steers something up and down along a target line you trace | Live pitch on the phone (Web Audio plus a pitch detector such as YIN), in semitones from your own median, the same units as the scorecard's pitch line (section 1.3) | Small: pitch is easy to track live. Needs the "live pitch line" from the later list |
+| **Pace game** (rate) | Keep a marker inside a moving band: too fast or too slow pushes you out | Live words need live speech recognition, which the free plan doesn't have. Cheaper: syllables per second from loudness peaks, rough but enough for a game. Or build on R1's moving pace bar | The hardest of the three to make accurate live |
+| **Daily tongue twister** (rate and clarity) | One new twister a day; say it at least 5 times clearly, at a minimum pace | One recording: count how often the twister appears in the transcript, and check the pace (wpm) | The transcriber tidies speech (section 1.4), so a slurred twister can still read as clean. Also check that each repetition takes about the same time, and use unusual word orders the transcriber is less likely to guess |
+| **Improv: questions only** (tonality, pause) | A conversation where every line must be a question; a slip or a long pause loses the round | With an AI partner: transcribe, judge, reply in voice, a few seconds per turn. With a person online: live audio between two phones | AI partner: the LLM call is the tightest free limit (section 1.8). Online partner: a different kind of app (live audio, matching players). Both well after the others |
+
+**Order:** volume flyer first (smallest, and it proves the iPhone loudness question), then siren trace, the tongue twister, the pace game, and improv last.
+
+**Originality:** mechanics like "fly through gaps" are a genre and fine to use. Each game gets its own character, art and name, not a copy of a specific existing game.
 
 ## 1.6 Data model (Supabase / Postgres)
 
