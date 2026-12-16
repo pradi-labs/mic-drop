@@ -40,3 +40,9 @@ def test_today_is_the_users_own_day():
     assert local_today("Asia/Kolkata", late) == date(2026, 12, 18)
     assert local_today("America/New_York", late) == date(2026, 12, 17)
     assert local_today("Not/AZone", late) == date(2026, 12, 18)  # falls back to India
+
+
+def test_a_start_date_after_today_still_counts_as_running():
+    # A timezone change can move "today" back across midnight: no second week.
+    assert running(week("2026-12-19"), TODAY)
+    assert new_week(REC, "rate", week("2026-12-19"), TODAY) is None

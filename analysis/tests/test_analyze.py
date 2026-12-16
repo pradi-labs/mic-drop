@@ -68,6 +68,9 @@ class FakeStore:
         return max(mine, key=lambda w: w["start_date"]) if mine else None
 
     def start_focus_week(self, row):
+        if any((w["user_id"], w["start_date"]) == (row["user_id"], row["start_date"])
+               for w in self.weeks):  # fmt: skip
+            raise StoreError("starting the focus week failed (409): duplicate key")  # the index
         self.weeks.append({**row, "id": f"week-{len(self.weeks) + 1}"})
         return self.weeks[-1]
 
@@ -361,3 +364,34 @@ def test_a_focus_week_that_cant_be_saved_never_fails_the_take(run, tmp_path):
     r = run(store)
     assert r.status_code == 200 and r.json()["focus_week"] is None
     assert store.row["status"] == "done"
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fails", ["get_timezone", "latest_focus_week", "start_focus_week"])
+def test_a_focus_week_error_of_any_kind_never_fails_the_take(run, tmp_path, fails):
+    def broken(*args, **kwargs):
+        raise RuntimeError("anything at all")
+
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    setattr(store, fails, broken)
+    r = run(store)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert store.row["status"] == "done"
+    assert PATH not in store.files and store.row["tmp_audio_path"] is None  # audio deleted
+
+
+@needs_ffmpeg
+def test_a_second_week_on_the_same_day_is_refused_and_the_take_still_finishes(run, tmp_path):
+    class Racing(FakeStore):
+        def latest_focus_week(self, user_id):
+            return None  # both takes read "no week" before either saved one
+
+    store = Racing(row(), {PATH: clip(tmp_path, 3.0)})
+    assert run(store).json()["focus_week"] is not None
+    second = "6f3b2b0e-0000-4000-8000-000000000003"
+    path = f"tmp/{USER}/{second}.m4a"
+    store.row = row(id=second, tmp_audio_path=path)
+    store.files[path] = clip(tmp_path, 3.0)
+    r = run(store, recording_id=second)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert len(store.weeks) == 1 and path not in store.files

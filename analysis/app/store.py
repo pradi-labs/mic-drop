@@ -8,6 +8,7 @@ Env:
   SUPABASE_SERVICE_ROLE_KEY  the secret key (sb_secret_...) or the legacy service_role JWT
 """
 
+import functools
 import os
 from typing import Protocol
 
@@ -17,7 +18,28 @@ BUCKET = "recordings"
 
 
 class StoreError(Exception):
-    """Supabase refused or couldn't be reached."""
+    """Supabase refused or couldn't be reached (an error reply, a dropped connection, a timeout)."""
+
+
+def _network_errors_as_store_errors(cls):
+    """Every public method raises StoreError for a network failure too, not only for an error
+    reply (_check). Callers handle StoreError (retry, keep the file, never fail a scored take);
+    an httpx.ConnectError or TimeoutException would slip past them (#44 review)."""
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def call(*args, **kwargs):
+            try:
+                return fn(*args, **kwargs)
+            except httpx.HTTPError as e:
+                raise StoreError(f"{fn.__name__}: {type(e).__name__}: {e}"[:300]) from e
+
+        return call
+
+    for name, fn in list(vars(cls).items()):
+        if callable(fn) and not name.startswith("_"):
+            setattr(cls, name, wrap(fn))
+    return cls
 
 
 class Store(Protocol):
@@ -35,6 +57,7 @@ class Store(Protocol):
     def start_focus_week(self, row: dict) -> dict: ...
 
 
+@_network_errors_as_store_errors
 class SupabaseStore:
     def __init__(self, url: str, key: str, timeout: float = 30.0):
         headers = {"apikey": key}

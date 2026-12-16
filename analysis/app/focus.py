@@ -24,7 +24,9 @@ def running(week: dict | None, today: date) -> bool:
     if not week:
         return False
     days = (today - date.fromisoformat(str(week["start_date"])[:10])).days
-    return 0 <= days < WEEK_DAYS
+    # A start date after today still counts as running: after a timezone change that moves
+    # "today" back across midnight, it must not start a second week (#44 review).
+    return days < WEEK_DAYS
 
 
 def new_week(rec: dict, weakest: str | None, latest: dict | None, today: date) -> dict | None:

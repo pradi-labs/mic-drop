@@ -147,9 +147,10 @@ def analyze(
         raise HTTPException(status_code=502, detail="Couldn't save the result. Try again.")
 
     _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
-    focus = _focus(store, rec, analysis.get("weakest"))
     t_saved = time.perf_counter()
     _delete(store, rid, path)
+    # After the delete, so nothing about the focus week can keep the user's audio in Storage.
+    focus = _focus(store, rec, analysis.get("weakest"))
     # One line per take in Vercel's runtime logs (#24): where the time went, cold start aside.
     stages = {
         "download": t_download - t0,
@@ -170,7 +171,8 @@ def analyze(
 
 def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
     """Start a focus week if none is running (#41). Never fails the take: the scores are saved,
-    and the next scored take tries again."""
+    the audio is deleted, and the next scored take tries again. So anything that goes wrong here
+    (the database, the network, a bug) is logged, not raised."""
     if rec.get("kind") not in SCORED_KINDS or not weakest:
         return None
     try:
@@ -179,6 +181,9 @@ def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
         return store.start_focus_week(row) if row else None
     except StoreError as e:
         log.error("focus week %s: %s", rec["id"], e)
+        return None
+    except Exception:
+        log.exception("focus week %s", rec["id"])
         return None
 
 
