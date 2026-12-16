@@ -1,5 +1,6 @@
 -- Spotlight Flight (plan 1.5a, "Volume flyer"): the Volume exercise as a game. The mic mark flies
--- on your voice through 10 gaps; clear 7 to pass. It's played and checked on the phone with no
+-- on your voice while you read a one-minute stand-up story, one gap per line at the volume it
+-- wants; clear 70% of the lines and two thirds of the punchlines to pass. It's played and checked on the phone with no
 -- recording, so the web app saves the round itself, which needs an insert rule for game rows.
 
 insert into public.exercises (id, metric, title, source, instruction, steps, duration_s, script, goal, check_type, check_params, basis)
@@ -8,13 +9,13 @@ values (
   'volume',
   'Spotlight Flight',
   'Mic Drop game (plan 1.5a)',
-  'Fly the mic through the gaps with your voice: louder lifts it, softer lowers it.',
-  '["Say \"one, two, three\" softly, then loudly, so the game learns your voice.", "Keep talking the whole way: low gaps want your soft voice, high ones your loud voice.", "Hold the long gaps with the same energy to the very end."]',
+  'Read a short stand-up story aloud and fly the mic on your voice: louder lifts it, softer lowers it.',
+  '["Say \"one, two, three\" softly, then loudly, so the game learns your voice.", "Read each line as it comes up: CAPITAL words go high and loud, asides go low.", "Hold the end of every sentence right to the last word."]',
   60,
   null,
-  'Goal: clear 7 of the 10 gaps.',
+  'Goal: clear 7 in 10 lines and land the punchlines.',
   'game',
-  '{"gates": 10, "pass": 7}',
+  '{"pass_share": 0.7, "punchline_share": 0.67}',
   'measured'
 )
 on conflict (id) do nothing;

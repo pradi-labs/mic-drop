@@ -36,6 +36,7 @@ export type Beat = { words: string; level: Level; end?: boolean };
  * what the Volume score marks down (plan 1.4, end drop), so the game trains landing the last word.
  */
 export const SCRIPTS: Beat[][] = [
+  // The gym
   [
     { words: "So I joined a gym last week.", level: "normal", end: true },
     { words: "Between you and me,", level: "soft" },
@@ -44,33 +45,115 @@ export const SCRIPTS: Beat[][] = [
     { words: "“one more rep!” right in my face.", level: "normal", end: true },
     { words: "I whispered back,", level: "soft" },
     { words: "“Sir, that was my first rep.”", level: "normal", end: true },
+    { words: "So he put me on a treadmill.", level: "normal", end: true },
+    { words: "For TWENTY minutes.", level: "loud", end: true },
+    { words: "At minute two,", level: "soft" },
+    { words: "I saw a man eating a samosa", level: "normal" },
+    { words: "on the bench press.", level: "normal", end: true },
+    { words: "I said, take me WITH you!", level: "loud", end: true },
+    { words: "We walked out together.", level: "normal", end: true },
     { words: "Now I'm a LEGEND", level: "loud" },
-    { words: "at the water fountain.", level: "normal", end: true },
+    { words: "at the samosa shop next door.", level: "normal", end: true },
     { words: "See you all next YEAR!", level: "loud", end: true },
   ],
+  // Mom's voice notes
   [
     { words: "My mom called me yesterday.", level: "normal", end: true },
     { words: "She doesn't text,", level: "soft" },
     { words: "she sends voice notes.", level: "soft", end: true },
-    { words: "SEVEN minutes long", level: "loud" },
+    { words: "SEVEN minutes long,", level: "loud" },
     { words: "just to ask if I ate lunch.", level: "normal", end: true },
     { words: "I told her, very quietly,", level: "soft" },
     { words: "“chips count as lunch.”", level: "normal", end: true },
-    { words: "She said WHAT?!", level: "loud" },
-    { words: "and booked me a doctor.", level: "normal", end: true },
-    { words: "For TOMORROW morning.", level: "loud", end: true },
+    { words: "She said WHAT?!", level: "loud", end: true },
+    { words: "Then silence.", level: "soft", end: true },
+    { words: "Then my aunt called.", level: "normal", end: true },
+    { words: "Then my other aunt called.", level: "normal", end: true },
+    { words: "Then a man I've NEVER met", level: "loud" },
+    { words: "called to say he's disappointed.", level: "normal", end: true },
+    { words: "By dinner time,", level: "soft" },
+    { words: "the whole FAMILY group knew.", level: "loud", end: true },
+    { words: "So tomorrow I'm eating a salad,", level: "normal" },
+    { words: "on a VIDEO call,", level: "loud" },
+    { words: "with all forty of them watching.", level: "normal", end: true },
   ],
+  // The job interview
   [
     { words: "I had a job interview today.", level: "normal", end: true },
     { words: "They asked my biggest weakness.", level: "normal", end: true },
     { words: "I leaned in and whispered,", level: "soft" },
     { words: "“honestly? Mondays.”", level: "soft", end: true },
-    { words: "Then they asked my STRENGTH.", level: "loud" },
+    { words: "Then they asked my STRENGTH.", level: "loud", end: true },
     { words: "I said I can eat a whole pizza", level: "normal" },
     { words: "in ONE meeting.", level: "loud", end: true },
+    { words: "They laughed.", level: "normal", end: true },
+    { words: "Then they ordered a pizza.", level: "normal", end: true },
+    { words: "To test me.", level: "soft", end: true },
+    { words: "I ate the WHOLE thing.", level: "loud", end: true },
     { words: "They never called back.", level: "soft", end: true },
     { words: "But the pizza place DID,", level: "loud" },
     { words: "and now I run the place.", level: "normal", end: true },
+    { words: "My weakness is still Mondays.", level: "normal", end: true },
+    { words: "But my strength? PIZZA.", level: "loud", end: true },
+  ],
+  // The wedding speech
+  [
+    { words: "My cousin asked me to give a speech", level: "normal" },
+    { words: "at her wedding.", level: "normal", end: true },
+    { words: "I practised for a MONTH.", level: "loud", end: true },
+    { words: "On the big day,", level: "soft" },
+    { words: "the mic stopped working.", level: "soft", end: true },
+    { words: "So I said it louder.", level: "normal", end: true },
+    { words: "Then LOUDER.", level: "loud", end: true },
+    { words: "Then an uncle at the back", level: "normal" },
+    { words: "stood up and shouted, “WHAT?!”", level: "loud", end: true },
+    { words: "So I started again,", level: "normal" },
+    { words: "from the very top.", level: "normal", end: true },
+    { words: "By the third try,", level: "soft" },
+    { words: "the whole hall was saying it with me.", level: "normal", end: true },
+    { words: "The bride was crying.", level: "normal", end: true },
+    { words: "Not happy tears.", level: "soft", end: true },
+    { words: "But we got a STANDING ovation.", level: "loud", end: true },
+    { words: "Mic drop.", level: "normal", end: true },
+  ],
+  // The neighbour's WiFi
+  [
+    { words: "My WiFi died on Sunday.", level: "normal", end: true },
+    { words: "So I borrowed my neighbour's.", level: "normal", end: true },
+    { words: "Don't tell him.", level: "soft", end: true },
+    { words: "The password was “password”.", level: "normal", end: true },
+    { words: "I felt like a HACKER.", level: "loud", end: true },
+    { words: "Then the internet got slow.", level: "normal", end: true },
+    { words: "Really slow.", level: "soft", end: true },
+    { words: "Because HE was downloading", level: "loud" },
+    { words: "the entire cricket season.", level: "normal", end: true },
+    { words: "So I knocked on his door,", level: "normal" },
+    { words: "and very politely asked,", level: "soft" },
+    { words: "“Could you pause it, please?”", level: "normal", end: true },
+    { words: "He said, “WHO are you?”", level: "loud", end: true },
+    { words: "Now we watch cricket together.", level: "normal", end: true },
+    { words: "Every single Sunday.", level: "normal", end: true },
+    { words: "On MY WiFi.", level: "loud", end: true },
+  ],
+  // Driving with Dad
+  [
+    { words: "My dad taught me to drive.", level: "normal", end: true },
+    { words: "Lesson one,", level: "normal" },
+    { words: "he said, “stay calm.”", level: "soft", end: true },
+    { words: "Then he SCREAMED", level: "loud" },
+    { words: "the whole way to the market.", level: "normal", end: true },
+    { words: "I was doing ten kilometres an hour.", level: "normal", end: true },
+    { words: "A cyclist overtook us.", level: "soft", end: true },
+    { words: "Then a COW overtook us.", level: "loud", end: true },
+    { words: "Dad whispered,", level: "soft" },
+    { words: "“just park it anywhere.”", level: "normal", end: true },
+    { words: "So I parked it in the market.", level: "normal", end: true },
+    { words: "Inside the market.", level: "normal", end: true },
+    { words: "Next to the ONIONS.", level: "loud", end: true },
+    { words: "We bought a kilo,", level: "normal" },
+    { words: "since we were already there.", level: "normal", end: true },
+    { words: "I passed my test last week.", level: "normal", end: true },
+    { words: "Dad still takes the BUS.", level: "loud", end: true },
   ],
 ];
 
@@ -92,7 +175,7 @@ export function courseFor(script: Beat[]): Gate[] {
   });
 }
 
-export const PASS_SHARE = 0.7; // clear 7 of 10...
+export const PASS_SHARE = 0.7; // clear 70% of the lines...
 export function passMark(course: Gate[]): number {
   return Math.ceil(course.length * PASS_SHARE);
 }
