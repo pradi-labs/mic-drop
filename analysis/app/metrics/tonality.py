@@ -48,30 +48,37 @@ intent of what they say (warm, sure, curious, serious). You cannot hear the audi
 transcript split into sentences, and for each sentence measured numbers:
 - range: how far pitch moved inside the sentence, in semitones (under 2 is flat, 4+ is lively)
 - end: how pitch moved over the last 500 ms, "falling", "flat" or "rising", with the change in \
-semitones (statements usually land falling; a rise on a statement sounds unsure)
+semitones
 - loud: loudness in dB relative to the speaker's own average (+ louder, - quieter)
 - wpm: pace of that sentence
 - QUESTION marks a real question. A rise at the end of a question is natural: never count it \
 against them, and never call a question a statement.
+When a rise is right and when it isn't:
+- A rise fits a question, curiosity or a teaser ("and guess what?"), an item in a list, and a \
+clause that leads straight into more ("so I went in, and..."). Never count these against them.
+- A rise only hurts on a claim they want believed ("I led the launch", "this is the best \
+option"): it makes the claim sound unsure. A claim lands best on a falling finish.
+- A long run-on sentence that ends on a rise may just be them carrying on: weigh it lightly.
 For the whole take you get the pitch spread (how much the voice moves overall, with what it \
 means), the upspeak ratio (share of statements ending on a rise of 2+ semitones), the prompt \
 they answered, and the 5 words they want people to use about them (may be empty).
 
 Rubric:
 5: the voice clearly matches the intent and their 5 words; it moves (lively spread, wide ranges \
-on key sentences); statements land with a downward finish; key moments get more energy.
+on key sentences); claims land with a downward finish; key moments get more energy.
 3: mostly neutral; the intent is readable from the words more than from the voice.
 1: the tone works against the content (upspeak on claims, flat on a story that should be exciting).
 Use 2 and 4 for in-between. A flat voice (pitch spread under 2 semitones) scores 2 at most, \
 however its sentences end: good endings alone never earn a 4 or 5. Judge the voice, not the \
 content or grammar.
 
-Return JSON only. "reasons": exactly two, each with "quote" copied word for word from one \
-sentence (a short part of it is fine) and "why": one plain sentence on what the voice did in that \
-sentence, with the number (e.g. "Your pitch rose 3.1 semitones at the end, so it sounds like a \
-question."). Never mention the score, the rating, caps or these rules in "why". Falling endings \
-on statements are good; only rising ones are a problem. "try": one concrete thing to try next \
-time, in one sentence. Speak to the speaker as "you". Plain words, no jargon, no em dashes."""
+Return JSON only. "reasons": exactly two, each with "quote": the last few words of one \
+sentence, 6 to 12 words (the whole sentence if it's shorter), copied word for word, and "why": one plain sentence on what the voice \
+did in that sentence, with the number (e.g. "Your pitch rose 3.1 semitones at the end, so it sounds like a \
+question."). Never mention the score, the rating, caps or these rules in "why". "try": one \
+concrete thing to try next time, in one sentence, about a specific sentence or kind of sentence \
+from this take (e.g. "Land your claim about the launch on a lower note."). Never a rule for every \
+sentence ("end each statement low"): a rise is right for questions and curiosity. Speak to the speaker as "you". Plain words, no jargon, no em dashes."""
 
 SCHEMA = {
     "type": "object",
@@ -250,9 +257,16 @@ def _clean(answer: dict, sents: list[dict], spread: float | None) -> dict:
     reasons = []
     for r in answer.get("reasons") or []:
         quote, why = str(r.get("quote", "")).strip(), str(r.get("why", "")).strip()
-        said = next((m for s in sents if (m := _find(quote, s["text"]))), None) if quote else None
-        if said and why:
-            reasons.append({"quote": said, "why": why})
+        found = (
+            next(((m, s["text"]) for s in sents if (m := _find(quote, s["text"]))), None)
+            if quote
+            else None
+        )
+        if found and why:
+            said, sentence = found
+            if len(WORD.findall(said)) < QUOTE_MIN_WORDS:
+                said = _widen(said, sentence)
+            reasons.append({"quote": _trim(said), "why": why})
     if not reasons:
         raise JudgeError("no reason quotes what was said")
     out = {"score": score, "reasons": reasons[:2], "try": str(answer.get("try", "")).strip()}
@@ -262,6 +276,34 @@ def _clean(answer: dict, sents: list[dict], spread: float | None) -> dict:
 
 
 WORD = re.compile(r"[\w']+")
+# The scorecard row shows the quote, so 6 to 12 words: long enough to find the moment, short
+# enough to read. The ending is kept, since that's where the pitch moved. On a live run the
+# judge's own quotes ran from 1 word ("right") to about 50.
+QUOTE_MIN_WORDS = 6
+QUOTE_MAX_WORDS = 12
+
+
+def _trim(quote: str) -> str:
+    """The last QUOTE_MAX_WORDS words of a quote, "…" in front when cut."""
+    words = list(WORD.finditer(quote))
+    if len(words) <= QUOTE_MAX_WORDS:
+        return quote
+    return "…" + quote[words[-QUOTE_MAX_WORDS].start() :]
+
+
+def _widen(quote: str, sentence: str) -> str:
+    """A quote under QUOTE_MIN_WORDS grows back toward the start of its sentence, ending where it
+    ended. "…" in front when it still starts mid-sentence."""
+    words = list(WORD.finditer(sentence))
+    want = [w.lower() for w in WORD.findall(quote)]
+    have = [m.group().lower() for m in words]
+    for i in range(len(have) - len(want), -1, -1):  # the last match: endings matter most
+        if want and have[i : i + len(want)] == want:
+            end = words[i + len(want) - 1].end()
+            first = max(0, i + len(want) - QUOTE_MIN_WORDS)
+            text = sentence[words[first].start() : end]
+            return text if first == 0 else "…" + text
+    return quote
 
 
 def _find(quote: str, text: str) -> str | None:
