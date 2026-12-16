@@ -29,6 +29,8 @@ class FakeStore:
         self.updates: list[dict] = []
         self.analyses: dict[str, dict] = {}
         self.scores: dict[tuple[str, str], dict] = {}
+        self.weeks: list[dict] = []
+        self.timezone = "Asia/Kolkata"
 
     def get_recording(self, recording_id):
         return dict(self.row) if self.row and self.row["id"] == recording_id else None
@@ -58,6 +60,20 @@ class FakeStore:
     def get_context(self, user_id, prompt_id):
         return {"prompt": "Tell us about yourself", "five_words": ["warm"]}
 
+    def get_timezone(self, user_id):
+        return self.timezone
+
+    def latest_focus_week(self, user_id):
+        mine = [w for w in self.weeks if w["user_id"] == user_id]
+        return max(mine, key=lambda w: w["start_date"]) if mine else None
+
+    def start_focus_week(self, row):
+        if any((w["user_id"], w["start_date"]) == (row["user_id"], row["start_date"])
+               for w in self.weeks):  # fmt: skip
+            raise StoreError("starting the focus week failed (409): duplicate key")  # the index
+        self.weeks.append({**row, "id": f"week-{len(self.weeks) + 1}"})
+        return self.weeks[-1]
+
     def get_results(self, recording_id):
         return {
             "analysis": self.analyses.get(recording_id),
@@ -77,8 +93,8 @@ def clip(tmp_path: Path, seconds: float, ext: str = "m4a") -> bytes:
 
 
 def row(**kw) -> dict:
-    return {"id": RID, "user_id": USER, "tmp_audio_path": PATH, "status": "uploaded",
-            "duration_s": 36.4, **kw}  # fmt: skip
+    return {"id": RID, "user_id": USER, "kind": "daily", "tmp_audio_path": PATH,
+            "status": "uploaded", "duration_s": 36.4, **kw}  # fmt: skip
 
 
 def fake_analyzer(wav, context=None):
@@ -312,3 +328,70 @@ def test_an_overlapping_run_never_undoes_a_finished_take(run, finish_at):
     assert [s["metric"] for s in r.json()["scores"]] == ["rate"]
     assert store.row["status"] == "done" and store.row.get("error") is None
     assert all(u.get("status") != "failed" for u in store.updates)
+
+
+@needs_ffmpeg
+def test_a_scored_take_starts_a_focus_week_and_the_next_keeps_it(run, tmp_path):
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store)
+    assert r.status_code == 200
+    started = r.json()["focus_week"]
+    assert (started["metric"], started["baseline_recording_id"]) == ("melody", RID)
+    assert len(store.weeks) == 1
+
+    second = "6f3b2b0e-0000-4000-8000-000000000002"
+    path = f"tmp/{USER}/{second}.m4a"
+    store.row = row(id=second, tmp_audio_path=path)
+    store.files[path] = clip(tmp_path, 3.0)
+    r = run(store, recording_id=second)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert len(store.weeks) == 1
+
+
+@needs_ffmpeg
+def test_exercise_takes_never_start_a_focus_week(run, tmp_path):
+    store = FakeStore(row(kind="exercise"), {PATH: clip(tmp_path, 3.0)})
+    assert run(store).json()["focus_week"] is None and store.weeks == []
+
+
+@needs_ffmpeg
+def test_a_focus_week_that_cant_be_saved_never_fails_the_take(run, tmp_path):
+    class NoWeeks(FakeStore):
+        def latest_focus_week(self, user_id):
+            raise StoreError("boom")
+
+    store = NoWeeks(row(), {PATH: clip(tmp_path, 3.0)})
+    r = run(store)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert store.row["status"] == "done"
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fails", ["get_timezone", "latest_focus_week", "start_focus_week"])
+def test_a_focus_week_error_of_any_kind_never_fails_the_take(run, tmp_path, fails):
+    def broken(*args, **kwargs):
+        raise RuntimeError("anything at all")
+
+    store = FakeStore(row(), {PATH: clip(tmp_path, 3.0)})
+    setattr(store, fails, broken)
+    r = run(store)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert store.row["status"] == "done"
+    assert PATH not in store.files and store.row["tmp_audio_path"] is None  # audio deleted
+
+
+@needs_ffmpeg
+def test_a_second_week_on_the_same_day_is_refused_and_the_take_still_finishes(run, tmp_path):
+    class Racing(FakeStore):
+        def latest_focus_week(self, user_id):
+            return None  # both takes read "no week" before either saved one
+
+    store = Racing(row(), {PATH: clip(tmp_path, 3.0)})
+    assert run(store).json()["focus_week"] is not None
+    second = "6f3b2b0e-0000-4000-8000-000000000003"
+    path = f"tmp/{USER}/{second}.m4a"
+    store.row = row(id=second, tmp_audio_path=path)
+    store.files[path] = clip(tmp_path, 3.0)
+    r = run(store, recording_id=second)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert len(store.weeks) == 1 and path not in store.files

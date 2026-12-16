@@ -9,6 +9,7 @@ dependencies = [
     "imageio-ffmpeg>=0.5",
     "numpy>=2.0",
     "praat-parselmouth>=0.4.5",
+    "tzdata>=2024.1",
     "uvicorn[standard]>=0.32",
 ]
 
