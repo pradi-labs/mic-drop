@@ -21,6 +21,7 @@ export type SavedRecording = {
   promptId: string | null;
   recordedAt: string;
   savedAt: string;
+  kind?: "exercise"; // exercise takes (#43): kept, but not offered as Home's last take
 };
 
 /** What the Scorecard gets back: the audio, or a clear "not on this device". */
@@ -104,7 +105,7 @@ export function requestPersistence(): Promise<boolean> {
 }
 
 /** Save a take under its recording_id. Throws if this browser can't store it. */
-export async function saveRecording(take: Take): Promise<SavedRecording> {
+export async function saveRecording(take: Take, kind?: "exercise"): Promise<SavedRecording> {
   const rec: SavedRecording = {
     id: take.id,
     blob: take.blob,
@@ -113,6 +114,7 @@ export async function saveRecording(take: Take): Promise<SavedRecording> {
     promptId: take.promptId,
     recordedAt: take.recordedAt,
     savedAt: new Date().toISOString(),
+    ...(kind ? { kind } : {}),
   };
   await run(RECORDINGS, "readwrite", (s) => s.put(rec));
   void requestPersistence();
@@ -128,7 +130,7 @@ export async function getRecording(id: string): Promise<Lookup> {
   }
 }
 
-/** The most recently saved recording on this device, if any. */
+/** The most recently saved take on this device, skipping exercise takes (#43). */
 export async function getLatestRecording(): Promise<SavedRecording | null> {
   try {
     const db = await openDb();
@@ -137,7 +139,11 @@ export async function getLatestRecording(): Promise<SavedRecording | null> {
       const req = tx.objectStore(RECORDINGS).index("savedAt").openCursor(null, "prev");
       let found: SavedRecording | null = null;
       req.onsuccess = () => {
-        found = (req.result?.value as SavedRecording | undefined) ?? null;
+        const cursor = req.result;
+        if (!cursor) return;
+        const rec = cursor.value as SavedRecording;
+        if (rec.kind === "exercise") cursor.continue();
+        else found = rec;
       };
       tx.oncomplete = () => resolve(found);
       tx.onerror = () => reject(tx.error);

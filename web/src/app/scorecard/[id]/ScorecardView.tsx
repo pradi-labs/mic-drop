@@ -19,6 +19,7 @@ import {
   type ScoreRow,
 } from "@/lib/scorecard/model";
 import { PitchLine } from "@/components/PitchLine";
+import { durationText } from "@/lib/exercise/model";
 import { pausesAfter, type Transcript, type WordChoice } from "@/lib/scorecard/words";
 import { TonalityNotes } from "./TonalityNotes";
 import { Votes } from "./Votes";
@@ -320,18 +321,12 @@ function WeakestCard({ row, readOnly, slot }: { row: ScoreRow; readOnly?: boolea
       )}
       {slot}
       <p className="font-voice text-xl italic leading-[1.2]">{WEAKEST_LINE[m]}</p>
-      {/* The exercise screen arrives on Friday; until then the button says so instead of linking. */}
-      <button
-        type="button"
-        disabled
-        aria-describedby={`fix-${m}-soon`}
-        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink disabled:opacity-100"
+      <Link
+        href={`/exercise/${fix.id}`}
+        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink"
       >
-        Fix it: {fix.name}, {fix.minutes} min
-      </button>
-      <p id={`fix-${m}-soon`} className="-mt-1 text-center text-xs text-ink-2">
-        Exercises open on Friday.
-      </p>
+        Fix it: {fix.name}, {durationText(fix.seconds)}
+      </Link>
       <Votes scoreId={row.id} metricLabel={LABEL[m]} initial={row.user_agrees} readOnly={readOnly} />
     </section>
   );

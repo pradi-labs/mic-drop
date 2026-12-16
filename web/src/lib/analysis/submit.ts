@@ -27,7 +27,7 @@ export class SubmitError extends Error {
  */
 export async function uploadTake(
   take: Take,
-  opts: { kind?: Kind; device: Device | null; savedOnDevice: boolean },
+  opts: { kind?: Kind; exerciseId?: string; device: Device | null; savedOnDevice: boolean },
 ): Promise<void> {
   const supabase = createClient();
   const { data } = await supabase.auth.getClaims();
@@ -46,6 +46,7 @@ export async function uploadTake(
     id: take.id,
     kind: opts.kind ?? "daily",
     prompt_id: take.promptId,
+    exercise_id: opts.exerciseId ?? null,
     tmp_audio_path: path,
     saved_device_id: opts.savedOnDevice ? (opts.device?.id ?? null) : null,
     saved_device_label: opts.savedOnDevice ? (opts.device?.label ?? null) : null,

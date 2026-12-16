@@ -1,0 +1,77 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import type { ExerciseRow } from "@/lib/exercise/model";
+import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
+import { ResultPreview } from "./ResultPreview";
+
+// Development only: the exercise screen (#43) with example rows.
+// /home-preview/exercise?ex=r1|p1|m1&state=intro (default; tap to record for real) | steps (the intro
+// without the recorder, for a browser with the mic blocked) | pass | fail | unmeasured
+const ROWS: Record<string, ExerciseRow> = {
+  r1: {
+    id: "R1-pace-lock",
+    metric: "rate",
+    title: "Pace lock",
+    instruction: "Read the passage at a steady 140 words a minute.",
+    steps: [
+      "Read the passage aloud at a calm, steady pace.",
+      "Watch the bar: it shows where you should be at 140 words a minute.",
+      "If you get ahead of the bar, slow down. If you fall behind, pick it up.",
+    ],
+    duration_s: 120,
+    script:
+      "Most people think good speakers talk fast because they are confident. The opposite is usually true. Confident speakers are not in a hurry. They know the room will wait for them, so they give each idea the time it needs to land.",
+    goal: "Goal: 125 to 155 words a minute.",
+    check_type: "wpm_band",
+  },
+  p1: {
+    id: "P1-swap-the-um",
+    metric: "pause",
+    title: "Swap the um",
+    instruction: "Every time an um is coming, close your mouth and stay silent.",
+    steps: ["Answer the prompt shown.", "When you feel an um, uh or like coming, close your lips.", "Stay silent for a beat, then carry on. Silence is allowed."],
+    duration_s: 90,
+    script: null,
+    goal: "Goal: 2 or fewer fillers a minute, or half your usual.",
+    check_type: "filler_rate",
+  },
+  m1: {
+    id: "M1-siren",
+    metric: "melody",
+    title: "Siren",
+    instruction: "Glide from your lowest note to your highest and back.",
+    steps: [
+      "Make an “ng” sound (as in sing) or “oo”.",
+      "Slide from your lowest comfortable note up to your highest, then back down.",
+      "Do it 5 times, like a siren. Keep it smooth, no jumps.",
+    ],
+    duration_s: 60,
+    script: null,
+    goal: "Goal: 10 or more semitones of range.",
+    check_type: "pitch_range",
+  },
+};
+
+export default function Preview(props: PageProps<"/home-preview/exercise">) {
+  if (process.env.NODE_ENV === "production") notFound();
+  return (
+    <Suspense fallback={<main className="min-h-dvh" />}>
+      <WithState searchParams={props.searchParams} />
+    </Suspense>
+  );
+}
+
+async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const q = await searchParams;
+  const exercise = ROWS[String(q.ex ?? "m1")] ?? ROWS.m1;
+  const state = String(q.state ?? "intro");
+  if (state === "pass" || state === "fail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
+  const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : null;
+  if (state === "steps")
+    return (
+      <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+        <Intro exercise={exercise} prompt={prompt} />
+      </main>
+    );
+  return <ExerciseScreen exercise={exercise} prompt={prompt} />;
+}
