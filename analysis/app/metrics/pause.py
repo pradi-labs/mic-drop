@@ -153,8 +153,9 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
     mid_clause = [p for p in found if not p["purposeful"] and not p["hesitation"]]
     dead_air = [p for p in found if p["dead_air"]]
 
-    fillers_pm = t.filler_count() / minutes
-    purposeful_pm = len(purposeful) / minutes
+    # Rounded as saved and shown, so the deductions match the card and a re-score (#57).
+    fillers_pm = round(t.filler_count() / minutes, 1)
+    purposeful_pm = round(len(purposeful) / minutes, 1)
     mid_share = len(mid_clause) / len(found) if found else 0.0
     hesitation_pm = len(hesitation) / minutes
 
@@ -170,11 +171,11 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
     return {
         "score": max(0, SCORE_MAX - sum(deductions.values())),
         "fillers": t.filler_count(),
-        "fillers_per_min": round(fillers_pm, 1),
+        "fillers_per_min": fillers_pm,
         "non_words": t.non_word_count(),  # um, uh...
         "filler_word_counts": t.filler_word_counts(),  # habits only: {"so": 7, "like": 3}
         "filler_words": [i for i, w in enumerate(t.words) if w.filler],
-        "purposeful_per_min": round(purposeful_pm, 1),
+        "purposeful_per_min": purposeful_pm,
         "mid_clause_share": round(mid_share, 2),
         "hesitations_per_min": round(hesitation_pm, 1),
         "dead_air": len(dead_air),

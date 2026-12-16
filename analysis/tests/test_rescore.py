@@ -27,6 +27,11 @@ def test_tonality_doubles_caps_at_8_and_keeps_the_flat_cap():
     assert new_score("tonality", 3, {"pitch_spread": 1.5})[0] == 4
 
 
+def test_tonality_capped_from_moves_to_the_new_scale():
+    score, detail = new_score("tonality", 2, {"pitch_spread": 0.4, "capped_from": 3})
+    assert score == 4 and detail["capped_from"] == 6 and detail["rescored_from"] == 2
+
+
 def test_statements_skip_unscored_rows_and_quote_safely():
     rows = [
         {"recording_id": "a", "metric": "rate", "score": "4", "detail": json.dumps({"wpm": 150})},

@@ -157,6 +157,13 @@ def test_rate_excludes_fillers():
     assert r["wpm"] == 120 and r["score"] == 7
 
 
+def test_score_matches_the_rounded_wpm_on_the_card():
+    # 144.6 wpm shows as 145, so it scores 10 like the card says, not 9.
+    assert score_for(round(144.6)) == 10
+    r = rate(parse_response(words_at(145, 60)))
+    assert r["score"] == score_for(r["wpm"])
+
+
 def test_rate_empty_transcript():
     assert rate(parse_response({"text": ""}))["score"] is None
 

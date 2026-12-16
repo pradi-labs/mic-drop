@@ -52,9 +52,11 @@ def rate(t: Transcript) -> dict:
             windows.append({"start": round(start - first, 1), "wpm": round(n / (length / 60))})
         start += WINDOW_S
 
+    # Score the number the card shows (and the re-score reads), so "145 words/min" never gets a 9.
+    shown = round(wpm)
     return {
-        "score": score_for(wpm),
-        "wpm": round(wpm),
+        "score": score_for(shown),
+        "wpm": shown,
         "words": len(spoken),
         "speaking_s": round(span, 1),
         "windows": windows,

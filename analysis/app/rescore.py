@@ -49,7 +49,10 @@ def new_score(metric: str, old: int, detail: dict) -> tuple[int, dict | None]:
         spread = detail.get("pitch_spread")
         if spread is not None and spread < tonality.FLAT_ST:
             score = min(score, tonality.FLAT_MAX_SCORE)
-        return score, {**detail, "rescored_from": old}
+        new_detail = {**detail, "rescored_from": old}
+        if detail.get("capped_from") is not None:  # what the judge said, on the new scale too
+            new_detail["capped_from"] = detail["capped_from"] * 2
+        return score, new_detail
     raise ValueError(f"unknown metric {metric!r}")
 
 
