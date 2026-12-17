@@ -8,6 +8,7 @@ import { ScorecardView } from "./ScorecardView";
 import { RefreshUntilDone } from "./RefreshUntilDone";
 import { Failed } from "@/app/record/submit";
 import { fromRowError } from "@/lib/analysis/failure";
+import { inAppExercises } from "@/lib/exercise/inApp";
 
 // Scorecard for one take: /scorecard/[id]. ui-spec → Core screens → Scorecard.
 // Reads `scores` and `analyses`; row-level security already limits both to the owner.
@@ -38,10 +39,11 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
     return <NotReady status={recording.status} error={recording.error} />;
   }
 
-  const [{ data: scores }, { data: analysis }, previousOverall] = await Promise.all([
+  const [{ data: scores }, { data: analysis }, previousOverall, fixes] = await Promise.all([
     supabase.from("scores").select(SCORE_COLUMNS).eq("recording_id", id),
     supabase.from("analyses").select("features, transcript, pitch_track").eq("recording_id", id).maybeSingle(),
     previousTakeOverall(supabase, recording.created_at),
+    inAppExercises(supabase),
   ]);
 
   return (
@@ -52,6 +54,7 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       previousOverall={previousOverall}
       pitchTrack={(analysis?.pitch_track ?? null) as (number | null)[] | null}
       transcript={(analysis?.transcript ?? null) as Transcript | null}
+      fixes={fixes}
     />
   );
 }
