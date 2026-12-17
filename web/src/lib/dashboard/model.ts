@@ -97,7 +97,8 @@ export type FocusWeekRow = {
 
 /**
  * Every focus week, newest first. Its start is the baseline take's score for the metric; its end
- * is the metric's score on the last take inside the 7 days.
+ * is the metric's score on the last take inside the 7 days, made after the baseline: a week starts
+ * from a take, and earlier takes that same day aren't part of it.
  */
 export function focusWeekRows(
   weeks: (FocusWeek & { baseline_recording_id: string | null })[],
@@ -108,8 +109,13 @@ export function focusWeekRows(
     const startDate = w.start_date.slice(0, 10);
     const last = addDays(startDate, WEEK_DAYS - 1);
     const baseline = takes.find((t) => t.id === w.baseline_recording_id);
+    // createdAt is ISO UTC from one column, so comparing the strings is safe.
     const during = takes.find(
-      (t) => t.id !== w.baseline_recording_id && t.date >= startDate && t.date <= last && t.scores[w.metric] != null,
+      (t) =>
+        t.id !== w.baseline_recording_id &&
+        (baseline ? t.createdAt > baseline.createdAt : t.date >= startDate) &&
+        t.date <= last &&
+        t.scores[w.metric] != null,
     );
     return {
       metric: w.metric,
