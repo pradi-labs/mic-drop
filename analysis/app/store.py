@@ -59,6 +59,14 @@ class Store(Protocol):
     def get_score(self, recording_id: str, metric: str) -> dict | None: ...
     def save_exercise_session(self, row: dict) -> dict: ...
     def get_exercise_session(self, recording_id: str) -> dict | None: ...
+    def get_emotion_session(self, session_id: str) -> dict | None: ...
+    def get_emotion_takes(self, session_id: str) -> list[dict]: ...
+    def get_emotions(self, ids: list[str]) -> list[dict]: ...
+    def get_emotion_sentences(self, ids: list[str]) -> list[dict]: ...
+    def claim_emotion_session(self, session_id: str, now: str, stale_before: str) -> bool: ...
+    def update_emotion_session(self, session_id: str, fields: dict) -> None: ...
+    def save_emotion_take(self, row: dict) -> None: ...
+    def update_emotion_take(self, recording_id: str, fields: dict) -> None: ...
 
 
 @_network_errors_as_store_errors
@@ -81,7 +89,8 @@ class SupabaseStore:
             "/rest/v1/recordings",
             params={
                 "id": f"eq.{recording_id}",
-                "select": "id,user_id,kind,tmp_audio_path,status,duration_s,prompt_id,exercise_id",
+                "select": "id,user_id,kind,tmp_audio_path,status,duration_s,prompt_id,exercise_id,"
+                "emotion_session_id,emotion",
             },
         )
         rows = self._check(r, "reading the recording").json()
@@ -204,6 +213,79 @@ class SupabaseStore:
         )  # fmt: skip
         rows = self._check(r, "reading the exercise").json()
         return rows[0] if rows else None
+
+    # ---------- Emotion range (#70) ----------
+    def get_emotion_session(self, session_id: str) -> dict | None:
+        r = self._http.get(
+            "/rest/v1/emotion_sessions",
+            params={"id": f"eq.{session_id}",
+                    "select": "id,user_id,sentence_ids,emotions,local_date,status,range_score,"
+                              "distinctness,result,error,scoring_started_at"},
+        )  # fmt: skip
+        rows = self._check(r, "reading the emotion session").json()
+        return rows[0] if rows else None
+
+    def get_emotion_takes(self, session_id: str) -> list[dict]:
+        r = self._http.get(
+            "/rest/v1/emotion_takes",
+            params={"session_id": f"eq.{session_id}",
+                    "select": "recording_id,emotion,features,ml,score,created_at",
+                    "order": "created_at.asc"},
+        )  # fmt: skip
+        return self._check(r, "reading the emotion takes").json()
+
+    def get_emotions(self, ids: list[str]) -> list[dict]:
+        r = self._http.get(
+            "/rest/v1/emotions",
+            params={"id": f"in.({','.join(ids)})",
+                    "select": "id,label,category,cue,ml_label,reference_profile"},
+        )  # fmt: skip
+        return self._check(r, "reading the emotions").json()
+
+    def get_emotion_sentences(self, ids: list[str]) -> list[dict]:
+        r = self._http.get(
+            "/rest/v1/emotion_sentences",
+            params={"id": f"in.({','.join(ids)})", "select": "id,text,syllables"},
+        )
+        return self._check(r, "reading the sentences").json()
+
+    def claim_emotion_session(self, session_id: str, now: str, stale_before: str) -> bool:
+        """Move the session to "scoring" if no live run has it: it's waiting ("recording"),
+        failed, or its claim is older than stale_before. True when this run got it."""
+        r = self._http.patch(
+            "/rest/v1/emotion_sessions",
+            params={
+                "id": f"eq.{session_id}",
+                "or": f"(status.in.(recording,failed),and(status.eq.scoring,"
+                      f"scoring_started_at.lt.{stale_before}))",
+                "select": "id",
+            },
+            json={"status": "scoring", "scoring_started_at": now, "error": None},
+            headers={"Prefer": "return=representation"},
+        )  # fmt: skip
+        return bool(self._check(r, "claiming the emotion session").json())
+
+    def update_emotion_session(self, session_id: str, fields: dict) -> None:
+        r = self._http.patch(
+            "/rest/v1/emotion_sessions", params={"id": f"eq.{session_id}"}, json=fields
+        )
+        self._check(r, "saving the emotion session")
+
+    def save_emotion_take(self, row: dict) -> None:
+        """Upsert on recording_id (unique), so a retry overwrites instead of adding a take."""
+        r = self._http.post(
+            "/rest/v1/emotion_takes",
+            params={"on_conflict": "recording_id"},
+            json=row,
+            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+        self._check(r, "saving the emotion take")
+
+    def update_emotion_take(self, recording_id: str, fields: dict) -> None:
+        r = self._http.patch(
+            "/rest/v1/emotion_takes", params={"recording_id": f"eq.{recording_id}"}, json=fields
+        )
+        self._check(r, "saving the emotion take score")
 
     def get_results(self, recording_id: str) -> dict:
         rid = {"recording_id": f"eq.{recording_id}"}
