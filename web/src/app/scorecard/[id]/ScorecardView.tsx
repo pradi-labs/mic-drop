@@ -16,6 +16,7 @@ import {
   WEAKEST_LINE,
   type Features,
   type Metric,
+  SCORE_MAX,
   type ScoreRow,
 } from "@/lib/scorecard/model";
 import { PitchLine } from "@/components/PitchLine";
@@ -73,8 +74,9 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
       <div className="flex items-end justify-between gap-3 pt-3 pb-4">
         <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">{isToday ? "Today’s take" : "Your take"}</h1>
         {total != null && (
-          <p className="flex items-baseline gap-1.5" aria-label={`Overall ${total} out of 5`}>
+          <p className="flex items-baseline gap-1.5" aria-label={`Overall ${total} out of ${SCORE_MAX}`}>
             <span className="tabular font-display text-[22px] font-medium leading-none">{total}</span>
+            <span className="text-xs text-ink-2">/ {SCORE_MAX}</span>
             {change != null && change !== 0 && (
               <span className={`text-xs font-medium ${change > 0 ? "text-up" : "text-ink-2"}`}>
                 {change > 0 ? "up" : "down"} {Math.abs(change)}
@@ -199,8 +201,10 @@ function Basis({ judgement = false }: { judgement?: boolean }) {
   );
 }
 
-// Five rising bars, always with the number (design: "Score bars instead of score dots").
-// They fill bottom up, 80 ms apart, when the scorecard appears; static under reduced motion.
+// Five rising bars, always with the number (design: "Score bars instead of score dots"). Out of
+// 10 since #62, each bar is 2 points and an odd score half-fills the next one, so the design
+// keeps its five bars (ten would be too many). They fill bottom up, 80 ms apart, when the
+// scorecard appears; static under reduced motion.
 export function ScoreBars({
   score,
   tone = "ink",
@@ -215,18 +219,23 @@ export function ScoreBars({
   const on = { ink: "bg-ink", coral: "bg-coral", violet: "bg-violet" }[tone];
   const text = { ink: "text-ink", coral: "text-coral-text", violet: "text-violet-text" }[tone];
   return (
-    <div className="flex items-end gap-2" role="img" aria-label={`${label}, ${score} out of 5`}>
+    <div className="flex items-end gap-2" role="img" aria-label={`${label}, ${score} out of ${SCORE_MAX}`}>
       <div className="flex items-end gap-[3px]" aria-hidden="true">
-        {[6, 9, 12, 15, 18].map((h, i) => (
-          <span
-            key={h}
-            style={{ height: h, animationDelay: `calc(var(--stagger-score) * ${i})` }}
-            className={`score-bar w-1 rounded-[2px] ${i < score ? on : "bg-off"}`}
-          />
-        ))}
+        {[6, 9, 12, 15, 18].map((h, i) => {
+          const fill = Math.min(1, Math.max(0, (score - i * 2) / 2)); // 1, 0.5 or 0
+          return (
+            <span
+              key={h}
+              style={{ height: h, animationDelay: `calc(var(--stagger-score) * ${i})` }}
+              className="score-bar relative w-1 overflow-hidden rounded-[2px] bg-off"
+            >
+              {fill > 0 && <span className={`absolute inset-x-0 bottom-0 ${on}`} style={{ height: `${fill * 100}%` }} />}
+            </span>
+          );
+        })}
       </div>
       <span className={`tabular text-[13px] font-medium leading-none ${text}`} aria-hidden="true">
-        {outOf ? `${score} / 5` : score}
+        {outOf ? `${score} / ${SCORE_MAX}` : score}
       </span>
     </div>
   );

@@ -5,6 +5,9 @@
 export const METRICS = ["rate", "pause", "melody", "volume", "tonality"] as const;
 export type Metric = (typeof METRICS)[number];
 
+// Scores are whole numbers from 0 to 10 since #57 (plan 1.4): a 10 is near-perfect only.
+export const SCORE_MAX = 10;
+
 // Plan 1.4 "Picking the weakest metric": on a tie, measured metrics first, in this order.
 const TIE_ORDER: Metric[] = ["pause", "rate", "melody", "volume", "tonality"];
 
