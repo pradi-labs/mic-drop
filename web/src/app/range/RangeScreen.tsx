@@ -9,7 +9,7 @@ import { BackLink, LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
 import { Failed } from "@/app/record/submit";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
 import { SubmitError, requestAnalysis, requestEmotionScore, uploadTake } from "@/lib/analysis/submit";
-import { SAVE_ON_DEVICE, getDevice, saveRecording } from "@/lib/device/store";
+import { getDevice, saveOnDevice, saveRecording } from "@/lib/device/store";
 import { localDate } from "@/lib/home/model";
 import {
   MIN_TAKE_S,
@@ -120,7 +120,7 @@ export function RangeScreen({
       try {
         const sid = await ensureSession();
         if (!job.uploaded) {
-          const saved = SAVE_ON_DEVICE && (await saveRecording(take, "emotion").then(() => true, () => false));
+          const saved = saveOnDevice() && (await saveRecording(take, "emotion").then(() => true, () => false));
           await uploadTake(take, { kind: "emotion", emotion: { sessionId: sid, emotion: list[i].id }, device: await getDevice(), savedOnDevice: saved });
           update(i, take.id, { phase: "measuring", uploaded: true });
         }
