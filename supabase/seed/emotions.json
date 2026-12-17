@@ -1,0 +1,974 @@
+[
+  {
+    "id": "happy",
+    "label": "Happy",
+    "category": "high_energy",
+    "arousal": 0.7,
+    "valence": 0.8,
+    "cue": "Happy: brighter and higher, words bouncing, like you just heard good news.",
+    "ml_label": "happy",
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 1.5
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 4,
+        "key": true
+      },
+      "end_contour_st": {
+        "dir": "same",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 4
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 3
+      },
+      "rate_pct": {
+        "dir": "up",
+        "size": 10
+      },
+      "pause_pct": {
+        "dir": "down",
+        "size": 20
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      }
+    }
+  },
+  {
+    "id": "angry",
+    "label": "Angry",
+    "category": "high_energy",
+    "arousal": 0.8,
+    "valence": -0.7,
+    "cue": "Angry: clipped, louder, falling hard on key words.",
+    "ml_label": "angry",
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 2
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 3
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 6,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 4
+      },
+      "rate_pct": {
+        "dir": "up",
+        "size": 10
+      },
+      "pause_pct": {
+        "dir": "down",
+        "size": 10
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 2
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 5,
+        "key": true
+      }
+    }
+  },
+  {
+    "id": "surprised",
+    "label": "Surprised",
+    "category": "high_energy",
+    "arousal": 0.7,
+    "valence": 0.2,
+    "cue": "Surprised: pitch jumps up and opens wide, like you can't believe it.",
+    "ml_label": "surprised",
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 4,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 2
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 6,
+        "key": true
+      },
+      "end_contour_st": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 3
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 3
+      },
+      "rate_pct": {
+        "dir": "same",
+        "size": 8
+      },
+      "pause_pct": {
+        "dir": "same",
+        "size": 15
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 2
+      }
+    }
+  },
+  {
+    "id": "enthusiastic",
+    "label": "Enthusiastic",
+    "category": "high_energy",
+    "arousal": 0.8,
+    "valence": 0.7,
+    "cue": "Enthusiastic: big, quick and pushing forward, like you're selling it.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 3
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 2
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 5,
+        "key": true
+      },
+      "end_contour_st": {
+        "dir": "same",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 5,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 4
+      },
+      "rate_pct": {
+        "dir": "up",
+        "size": 15,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "down",
+        "size": 25
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 4
+      }
+    }
+  },
+  {
+    "id": "urgent",
+    "label": "Urgent",
+    "category": "high_energy",
+    "arousal": 0.8,
+    "valence": -0.3,
+    "cue": "Urgent: fast, tight and pressing, barely a breath between sentences.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 2
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 4,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "rate_pct": {
+        "dir": "up",
+        "size": 25,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "down",
+        "size": 40,
+        "key": true
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 3
+      }
+    }
+  },
+  {
+    "id": "sad",
+    "label": "Sad",
+    "category": "low_energy",
+    "arousal": -0.6,
+    "valence": -0.7,
+    "cue": "Sad: lower, slower and quieter, the energy draining out by the end.",
+    "ml_label": "sad",
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "pitch_range_st": {
+        "dir": "down",
+        "size": 3
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 4,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "down",
+        "size": 3
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 20,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 40
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "down",
+        "size": 3
+      }
+    }
+  },
+  {
+    "id": "bored",
+    "label": "Tired or bored",
+    "category": "low_energy",
+    "arousal": -0.8,
+    "valence": -0.3,
+    "cue": "Bored: flat and low, every word the same, like you've said it a hundred times.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 1.5
+      },
+      "pitch_sd_st": {
+        "dir": "down",
+        "size": 1.5,
+        "key": true
+      },
+      "pitch_range_st": {
+        "dir": "down",
+        "size": 4,
+        "key": true
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 3
+      },
+      "dynamic_range_db": {
+        "dir": "down",
+        "size": 3,
+        "key": true
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 15
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 20
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "down",
+        "size": 3
+      }
+    }
+  },
+  {
+    "id": "calm",
+    "label": "Calm",
+    "category": "low_energy",
+    "arousal": -0.5,
+    "valence": 0.5,
+    "cue": "Calm: unhurried and even, with soft falls at the end, nothing to prove.",
+    "ml_label": "calm",
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "pitch_sd_st": {
+        "dir": "down",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 10,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 20,
+        "key": true
+      },
+      "hnr_db": {
+        "dir": "up",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "down",
+        "size": 2
+      }
+    }
+  },
+  {
+    "id": "disappointed",
+    "label": "Disappointed",
+    "category": "low_energy",
+    "arousal": -0.4,
+    "valence": -0.6,
+    "cue": "Disappointed: a sigh in the voice, slower, sinking on the last word.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "pitch_sd_st": {
+        "dir": "down",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 2
+      },
+      "dynamic_range_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 10,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 30,
+        "key": true
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "down",
+        "size": 2
+      }
+    }
+  },
+  {
+    "id": "tender",
+    "label": "Tender",
+    "category": "low_energy",
+    "arousal": -0.4,
+    "valence": 0.8,
+    "cue": "Tender: soft and warm, close to the mic, like talking to someone you care about.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "pitch_sd_st": {
+        "dir": "same",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 4,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "down",
+        "size": 2
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 15,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 20
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "down",
+        "size": 4,
+        "key": true
+      }
+    }
+  },
+  {
+    "id": "confident",
+    "label": "Confident",
+    "category": "social",
+    "arousal": 0.3,
+    "valence": 0.4,
+    "cue": "Confident: steady and a touch lower, every sentence landing on a firm fall.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 1,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "same",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 2,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "rate_pct": {
+        "dir": "same",
+        "size": 8
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 10
+      },
+      "hnr_db": {
+        "dir": "up",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 1
+      }
+    }
+  },
+  {
+    "id": "sarcastic",
+    "label": "Sarcastic",
+    "category": "social",
+    "arousal": 0.2,
+    "valence": -0.4,
+    "cue": "Sarcastic: slow and over the top, stretching the key words so we know you mean the opposite.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 1
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      },
+      "end_contour_st": {
+        "dir": "same",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 2,
+        "key": true
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 15,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 20
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "same",
+        "size": 1.5
+      }
+    }
+  },
+  {
+    "id": "doubtful",
+    "label": "Doubtful",
+    "category": "social",
+    "arousal": -0.1,
+    "valence": -0.2,
+    "cue": "Doubtful: slower and hesitant, each sentence lifting at the end like a question.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "same",
+        "size": 1
+      },
+      "pitch_sd_st": {
+        "dir": "same",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "end_contour_st": {
+        "dir": "up",
+        "size": 2,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "dynamic_range_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 10,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 30,
+        "key": true
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "same",
+        "size": 1.5
+      }
+    }
+  },
+  {
+    "id": "apologetic",
+    "label": "Apologetic",
+    "category": "social",
+    "arousal": -0.3,
+    "valence": -0.2,
+    "cue": "Apologetic: softer and a little higher, gentle, like you're asking to be forgiven.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 1,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "same",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "end_contour_st": {
+        "dir": "up",
+        "size": 1,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 3,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 10
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 20
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "down",
+        "size": 2
+      }
+    }
+  },
+  {
+    "id": "persuasive",
+    "label": "Persuasive",
+    "category": "social",
+    "arousal": 0.5,
+    "valence": 0.5,
+    "cue": "Persuasive: warm and varied, leaning on the key words, pausing before the point.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 1.5,
+        "key": true
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 3
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 1.5
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 2
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      },
+      "rate_pct": {
+        "dir": "same",
+        "size": 8
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 15,
+        "key": true
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 2
+      }
+    }
+  },
+  {
+    "id": "authoritative",
+    "label": "Authoritative",
+    "category": "social",
+    "arousal": 0.4,
+    "valence": 0.1,
+    "cue": "Authoritative: lower, slower and loud enough for the back row, with no rise at the end.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "down",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "end_contour_st": {
+        "dir": "down",
+        "size": 3,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      },
+      "dynamic_range_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "rate_pct": {
+        "dir": "down",
+        "size": 10
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 15
+      },
+      "hnr_db": {
+        "dir": "up",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 2
+      }
+    }
+  },
+  {
+    "id": "nervous",
+    "label": "Nervous",
+    "category": "social",
+    "arousal": 0.5,
+    "valence": -0.5,
+    "cue": "Nervous: higher and a bit rushed, with small catches and unsure endings.",
+    "ml_label": "fearful",
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 2,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "same",
+        "size": 0.5
+      },
+      "pitch_range_st": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "end_contour_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "energy_db": {
+        "dir": "down",
+        "size": 1
+      },
+      "dynamic_range_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "rate_pct": {
+        "dir": "up",
+        "size": 15,
+        "key": true
+      },
+      "pause_pct": {
+        "dir": "up",
+        "size": 10
+      },
+      "hnr_db": {
+        "dir": "down",
+        "size": 2,
+        "key": true
+      },
+      "spectral_tilt_db": {
+        "dir": "same",
+        "size": 1.5
+      }
+    }
+  },
+  {
+    "id": "curious",
+    "label": "Curious",
+    "category": "social",
+    "arousal": 0.3,
+    "valence": 0.4,
+    "cue": "Curious: lighter and higher, leaning in, each sentence rising like a real question.",
+    "ml_label": null,
+    "reference_profile": {
+      "pitch_mean_st": {
+        "dir": "up",
+        "size": 1.5,
+        "key": true
+      },
+      "pitch_sd_st": {
+        "dir": "up",
+        "size": 1
+      },
+      "pitch_range_st": {
+        "dir": "up",
+        "size": 2,
+        "key": true
+      },
+      "end_contour_st": {
+        "dir": "up",
+        "size": 3,
+        "key": true
+      },
+      "energy_db": {
+        "dir": "same",
+        "size": 1.5
+      },
+      "dynamic_range_db": {
+        "dir": "up",
+        "size": 1
+      },
+      "rate_pct": {
+        "dir": "same",
+        "size": 8
+      },
+      "pause_pct": {
+        "dir": "same",
+        "size": 15
+      },
+      "hnr_db": {
+        "dir": "same",
+        "size": 1
+      },
+      "spectral_tilt_db": {
+        "dir": "up",
+        "size": 1
+      }
+    }
+  }
+]
