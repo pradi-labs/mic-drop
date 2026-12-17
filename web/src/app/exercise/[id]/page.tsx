@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, type Prompt } from "./ExerciseScreen";
+import { GameExercise } from "./GameExercise";
 
 // An exercise (#43): steps, record, check, pass or fail. Plan 1.5, 2.2 Exercise.
 export default function ExercisePage(props: PageProps<"/exercise/[id]">) {
@@ -23,6 +24,17 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     .maybeSingle();
   if (!data) notFound();
   const exercise = data as ExerciseRow;
+
+  // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
+  if (exercise.check_type === "game") {
+    const { data: claims } = await supabase.auth.getClaims();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("timezone")
+      .eq("id", claims?.claims?.sub ?? "")
+      .maybeSingle();
+    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} />;
+  }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
   let prompt: Prompt | null = null;

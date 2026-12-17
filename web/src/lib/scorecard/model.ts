@@ -5,6 +5,9 @@
 export const METRICS = ["rate", "pause", "melody", "volume", "tonality"] as const;
 export type Metric = (typeof METRICS)[number];
 
+// Scores are whole numbers from 0 to 10 since #57 (plan 1.4): a 10 is near-perfect only.
+export const SCORE_MAX = 10;
+
 // Plan 1.4 "Picking the weakest metric": on a tie, measured metrics first, in this order.
 const TIE_ORDER: Metric[] = ["pause", "rate", "melody", "volume", "tonality"];
 
@@ -34,8 +37,9 @@ export const LABEL: Record<Metric, string> = {
   tonality: "Tonality",
 };
 
-// "Fix it" opens the exercise Home offers for the metric this week (#42, #43): one per metric
-// on Day 5, the ones the analysis service checks (#40). Home's TODAYS_EXERCISE reads from here.
+// The five exercises the app offered on Day 5 (#40), one per metric. Since #59 Stage and "Fix it"
+// read the `in_app` exercises from the database (lib/exercise/inApp.ts); these are the fallback
+// until #58 adds that column, and the dev previews use them.
 export const FIX: Record<Metric, { id: string; name: string; seconds: number }> = {
   rate: { id: "R1-pace-lock", name: "Pace lock", seconds: 120 },
   pause: { id: "P1-swap-the-um", name: "Swap the um", seconds: 90 },

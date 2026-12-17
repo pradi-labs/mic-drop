@@ -49,12 +49,13 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "limit") return <Failed failure={fromRowError("transcript: The free transcription limit is used up for now.")} />;
   if (state === "offline") return <Failed failure={fromSubmit("analyze", undefined, "No connection. Your take is still on this device.")} />;
   if (state === "unreadable") return <Failed failure={fromSubmit("analyze", 422, "Couldn't read this recording.")} />;
+  // Out of 10 (#62), from the plan 1.4 bands where there's a number to go by.
   let rows: ScoreRow[] = [
-    row("rate", 2, 100),
-    row("pause", 4, 0, samplePauseDetail),
+    row("rate", 4, 100),
+    row("pause", 7, 0, samplePauseDetail),
     row("melody", 1, 1.32),
-    row("volume", 3, 3.8),
-    row("tonality", 3, null, TONALITY),
+    row("volume", 6, 3.8),
+    row("tonality", 5, null, TONALITY),
   ];
   let features: Features = { weakest: "melody", too_short: false, checks: [], word_choice: sampleWordChoice };
 
@@ -72,11 +73,11 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   }
   if (state === "quiet") features = { ...features, checks: ["move closer to the mic"] };
   if (state === "rate") {
-    rows = rows.map((r) => (r.metric === "melody" ? row("melody", 3, 2.6) : r.metric === "rate" ? row("rate", 1, 188) : r));
+    rows = rows.map((r) => (r.metric === "melody" ? row("melody", 6, 3.0) : r.metric === "rate" ? row("rate", 5, 188) : r));
     features = { ...features, weakest: "rate" };
   }
   if (state === "tonality") {
-    rows = rows.map((r) => (r.metric === "tonality" ? row("tonality", 1, null, TONALITY) : r.metric === "melody" ? row("melody", 3, 2.6) : r));
+    rows = rows.map((r) => (r.metric === "tonality" ? row("tonality", 2, null, TONALITY) : r.metric === "melody" ? row("melody", 6, 3.0) : r));
     features = { ...features, weakest: "tonality" };
   }
   if (state === "judge-failed") {
@@ -89,7 +90,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
       recordedAt="2026-12-14T09:30:00Z"
       rows={state === "short" || state === "noscores" ? [] : rows}
       features={features}
-      previousOverall={2.2}
+      previousOverall={4.4}
       pitchTrack={samplePitchTrack}
       transcript={sampleTranscript}
       readOnly
