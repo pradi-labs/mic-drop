@@ -37,15 +37,16 @@ export const LABEL: Record<Metric, string> = {
   tonality: "Tonality",
 };
 
-// The five exercises the app offered on Day 5 (#40), one per metric. Since #59 Stage and "Fix it"
-// read the `in_app` exercises from the database (lib/exercise/inApp.ts); these are the fallback
-// until #58 adds that column, and the dev previews use them.
+// The five exercises the app offers, one per metric (#40; tonality became Emotion range in #70).
+// Since #59 Stage and the scorecard read the `in_app` exercises from the database
+// (lib/exercise/inApp.ts); these are the fallback until #58 adds that column, and the dev
+// previews use them.
 export const FIX: Record<Metric, { id: string; name: string; seconds: number }> = {
   rate: { id: "R1-pace-lock", name: "Pace lock", seconds: 120 },
   pause: { id: "P1-swap-the-um", name: "Swap the um", seconds: 90 },
   melody: { id: "M1-siren", name: "Siren", seconds: 60 },
   volume: { id: "V2-land-the-last-word", name: "Land the last word", seconds: 120 },
-  tonality: { id: "T2-land-it-down", name: "Land it down", seconds: 60 },
+  tonality: { id: "T5-emotion-range", name: "Emotion range", seconds: 90 },
 };
 
 // The playful line on the weakest card. The number always sits next to it (ui-spec, copy tone).
@@ -168,4 +169,11 @@ export function checkBanners(features: Features | null): string[] {
 // A noisy room makes the measured scores shaky: say so and fade them (Scorecard-Noisy).
 export function isNoisy(rows: ScoreRow[]): boolean {
   return rows.some((r) => String(r.detail?.status ?? "").includes("noisy"));
+}
+
+export type Fix = { id: string; name: string; seconds: number; instruction?: string };
+
+/** The metric's exercise: the one the database offers, else the fallback above. */
+export function fixFor(m: Metric, offered?: { id: string; title: string; duration_s: number; instruction: string }): Fix {
+  return offered ? { id: offered.id, name: offered.title, seconds: offered.duration_s, instruction: offered.instruction } : FIX[m];
 }
