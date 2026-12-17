@@ -12,6 +12,7 @@ import {
   takeDate,
 } from "@/lib/dashboard/model";
 import { type Dot, WEEK_DAYS } from "@/lib/home/model";
+import type { RangeSession, RangeSummary } from "@/lib/range/history";
 import { LABEL } from "@/lib/scorecard/model";
 
 export type DashboardData = {
@@ -24,6 +25,8 @@ export type DashboardData = {
   weeks: FocusWeekRow[]; // every focus week, newest first
   takes: Take[]; // in the range, newest first
   anyTakes: boolean; // ever, not just in the range
+  // Emotion range (#70): scored sessions in the range, newest first. Hidden until there's one.
+  rangeSessions?: { shown: RangeSession[]; summary: RangeSummary; any: boolean };
 };
 
 // Design: design/screens/Progress.html, Progress-History.html, Progress-Empty.html (Progress is
@@ -37,6 +40,7 @@ export function DashboardView({ data, base = "/dashboard" }: { data: DashboardDa
       <WeekDots dots={data.dots} />
       {data.focus && <FocusCard week={data.focus} points={data.focusPoints} />}
       <MetricList rows={data.metrics} range={data.range} />
+      {data.rangeSessions?.any && <EmotionRange {...data.rangeSessions} range={data.range} />}
       {data.weeks.length > 0 && <FocusWeeks weeks={data.weeks} />}
       <PastTakes takes={data.takes} range={data.range} />
     </>
@@ -211,6 +215,40 @@ function MetricList({ rows, range }: { rows: MetricRow[]; range: Range }) {
             {r.latest == null ? <span className="font-normal text-ink-2">–</span> : <OutOf from={r.first} to={r.latest} />}
           </div>
         </div>
+      ))}
+    </section>
+  );
+}
+
+// Emotion range sessions: the Range score over time, then each session with its 3 emotions.
+// Violet would mean judgement, but this is history, so it stays ink like the metric rows.
+function EmotionRange({ shown, summary, range }: { shown: RangeSession[]; summary: RangeSummary; range: Range }) {
+  return (
+    <section className="mt-8" aria-label={`Emotion range, ${RANGES[range].toLowerCase()}`}>
+      <div className="flex items-center gap-3 pb-3">
+        <h2 className="flex-1 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Emotion range</h2>
+        <Sparkline points={summary.points} coral={false} />
+        <div className="w-16 text-right text-sm font-medium leading-none">
+          <OutOf from={summary.first} to={summary.latest} />
+        </div>
+      </div>
+      {shown.length === 0 && (
+        <p className="border-t border-line py-3 text-sm text-ink-2">No range sessions in the last {RANGES[range].toLowerCase()}.</p>
+      )}
+      {shown.map((s) => (
+        <Link key={s.id} href={`/range/${s.id}`} className="flex items-center gap-3 border-t border-line py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-sm font-medium leading-[1.3]">{takeDate(s.date)}</span>
+            {s.emotions.length > 0 && <span className="truncate text-[13px] leading-[1.3] text-ink-2">{s.emotions.join(" · ")}</span>}
+          </div>
+          <span className={`flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums ${s.passed ? "text-up" : ""}`}>
+            {s.passed && <Tick />}
+            {s.score}
+            <span className="text-xs font-normal text-ink-2">/ {SCORE_MAX}</span>
+            {s.passed && <span className="sr-only">, passed</span>}
+          </span>
+          <Chevron />
+        </Link>
       ))}
     </section>
   );
