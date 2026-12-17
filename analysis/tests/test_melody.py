@@ -96,7 +96,23 @@ def test_track_is_every_20_ms_with_gaps(tmp_path):
 
 @pytest.mark.parametrize(
     ("spread", "score"),
-    [(0.5, 0), (1.2, 1), (1.79, 1), (1.8, 2), (2.5, 3), (3.2, 4), (3.99, 4), (4.0, 5), (7.0, 5)],
+    [
+        (0.5, 0),
+        (1.2, 1),
+        (1.49, 1),
+        (1.5, 2),
+        (1.8, 3),
+        (2.15, 4),
+        (2.5, 5),
+        (2.85, 6),
+        (3.2, 7),
+        (3.59, 7),
+        (3.6, 8),
+        (4.0, 9),
+        (4.49, 9),
+        (4.5, 10),
+        (7.0, 10),
+    ],
 )
 def test_bands(spread, score):
     assert score_for(spread) == score
@@ -107,7 +123,7 @@ def test_sing_song_note(tmp_path):
         tmp_path / "wild.wav", lambda t: 200 * 2 ** (10 * np.sin(2 * np.pi * 0.5 * t) / 12), 10
     )
     r = melody(wild)
-    assert r["score"] == 5
+    assert r["score"] == 10
     assert r["note"] == "possibly sing-song"
 
 

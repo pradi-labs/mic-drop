@@ -27,14 +27,18 @@ SAY_S_PER_LETTER = 0.04
 SAY_MIN_S = 0.10
 BOUNDARY_PUNCT = (".", "?", "!", ",", ";", ":")
 
-# (fillers per minute upper bound, deduction): 2 or fewer / 2 to 4 / 4 to 7 / more than 7
-FILLER_DEDUCTIONS = [(2, 0), (4, 1), (7, 2)]
-FILLER_DEDUCTION_MAX = 3
-# (purposeful pauses per minute lower bound, deduction): 2.5 or more / 1.2 to 2.5 / under 1.2.
+# Score = 10 minus deductions (#57; was 5). A 10 needs at most 1 filler a minute, 2.5 or more
+# purposeful pauses a minute, and no misplaced pauses or hesitation.
+SCORE_MAX = 10
+# (fillers per minute upper bound, deduction): 1 or fewer / 1 to 2 / 2 to 4 / 4 to 7 / more than 7
+FILLER_DEDUCTIONS = [(1, 0), (2, 1), (4, 3), (7, 5)]
+FILLER_DEDUCTION_MAX = 6
+# (purposeful pauses per minute lower bound, deduction): 2.5 or more / 1.8 to 2.5 / 1.2 to 1.8 /
+# under 1.2.
 # At the 0.8 s cutoff clean takes run 3.4 to 9.4 a minute (#16 clips and a real take); the
 # fast read with almost no pauses 0 to 0.9. Rough estimate.
-PURPOSEFUL_DEDUCTIONS = [(2.5, 0), (1.2, 1)]
-PURPOSEFUL_DEDUCTION_MAX = 2
+PURPOSEFUL_DEDUCTIONS = [(2.5, 0), (1.8, 1), (1.2, 2)]
+PURPOSEFUL_DEDUCTION_MAX = 4
 # Whisper punctuates mostly sentence ends, so many clause-break pauses read as mid-clause: clean
 # #16 takes ran 26% to 58% (and the filler-heavy one 20%). Only clearly broken phrasing loses the
 # point. Rough estimate.
@@ -46,6 +50,8 @@ PLACEMENT_MIN_PAUSES = 4
 # filler-heavy one about 5 a minute. Rough estimate.
 HESITATION_PER_MIN = 2.0
 DEAD_AIR_MAX = 2
+PLACEMENT_DEDUCTION = 2
+HESITATION_DEDUCTION = 2
 
 
 def _at_boundary(word: Word) -> bool:
@@ -147,28 +153,29 @@ def pause(t: Transcript, silences: list[tuple[float, float]] | None = None) -> d
     mid_clause = [p for p in found if not p["purposeful"] and not p["hesitation"]]
     dead_air = [p for p in found if p["dead_air"]]
 
-    fillers_pm = t.filler_count() / minutes
-    purposeful_pm = len(purposeful) / minutes
+    # Rounded as saved and shown, so the deductions match the card and a re-score (#57).
+    fillers_pm = round(t.filler_count() / minutes, 1)
+    purposeful_pm = round(len(purposeful) / minutes, 1)
     mid_share = len(mid_clause) / len(found) if found else 0.0
     hesitation_pm = len(hesitation) / minutes
 
     deductions = {
         "fillers": _filler_deduction(fillers_pm),
         "purposeful": _purposeful_deduction(purposeful_pm),
-        "placement": 1
+        "placement": PLACEMENT_DEDUCTION
         if (mid_share > MID_CLAUSE_SHARE and len(found) >= PLACEMENT_MIN_PAUSES)
         or len(dead_air) > DEAD_AIR_MAX
         else 0,
-        "hesitation": 1 if hesitation_pm > HESITATION_PER_MIN else 0,
+        "hesitation": HESITATION_DEDUCTION if hesitation_pm > HESITATION_PER_MIN else 0,
     }
     return {
-        "score": max(0, 5 - sum(deductions.values())),
+        "score": max(0, SCORE_MAX - sum(deductions.values())),
         "fillers": t.filler_count(),
-        "fillers_per_min": round(fillers_pm, 1),
+        "fillers_per_min": fillers_pm,
         "non_words": t.non_word_count(),  # um, uh...
         "filler_word_counts": t.filler_word_counts(),  # habits only: {"so": 7, "like": 3}
         "filler_words": [i for i, w in enumerate(t.words) if w.filler],
-        "purposeful_per_min": round(purposeful_pm, 1),
+        "purposeful_per_min": purposeful_pm,
         "mid_clause_share": round(mid_share, 2),
         "hesitations_per_min": round(hesitation_pm, 1),
         "dead_air": len(dead_air),

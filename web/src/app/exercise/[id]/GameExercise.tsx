@@ -1,0 +1,31 @@
+"use client";
+
+import { useCallback } from "react";
+import { localDate } from "@/lib/home/model";
+import { createClient } from "@/lib/supabase/client";
+import { type FlightOutcome, SpotlightFlight } from "./SpotlightFlight";
+
+/**
+ * A game exercise (`check_type = 'game'`, plan 1.5a). It's played and checked on the phone, with
+ * no recording, so the round is saved here as an exercise session. A pass counts for the streak
+ * like any other.
+ */
+export function GameExercise({ exerciseId, timezone }: { exerciseId: string; timezone: string | null }) {
+  const save = useCallback(
+    async (o: FlightOutcome) => {
+      const supabase = createClient();
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return false;
+      const { error } = await supabase.from("exercise_sessions").insert({
+        user_id: data.user.id,
+        exercise_id: exerciseId,
+        local_date: localDate(timezone),
+        passed: o.passed,
+        result: o,
+      });
+      return !error;
+    },
+    [exerciseId, timezone],
+  );
+  return <SpotlightFlight save={save} />;
+}
