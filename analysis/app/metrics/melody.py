@@ -5,7 +5,7 @@ high voices both track well. Each frame becomes semitones from the speaker's own
 `12 * log2(f / median)`, so a 3-semitone swing sounds equally lively in any voice. The score is
 the spread (standard deviation) of those semitones.
 
-Contract with the pipeline (#13): `melody(wav) -> dict` with a "score" key (0 to 5, or None).
+Contract with the pipeline (#13): `melody(wav) -> dict` with a "score" key (0 to 10, or None).
 Thursday's tonality call uses `pitch_track(wav)` and `PitchTrack.end_direction(start, end)`.
 All bands are rough estimates from plan 1.4, to be calibrated on real clips.
 """
@@ -39,8 +39,20 @@ GLIDE_CEILING_HZ = 1000.0
 
 MIN_VOICED_S = 5.0  # less voiced speech than this: too little to judge
 
-# Score from the spread (SD in semitones): (lowest spread, score), checked top down.
-BANDS = [(4.0, 5), (3.2, 4), (2.5, 3), (1.8, 2), (1.2, 1)]
+# Score from the spread (SD in semitones): (lowest spread, score), checked top down. Out of 10
+# since #57: a 10 needs 4.5 or more, so a good take lands at 7 or 8.
+BANDS = [
+    (4.5, 10),
+    (4.0, 9),
+    (3.6, 8),
+    (3.2, 7),
+    (2.85, 6),
+    (2.5, 5),
+    (2.15, 4),
+    (1.8, 3),
+    (1.5, 2),
+    (1.2, 1),
+]
 SING_SONG_ST = 6.0  # a note, not a penalty
 
 # The scorecard's pitch line (plan 1.5: semitones every 20 ms).
