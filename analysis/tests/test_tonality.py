@@ -117,11 +117,12 @@ def test_features_measure_endings_loudness_and_upspeak():
 
 
 def test_judge_answers_from_the_first_model_with_quotes_checked():
-    http, seen = groq(answer(json.loads(FIXTURE["choices"][0]["message"]["content"])))
+    recorded = json.loads(FIXTURE["choices"][0]["message"]["content"])
+    http, seen = groq(answer({**recorded, "score": 6}))  # recorded on the old scale, so lift it
     r = tonality(transcript(), track({0}), loud(), prompt="Tell us about your work",
                  five_words=["warm", "sure"], api_key=KEY, client=http)  # fmt: skip
-    # The fixture says 3, but this voice is flat (spread 0.4): capped at 2 in code
-    assert r["score"] == 2 and r["capped_from"] == 3 and r["model"] == MODELS[0]
+    # The model says 6, but this voice is flat (spread 0.4): capped at 4 in code
+    assert r["score"] == 4 and r["capped_from"] == 6 and r["model"] == MODELS[0]
     assert len(r["reasons"]) == 2 and all(x["quote"] and x["why"] for x in r["reasons"])
     assert r["try"]
     body = seen[0]
@@ -152,13 +153,22 @@ def test_reasons_that_quote_nothing_on_both_models_never_show_a_bare_number():
     assert r["score"] is None and r["status"] == "couldn't judge this time"
 
 
-def test_a_flat_voice_is_capped_at_2_in_code():
-    http, _ = groq(good(5))
+def test_a_flat_voice_is_capped_at_4_in_code():
+    http, _ = groq(good(9))
     r = tonality(transcript(), track(set()), loud(), api_key=KEY, client=http)  # spread 0.0
-    assert r["score"] == 2 and r["capped_from"] == 5
-    http, _ = groq(good(5))
+    assert r["score"] == 4 and r["capped_from"] == 9
+    http, _ = groq(good(9))
     r = tonality(transcript(), lively(), loud(), api_key=KEY, client=http)
-    assert r["score"] == 5 and "capped_from" not in r
+    assert r["score"] == 9 and "capped_from" not in r
+
+
+def test_scores_out_of_10_only():
+    for bad in (0, 11):
+        http, _ = groq(good(bad), good(bad))
+        r = tonality(transcript(), lively(), loud(), api_key=KEY, client=http)
+        assert r["score"] is None
+    http, _ = groq(good(10))
+    assert tonality(transcript(), lively(), loud(), api_key=KEY, client=http)["score"] == 10
 
 
 def test_falls_back_when_the_first_model_is_out_of_quota():

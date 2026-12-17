@@ -6,15 +6,27 @@ Pauses count as time: listeners hear them as part of your pace.
 
 from app.transcribe import Transcript
 
-# Score 5 to 1: (lowest wpm, highest wpm). Anything outside the 1 band scores 0.
+# Score 10 to 1: (lowest wpm, highest wpm). Anything outside the 1 band scores 0. Out of 10 since
+# #57: a 10 needs a near-ideal pace, so a good take lands at 7 or 8.
 # Rough estimate for Indian English (plan 1.4): calibrate with the agree/disagree taps.
-BANDS = {5: (130, 165), 4: (120, 180), 3: (110, 195), 2: (95, 210), 1: (80, 230)}
+BANDS = {
+    10: (145, 155),
+    9: (140, 160),
+    8: (130, 165),
+    7: (120, 175),
+    6: (115, 185),
+    5: (110, 195),
+    4: (100, 205),
+    3: (95, 215),
+    2: (85, 225),
+    1: (80, 230),
+}
 WINDOW_S = 15.0
 MIN_WINDOW_S = 5.0  # a last window shorter than this is dropped from the pace line
 
 
 def score_for(wpm: float) -> int:
-    for score in (5, 4, 3, 2, 1):
+    for score in sorted(BANDS, reverse=True):
         low, high = BANDS[score]
         if low <= wpm <= high:
             return score
@@ -40,9 +52,11 @@ def rate(t: Transcript) -> dict:
             windows.append({"start": round(start - first, 1), "wpm": round(n / (length / 60))})
         start += WINDOW_S
 
+    # Score the number the card shows (and the re-score reads), so "145 words/min" never gets a 9.
+    shown = round(wpm)
     return {
-        "score": score_for(wpm),
-        "wpm": round(wpm),
+        "score": score_for(shown),
+        "wpm": shown,
         "words": len(spoken),
         "speaking_s": round(span, 1),
         "windows": windows,
