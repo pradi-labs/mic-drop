@@ -13,7 +13,7 @@ values (
   '["Say \"one, two, three\" softly, then loudly, so the game learns your voice.", "Read each line as it comes up: CAPITAL words go high and loud, asides go low.", "Hold the end of every sentence right to the last word."]',
   80,
   null,
-  'Goal: clear 7 in 10 lines and land the punchlines.',
+  'Goal: clear 7 in 10 lines, including two thirds of the punchlines.',
   'game',
   '{"pass_share": 0.7, "punchline_share": 0.67}',
   'measured'

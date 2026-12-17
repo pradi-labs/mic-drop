@@ -87,8 +87,11 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
 
   const read = useCallback((): number => {
     if (simulate) {
-      // A voice that flutters a little on each syllable, like the real thing.
-      const flutter = Math.sin(performance.now() / 45) * 2;
+      // A voice that flutters a little on each syllable, with a short gap between words at the
+      // room's level, like the real thing.
+      const now = performance.now();
+      if (now % 450 > 360) return -58;
+      const flutter = Math.sin(now / 45) * 2;
       return { soft: -36, normal: -28, loud: -20 }[simRef.current] + flutter;
     }
     const analyser = analyserRef.current;

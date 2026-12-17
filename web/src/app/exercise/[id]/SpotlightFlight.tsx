@@ -17,7 +17,10 @@ import {
   loudMark,
   LOUD_Y,
   levelOf,
+  MIN_ABOVE_ROOM_DB,
   MIN_SPREAD_DB,
+  passMark,
+  roomOf,
   PASS_SHARE,
   SCRIPTS,
   SOFT_Y,
@@ -35,12 +38,14 @@ export type FlightOutcome = {
   summary: string;
   quiet_db: number;
   loud_db: number;
+  room_db: number | null;
 };
 
 type Phase =
   | { name: "intro" }
   | { name: "soft" | "loud"; endsAt: number }
   | { name: "flat"; spread: number }
+  | { name: "noisy"; above: number }
   | { name: "unheard" }
   | { name: "countdown"; endsAt: number; cal: Calibration; course: Gate[] }
   | { name: "play"; cal: Calibration; course: Gate[] }
@@ -101,13 +106,15 @@ export function SpotlightFlight({
       }
       const quiet = levelOf(samples.current.soft);
       const loud = levelOf(samples.current.loud);
+      const room = roomOf(samples.current.soft);
       if (quiet == null || loud == null) setPhase({ name: "unheard" });
       else if (loud - quiet < MIN_SPREAD_DB) setPhase({ name: "flat", spread: Math.max(0, loud - quiet) });
+      else if (room != null && quiet - room < MIN_ABOVE_ROOM_DB) setPhase({ name: "noisy", above: Math.max(0, quiet - room) });
       else
         setPhase({
           name: "countdown",
           endsAt: performance.now() + 4000,
-          cal: { quiet, loud },
+          cal: { quiet, loud, room: room ?? undefined },
           course: courseFor(pickScript()),
         });
     };
@@ -136,6 +143,7 @@ export function SpotlightFlight({
         summary: summary(flight.cleared, flight.course.length),
         quiet_db: Math.round(flight.cal.quiet * 10) / 10,
         loud_db: Math.round(flight.cal.loud * 10) / 10,
+        room_db: flight.cal.room == null ? null : Math.round(flight.cal.room * 10) / 10,
       };
       setPhase({ name: "result", outcome });
       if (save) {
@@ -173,7 +181,7 @@ export function SpotlightFlight({
             <Step n={2}>
               Read each line as it comes up. <Loud>CAPITAL</Loud> words go high and loud, quiet asides go low.
             </Step>
-            <Step n={3}>It’s a short story, about 80 seconds. Pause whenever you like, the mic waits for you. Hold every line to the last word, and clear 7 in 10 lines to pass.</Step>
+            <Step n={3}>It’s a short story, about 80 seconds. Pause whenever you like, the mic waits for you. Hold every line to the last word. To pass, clear 7 in 10 lines, including two thirds of the punchlines.</Step>
           </ol>
           <div className="flex-1" />
           {level.status === "error" && (
@@ -224,14 +232,21 @@ export function SpotlightFlight({
       );
     case "unheard":
     case "flat":
+    case "noisy":
       return (
         <Screen>
           <h1 className="font-display text-[26px] font-medium leading-[1.15]">
-            {phase.name === "unheard" ? "Couldn’t hear you" : "Soft and loud came out the same"}
+            {phase.name === "unheard"
+              ? "Couldn’t hear you"
+              : phase.name === "noisy"
+                ? "Too noisy here"
+                : "Soft and loud came out the same"}
           </h1>
           <p className="mt-3 text-[15px] leading-normal text-ink-2">
             {phase.name === "unheard"
               ? "Check the mic isn’t covered and try again, a little closer."
+              : phase.name === "noisy"
+                ? `Your soft voice is only ${phase.above.toFixed(1)} dB above the room, and the game needs ${MIN_ABOVE_ROOM_DB} to tell your pauses from your words. Turn off a fan or move somewhere quieter, and try again.`
               : `Only ${phase.spread.toFixed(1)} dB apart, and the game needs ${MIN_SPREAD_DB}. Make the loud one louder. If it still happens, your phone is evening out the volume, so this game can’t work on it yet.`}
           </p>
           <div className="flex-1" />
@@ -251,7 +266,11 @@ export function SpotlightFlight({
           <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
             <Countdown endsAt={phase.endsAt} big />
             <div className="flex flex-col gap-2">
-              <p className="text-[13px] text-ink-2">Your first line</p>
+              <p className="text-[13px] text-ink-2">
+                To pass: {passMark(phase.course)} of {phase.course.length} lines, including {loudMark(phase.course)} of the{" "}
+                {phase.course.filter((g) => g.level === "loud").length} punchlines
+              </p>
+              <p className="mt-3 text-[13px] text-ink-2">Your first line</p>
               <p className="font-display text-[22px] font-medium leading-[1.25]">
                 <Words beat={phase.course[0]} />
               </p>

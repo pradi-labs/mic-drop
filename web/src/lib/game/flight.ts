@@ -7,11 +7,13 @@
 // Heights are fractions of the play area, 0 at the bottom and 1 at the top. Time is in seconds of
 // travel, so a gap "at 8" reaches the mark 8 seconds into the round.
 
-/** The speaker's own soft and loud voice, measured before each round (dBFS). */
-export type Calibration = { quiet: number; loud: number };
+/** The speaker's own soft and loud voice, and the room's noise under them (dBFS), measured before each round. */
+export type Calibration = { quiet: number; loud: number; room?: number };
 
 /** Less than this between soft and loud and the game can't tell them apart (iPhone auto gain). */
 export const MIN_SPREAD_DB = 6;
+/** Less than this between the room and your soft voice and a pause can't be told from speech. */
+export const MIN_ABOVE_ROOM_DB = 6;
 
 /** Soft voice flies here, loud voice here; your normal voice is halfway. */
 export const SOFT_Y = 0.25;
@@ -250,6 +252,16 @@ export function levelOf(samples: number[]): number | null {
   return top[Math.floor(top.length / 2)];
 }
 
+/**
+ * The room's noise from the soft-voice samples: the quietest tenth, which falls in the gaps
+ * between "one", "two" and "three". null when there was nothing to hear.
+ */
+export function roomOf(samples: number[]): number | null {
+  const heard = samples.filter((v) => Number.isFinite(v) && v > -100).sort((a, b) => a - b);
+  if (heard.length < 10) return null;
+  return heard[Math.floor(heard.length * 0.1)];
+}
+
 export type GateResult = { inside: number; total: number; tailInside: number; tailTotal: number; cleared: boolean | null };
 
 export class Flight {
@@ -269,7 +281,7 @@ export class Flight {
     readonly course: Gate[],
   ) {
     this.results = course.map(() => ({ inside: 0, total: 0, tailInside: 0, tailTotal: 0, cleared: null }));
-    this.noise = cal.quiet - 12;
+    this.noise = Math.min(cal.room ?? cal.quiet - 12, cal.quiet - 6);
     this.end = courseEnd(course);
   }
 
