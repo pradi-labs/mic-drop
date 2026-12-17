@@ -1,34 +1,17 @@
 import { Suspense } from "react";
 import { HomeView, RecordCard, type HomeData } from "./HomeView";
 import { LastTake } from "./LastTake";
-import {
-  addDays,
-  type Exercise,
-  type FocusWeek,
-  focusDay,
-  localDate,
-  type Session,
-  type Streak,
-  streakText,
-  TODAYS_EXERCISE,
-  WEEK_DAYS,
-  weekDates,
-  weekDots,
-} from "@/lib/home/model";
+import { inAppExercises } from "@/lib/exercise/inApp";
+import { addDays, type FocusWeek, focusDay, localDate, type Session, WEEK_DAYS } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
 
-// Home (#42): the streak, this week's focus and today's exercise, then the daily take.
-// Design: design/screens/Home-Today.html
-export default function Home() {
+// Stage (#59, was Home #42): this week's focus and today's exercise, then the daily take. The
+// streak is on Dashboard and sign out on Profile. Design: design/screens/Home-Today.html
+export default function Stage() {
   return (
-    <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-[104px]">
-      <header className="-mr-2.5 flex items-center justify-between">
+    <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
+      <header className="flex h-11 items-center">
         <span className="font-display text-xl font-semibold leading-none tracking-[-0.01em]">Mic Drop</span>
-        <form action="/auth/signout" method="post">
-          <button type="submit" className="h-11 px-2.5 text-[13px] text-ink-2 underline">
-            Sign out
-          </button>
-        </form>
       </header>
       <Suspense fallback={<div className="min-h-[360px]" />}>
         <Today />
@@ -51,12 +34,10 @@ async function Today() {
     .eq("id", userId)
     .maybeSingle();
   const today = localDate(profile?.timezone);
-  const week = weekDates(today);
-  // Back far enough for both this week's dots and a focus week that started up to 6 days ago.
-  const since = [week[0], addDays(today, -(WEEK_DAYS - 1))].sort()[0];
+  // Back far enough for a focus week that started up to 6 days ago.
+  const since = addDays(today, -(WEEK_DAYS - 1));
 
-  const [streakRes, focusRes, sessionsRes, takesRes] = await Promise.all([
-    supabase.from("streaks").select("current_streak, longest_streak, last_done").eq("user_id", userId).maybeSingle(),
+  const [focusRes, sessionsRes, takesRes] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
@@ -74,20 +55,15 @@ async function Today() {
   ]);
 
   const sessions = (sessionsRes.data ?? []) as Session[];
-  const done = new Set(sessions.filter((s) => s.passed).map((s) => s.local_date));
   const latest = (focusRes.data as FocusWeek | null) ?? null;
   const day = focusDay(latest, today);
   const focusWeek = day ? latest : null;
 
   let focus: HomeData["focus"] = null;
-  let exercise: Exercise | null = null;
+  let exercise: HomeData["exercise"] = null;
   if (focusWeek && day) {
-    const [exerciseRes, startRes, latestRes] = await Promise.all([
-      supabase
-        .from("exercises")
-        .select("id, metric, title, instruction, duration_s")
-        .eq("id", TODAYS_EXERCISE[focusWeek.metric])
-        .maybeSingle(),
+    const [offered, startRes, latestRes] = await Promise.all([
+      inAppExercises(supabase),
       focusWeek.baseline_recording_id
         ? supabase
             .from("scores")
@@ -106,7 +82,7 @@ async function Today() {
         .limit(1)
         .maybeSingle(),
     ]);
-    exercise = (exerciseRes.data as Exercise | null) ?? null;
+    exercise = offered[focusWeek.metric] ?? null;
     focus = {
       metric: focusWeek.metric,
       day,
@@ -118,8 +94,6 @@ async function Today() {
   const passedToday =
     sessions.find((s) => s.passed && s.local_date === today && s.exercise_id === exercise?.id) ?? null;
   const data: HomeData = {
-    streak: streakText((streakRes.data as Streak | null) ?? null, done.has(today)),
-    dots: weekDots(today, done),
     focus,
     exercise,
     passedToday,

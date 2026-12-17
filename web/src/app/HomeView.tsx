@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { MicIcon } from "@/components/MicIcon";
 import { type Dot, type Exercise, type Session, WEEK_DAYS } from "@/lib/home/model";
-import { LABEL, type Metric, WEAKEST_LINE } from "@/lib/scorecard/model";
+import { LABEL, type Metric, SCORE_MAX, WEAKEST_LINE } from "@/lib/scorecard/model";
 
+// Stage (#59, was Home): this week's focus and today's exercise. The streak moved to Dashboard.
 export type HomeData = {
-  streak: { title: string; hint: string | null };
-  dots: Dot[];
   // null: no week running, so Home asks for a take to find one.
   focus: { metric: Metric; day: number; startScore: number | null; latestScore: number | null } | null;
   exercise: Exercise | null;
@@ -17,16 +16,16 @@ export type HomeData = {
 export function HomeView({ data }: { data: HomeData }) {
   return (
     <>
-      <StreakRow streak={data.streak} dots={data.dots} />
-      <div className="h-5" />
       {data.focus ? <FocusRow focus={data.focus} /> : <NoFocus />}
       {data.focus && data.exercise && <ExerciseCard exercise={data.exercise} passed={data.passedToday} />}
     </>
   );
 }
 
-function StreakRow({ streak, dots }: Pick<HomeData, "streak" | "dots">) {
-  const done = dots.filter((d) => d.state === "done").length;
+export type StreakData = { streak: { title: string; hint: string | null }; dots: Dot[] };
+
+/** The streak and this week's dots. On Dashboard since #59 (it was on Home). */
+export function StreakRow({ streak, dots }: StreakData) {
   return (
     <section className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5">
@@ -36,15 +35,23 @@ function StreakRow({ streak, dots }: Pick<HomeData, "streak" | "dots">) {
         </div>
         {streak.hint && <p className="text-[13px] leading-[1.35] text-ink-2">{streak.hint}</p>}
       </div>
-      <div className="flex justify-between" role="img" aria-label={`This week: ${done} ${done === 1 ? "day" : "days"} done`}>
-        {dots.map((d) => (
-          <div key={d.date} className="flex flex-col items-center gap-1.5">
-            <DotMark state={d.state} />
-            <span className="text-[11px] leading-none text-ink-2">{d.letter}</span>
-          </div>
-        ))}
-      </div>
+      <WeekDots dots={dots} />
     </section>
+  );
+}
+
+/** Monday to Sunday, ticked on the days an exercise was passed. */
+export function WeekDots({ dots }: { dots: Dot[] }) {
+  const done = dots.filter((d) => d.state === "done").length;
+  return (
+    <div className="flex justify-between" role="img" aria-label={`This week: ${done} ${done === 1 ? "day" : "days"} done`}>
+      {dots.map((d) => (
+        <div key={d.date} className="flex flex-col items-center gap-1.5">
+          <DotMark state={d.state} />
+          <span className="text-[11px] leading-none text-ink-2">{d.letter}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -83,7 +90,7 @@ function FocusRow({ focus }: { focus: NonNullable<HomeData["focus"]> }) {
             ) : (
               startScore
             )}
-            <span className="font-sans text-xs font-normal text-ink-2"> / 5</span>
+            <span className="font-sans text-xs font-normal text-ink-2"> / {SCORE_MAX}</span>
           </p>
         )}
       </div>
@@ -170,7 +177,7 @@ export function RecordCard({ first }: { first: boolean }) {
   );
 }
 
-function Flame() {
+export function Flame() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
       <path

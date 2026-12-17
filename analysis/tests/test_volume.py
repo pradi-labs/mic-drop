@@ -58,7 +58,7 @@ def test_steady_phrases_no_end_drop(tmp_path):
 def test_fading_endings_score_a_big_end_drop(tmp_path):
     r = volume(speech(tmp_path / "trail.wav", steady(fade=10)))
     assert r["end_drop_db"] > 6
-    assert end_drop_points(r["end_drop_db"]) == 0
+    assert end_drop_points(r["end_drop_db"]) <= 1  # 6 to 8 dB gets 1, more than 8 gets 0
 
 
 def test_trailing_off_scores_lower_than_steady_with_same_variety(tmp_path):
@@ -67,7 +67,7 @@ def test_trailing_off_scores_lower_than_steady_with_same_variety(tmp_path):
     trailing = [{"s": 2.0, "db": d, "fade": 7} for d in levels]
     good = volume(speech(tmp_path / "good.wav", plain))
     bad = volume(speech(tmp_path / "bad.wav", trailing))
-    assert good["score"] == 5  # no drop, SD about 3 dB
+    assert good["score"] == 10  # no drop (6 points), SD about 3 dB (4 points)
     assert bad["score"] < good["score"]
     assert bad["end_drop_db"] > good["end_drop_db"] + 5
 
@@ -76,7 +76,7 @@ def test_variety_is_the_spread_of_phrase_levels(tmp_path):
     levels = [-20, -30] * 4  # SD 5 dB
     r = volume(speech(tmp_path / "var.wav", [{"s": 2.0, "db": d} for d in levels]))
     assert 4.5 < r["variety_db"] < 5.5
-    assert variety_points(r["variety_db"]) == 2
+    assert variety_points(r["variety_db"]) == 4
 
 
 def test_level_does_not_change_the_score(tmp_path):
@@ -119,14 +119,47 @@ def test_mean_db_for_a_span(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("drop", "points"), [(-1, 3), (2.0, 3), (2.1, 2), (4.0, 2), (5.9, 1), (6.0, 1), (6.1, 0)]
+    ("drop", "points"),
+    [
+        (-1, 6),
+        (1.0, 6),
+        (1.1, 5),
+        (2.0, 5),
+        (2.1, 4),
+        (3.0, 4),
+        (3.1, 3),
+        (4.0, 3),
+        (4.1, 2),
+        (6.0, 2),
+        (6.1, 1),
+        (8.0, 1),
+        (8.1, 0),
+    ],
 )
 def test_end_drop_bands(drop, points):
     assert end_drop_points(drop) == points
 
 
 @pytest.mark.parametrize(
-    ("sd", "points"), [(0.5, 0), (1.0, 1), (1.9, 1), (2.0, 2), (6.0, 2), (7.0, 1), (9.5, 0)]
+    ("sd", "points"),
+    [
+        (0.5, 0),
+        (1.0, 1),
+        (1.4, 1),
+        (1.5, 2),
+        (1.9, 2),
+        (2.0, 3),
+        (2.9, 3),
+        (3.0, 4),
+        (5.0, 4),
+        (5.5, 3),
+        (6.0, 3),
+        (7.0, 2),
+        (7.5, 2),
+        (8.0, 1),
+        (9.0, 1),
+        (9.5, 0),
+    ],
 )
 def test_variety_bands(sd, points):
     assert variety_points(sd) == points

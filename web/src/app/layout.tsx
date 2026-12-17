@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import "./globals.css";
+import { Suspense } from "react";
+import { TabBar } from "@/components/TabBar";
 import { startupImages } from "./launch/screens";
 
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"] });
@@ -48,6 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-paper font-sans text-ink">
         <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
           {children}
+          <Suspense fallback={null}>
+            <TabBar />
+          </Suspense>
         </div>
       </body>
     </html>
