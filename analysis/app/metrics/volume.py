@@ -11,7 +11,7 @@ things that survive any mic, both from loudness every 10 ms (app.metrics.silence
 Phrases are the speech between silences of PHRASE_GAP_S or more. Loudness is averaged in the
 power domain, so a loud syllable counts for more than a quiet one, as the ear hears it.
 
-Contract with the pipeline (#13): `volume(wav) -> dict` with a "score" key (0 to 5, or None).
+Contract with the pipeline (#13): `volume(wav) -> dict` with a "score" key (0 to 10, or None).
 Thursday's tonality call uses `Loudness.mean_db(start, end)` per sentence.
 All bands are rough estimates from plan 1.4, to be calibrated on real clips.
 """
@@ -35,11 +35,11 @@ MIN_PHRASE_S = 0.8  # shorter "phrases" (a lone "yes", a cough) have no ending t
 MIN_PHRASES = 3  # fewer than this: too little to judge
 END_SHARE = 0.25  # "the last quarter of each phrase"
 
-# End drop in dB: (highest drop, points), checked in order; more than 6 dB gets 0.
-END_DROP_POINTS = [(2.0, 3), (4.0, 2), (6.0, 1)]
-# Phrase variety (SD in dB): 2 to 6 gets 2; 1 to 2 or 6 to 9 gets 1; else 0.
-VARIETY_GOOD = (2.0, 6.0)
-VARIETY_OK = (1.0, 9.0)
+# Score = end drop points (0 to 6) + variety points (0 to 4), out of 10 since #57.
+# End drop in dB: (highest drop, points), checked in order; more than 8 dB gets 0.
+END_DROP_POINTS = [(1.0, 6), (2.0, 5), (3.0, 4), (4.0, 3), (6.0, 2), (8.0, 1)]
+# Phrase variety (SD in dB): (low, high, points), checked in order, narrowest first; else 0.
+VARIETY_POINTS = [(3.0, 5.0, 4), (2.0, 6.0, 3), (1.5, 7.5, 2), (1.0, 9.0, 1)]
 
 # Recording checks, not scored.
 # Median speech level below this: "move closer to the mic". The plan's -35 fired on 9 of the 10
@@ -107,10 +107,9 @@ def end_drop_points(drop: float) -> int:
 
 
 def variety_points(sd: float) -> int:
-    if VARIETY_GOOD[0] <= sd <= VARIETY_GOOD[1]:
-        return 2
-    if VARIETY_OK[0] <= sd <= VARIETY_OK[1]:
-        return 1
+    for low, high, points in VARIETY_POINTS:
+        if low <= sd <= high:
+            return points
     return 0
 
 
