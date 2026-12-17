@@ -40,7 +40,7 @@ def no_signal(monkeypatch):
 def test_runs_when_pitch_and_loudness_fail(tmp_path, no_signal):
     r = analyze_wav(silent_wav(tmp_path / "a.wav", 60), transcriber=fake_transcriber(60))
     assert r["too_short"] is False
-    assert r["metrics"]["rate"]["score"] == 5
+    assert r["metrics"]["rate"]["score"] == 10
     assert r["metrics"]["melody"]["status"] == "failed"
     assert r["metrics"]["volume"]["score"] is None
     # No GROQ_API_KEY in tests: the judge is skipped, never called

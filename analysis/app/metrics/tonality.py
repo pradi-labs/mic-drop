@@ -3,7 +3,7 @@
 Whether the voice carries the intent. There's no formula for that, so a Groq LLM judges it from
 the transcript split into sentences, with each sentence's measured pitch ending, loudness and
 pace, the share of statements that end on a rise (upspeak), the prompt answered and the
-speaker's 5 words. It returns a score 0 to 5, two reasons that quote a sentence, and one thing
+speaker's 5 words. It returns a score 0 to 10 (0 to 5 before #57), two reasons that quote a sentence, and one thing
 to try.
 
 The model never hears the audio: everything it knows about the voice is in the numbers here.
@@ -41,7 +41,8 @@ RANGE_MIN_FRAMES = 10  # voiced 10 ms frames a sentence needs for its pitch rang
 # words with the number, so a flat voice can't pass on good sentence endings alone.
 SPREAD_WORDS = [(3.2, "lively"), (2.5, "normal"), (1.8, "a little flat")]
 FLAT_ST = 2.0
-FLAT_MAX_SCORE = 2  # plan 1.4 + #23: a flat voice can't carry the intent
+SCORE_MAX = 10  # #57: out of 10, and a 10 is near-perfect only
+FLAT_MAX_SCORE = 4  # plan 1.4 + #23: a flat voice can't carry the intent
 
 SYSTEM = """You are a speaking coach judging TONALITY: whether the speaker's voice carries the \
 intent of what they say (warm, sure, curious, serious). You cannot hear the audio. You get the \
@@ -63,14 +64,16 @@ For the whole take you get the pitch spread (how much the voice moves overall, w
 means), the upspeak ratio (share of statements ending on a rise of 2+ semitones), the prompt \
 they answered, and the 5 words they want people to use about them (may be empty).
 
-Rubric:
-5: the voice clearly matches the intent and their 5 words; it moves (lively spread, wide ranges \
-on key sentences); claims land with a downward finish; key moments get more energy.
-3: mostly neutral; the intent is readable from the words more than from the voice.
-1: the tone works against the content (upspeak on claims, flat on a story that should be exciting).
-Use 2 and 4 for in-between. A flat voice (pitch spread under 2 semitones) scores 2 at most, \
-however its sentences end: good endings alone never earn a 4 or 5. Judge the voice, not the \
-content or grammar.
+Rubric (out of 10):
+10: near-perfect, and rare: every claim lands with a downward finish, key words and moments get \
+more energy, the voice moves (lively spread, wide ranges on key sentences) and it matches the \
+intent and their 5 words throughout. Any clear lapse means 9 or lower.
+8: clearly matches the intent and their 5 words, with one or two lapses.
+5: mostly neutral; the intent is readable from the words more than from the voice.
+2: the tone works against the content (upspeak on claims, flat on a story that should be exciting).
+Use the numbers in between for in-between takes. A good everyday take is a 7 or 8, not a 10. A \
+flat voice (pitch spread under 2 semitones) scores 4 at most, however its sentences end: good \
+endings alone never earn a 5 or more. Judge the voice, not the content or grammar.
 
 Return JSON only. "reasons": exactly two, each with "quote": the last few words of one \
 sentence, 6 to 12 words (the whole sentence if it's shorter), copied word for word, and "why": one plain sentence on what the voice \
@@ -83,7 +86,7 @@ sentence ("end each statement low"): a rise is right for questions and curiosity
 SCHEMA = {
     "type": "object",
     "properties": {
-        "score": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
+        "score": {"type": "integer", "enum": list(range(1, SCORE_MAX + 1))},
         "reasons": {
             "type": "array",
             "items": {
@@ -247,12 +250,12 @@ def _ask(http: httpx.Client, key: str, model: str, user: str) -> dict:
 
 def _clean(answer: dict, sents: list[dict], spread: float | None) -> dict:
     """Check the answer instead of trusting the prompt (Prashasti's #36 review):
-    - the score is 1 to 5: a 0 means "not enough speech", and too-short takes never get here;
+    - the score is 1 to 10: a 0 means "not enough speech", and too-short takes never get here;
     - at least one reason quotes what was said: Tonality is never a bare number;
-    - a flat voice (spread under FLAT_ST) scores 2 at most, whatever the model said.
+    - a flat voice (spread under FLAT_ST) scores 4 at most, whatever the model said.
     Anything else is unusable, and the next model gets a turn."""
     score = answer.get("score")
-    if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
+    if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= SCORE_MAX:
         raise JudgeError(f"score out of range: {score!r}")
     reasons = []
     for r in answer.get("reasons") or []:

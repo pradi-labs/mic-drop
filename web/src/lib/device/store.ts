@@ -10,8 +10,26 @@ const DB_VERSION = 1;
 const RECORDINGS = "recordings"; // key: recording_id → SavedRecording
 const META = "meta"; // key: name → value (device id)
 
-// "Save recordings on this device" (on by default). The Settings screen comes later.
-export const SAVE_ON_DEVICE = true;
+// "Save recordings on this device" (on by default), switched on Profile (#61). It's per device,
+// so it lives in this browser's localStorage, not on the server.
+const SAVE_KEY = "micdrop.saveOnDevice";
+
+export function saveOnDevice(): boolean {
+  try {
+    return localStorage.getItem(SAVE_KEY) !== "off";
+  } catch {
+    return true; // no localStorage (server render, some private modes): the default
+  }
+}
+
+export function setSaveOnDevice(on: boolean): void {
+  try {
+    if (on) localStorage.removeItem(SAVE_KEY);
+    else localStorage.setItem(SAVE_KEY, "off");
+  } catch {
+    // Can't remember the choice here; saving stays on.
+  }
+}
 
 export type SavedRecording = {
   id: string; // recording_id, the same id as the `recordings` row
@@ -201,4 +219,32 @@ export function getDevice(): Promise<Device | null> {
     });
   }
   return devicePromise;
+}
+
+/** What Profile shows for this device's recordings: how many, and how much space they take. */
+export type DeviceUsage = { count: number; bytes: number } | null; // null: no IndexedDB here
+
+async function allRecordings(): Promise<SavedRecording[]> {
+  return run<SavedRecording[]>(RECORDINGS, "readonly", (s) => s.getAll());
+}
+
+export async function deviceUsage(): Promise<DeviceUsage> {
+  try {
+    const all = await allRecordings();
+    return { count: all.length, bytes: all.reduce((n, r) => n + (r.blob?.size ?? 0), 0) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Delete recordings saved more than `days` days ago, or all of them with no `days`. Only the
+ * audio on this device goes: scores and transcripts stay on the server. Returns how many went.
+ */
+export async function deleteRecordings(days?: number): Promise<number> {
+  const all = await allRecordings();
+  const cutoff = days == null ? null : Date.now() - days * 24 * 60 * 60 * 1000;
+  const doomed = all.filter((r) => cutoff == null || Date.parse(r.recordedAt || r.savedAt) < cutoff);
+  for (const r of doomed) await run(RECORDINGS, "readwrite", (s) => s.delete(r.id));
+  return doomed.length;
 }

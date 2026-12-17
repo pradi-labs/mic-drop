@@ -7,7 +7,7 @@ import { BackLink, LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
 import { Failed } from "@/app/record/submit";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
 import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
-import { SAVE_ON_DEVICE, deleteRecording, getDevice, saveRecording } from "@/lib/device/store";
+import { saveOnDevice, deleteRecording, getDevice, saveRecording } from "@/lib/device/store";
 import { type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
@@ -172,7 +172,7 @@ function Check({ exercise, take, onAgain }: { exercise: ExerciseRow; take: Take;
     try {
       if (!uploaded.current) {
         setPhase("sending");
-        if (SAVE_ON_DEVICE && !saved.current) {
+        if (saveOnDevice() && !saved.current) {
           saved.current = await saveRecording(take, "exercise").then(() => true, () => false);
         }
         await uploadTake(take, { kind: "exercise", exerciseId: exercise.id, device: await getDevice(), savedOnDevice: saved.current });
