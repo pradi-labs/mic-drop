@@ -3,9 +3,8 @@ import { MicIcon } from "@/components/MicIcon";
 import { type Dot, type Exercise, type Session, WEEK_DAYS } from "@/lib/home/model";
 import { LABEL, type Metric, WEAKEST_LINE } from "@/lib/scorecard/model";
 
+// Stage (#59, was Home): this week's focus and today's exercise. The streak moved to Dashboard.
 export type HomeData = {
-  streak: { title: string; hint: string | null };
-  dots: Dot[];
   // null: no week running, so Home asks for a take to find one.
   focus: { metric: Metric; day: number; startScore: number | null; latestScore: number | null } | null;
   exercise: Exercise | null;
@@ -17,15 +16,16 @@ export type HomeData = {
 export function HomeView({ data }: { data: HomeData }) {
   return (
     <>
-      <StreakRow streak={data.streak} dots={data.dots} />
-      <div className="h-5" />
       {data.focus ? <FocusRow focus={data.focus} /> : <NoFocus />}
       {data.focus && data.exercise && <ExerciseCard exercise={data.exercise} passed={data.passedToday} />}
     </>
   );
 }
 
-function StreakRow({ streak, dots }: Pick<HomeData, "streak" | "dots">) {
+export type StreakData = { streak: { title: string; hint: string | null }; dots: Dot[] };
+
+/** The streak and this week's dots. On Dashboard since #59 (it was on Home). */
+export function StreakRow({ streak, dots }: StreakData) {
   const done = dots.filter((d) => d.state === "done").length;
   return (
     <section className="flex flex-col gap-3.5">
