@@ -8,7 +8,7 @@ import { extensionFor, type Take } from "@/lib/recorder/take";
 
 const BUCKET = "recordings";
 
-export type Kind = "baseline" | "daily" | "exercise" | "mic_check";
+export type Kind = "baseline" | "daily" | "exercise" | "mic_check" | "emotion";
 
 export class SubmitError extends Error {
   constructor(
@@ -27,7 +27,14 @@ export class SubmitError extends Error {
  */
 export async function uploadTake(
   take: Take,
-  opts: { kind?: Kind; exerciseId?: string; device: Device | null; savedOnDevice: boolean },
+  opts: {
+    kind?: Kind;
+    exerciseId?: string;
+    // Emotion range takes (#70): the session and "neutral" or the emotion's id.
+    emotion?: { sessionId: string; emotion: string };
+    device: Device | null;
+    savedOnDevice: boolean;
+  },
 ): Promise<void> {
   const supabase = createClient();
   const { data } = await supabase.auth.getClaims();
@@ -55,6 +62,8 @@ export async function uploadTake(
     device: navigator.userAgent,
     status: "uploaded",
     error: null,
+    // Only on emotion takes, so other takes don't depend on these columns existing.
+    ...(opts.emotion ? { emotion_session_id: opts.emotion.sessionId, emotion: opts.emotion.emotion } : {}),
   });
   if (row.error) throw new SubmitError(row.error.message, "row");
 }
@@ -64,6 +73,23 @@ function alreadyUploaded(err: { message: string; statusCode?: string; status?: n
 }
 
 export type AnalyzeResult = Record<string, unknown>;
+
+/** Score an Emotion range session, or get its saved score (#70). Resolves with its state. */
+export async function requestEmotionScore(sessionId: string): Promise<AnalyzeResult> {
+  let res: Response;
+  try {
+    res = await fetch("/api/emotion/score", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId }),
+    });
+  } catch {
+    throw new SubmitError("No connection. Your takes are saved.", "analyze");
+  }
+  const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
+  if (!res.ok) throw new SubmitError(body.error ?? body.detail ?? `Scoring failed (${res.status})`, "analyze", res.status);
+  return body as AnalyzeResult;
+}
 
 /** Ask the server route to run the analysis. Resolves with the service's JSON. */
 export async function requestAnalysis(recordingId: string, signal?: AbortSignal): Promise<AnalyzeResult> {
