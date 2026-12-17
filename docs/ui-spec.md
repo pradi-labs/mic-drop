@@ -2,10 +2,12 @@
 
 12 Dec 2026 · Aditya
 
+**Changed 16 Dec:** the app has three tabs, Stage (was Home), Dashboard (was Progress) and Profile (was Settings), and scores are out of 10. See `plan.md` sections 1.4 and 2.1, which win where this doc differs.
+
 > Exported from the Claude Docs version that the designer works in: https://claude.ai/artifact/2kAL1ymyxcziqF4fZN1zTc
 > If the two differ, the online doc is the newer one. Re-export after design changes.
 
-Mic Drop is a fitness tracker for your voice: you record yourself speaking, get a score from 0 to 5 on five voice metrics, and do one short daily exercise on your weakest one. This doc lists every screen and UI element for v1, ready to design. v1 ships by Sun 20 Dec 2026, so design for that scope first; later features are flagged so the layout leaves room for them.
+Mic Drop is a fitness tracker for your voice: you record yourself speaking, get a score from 0 to 10 on five voice metrics (0 to 5 until 16 Dec; plan.md section 1.4), and do one short daily exercise on your weakest one. This doc lists every screen and UI element for v1, ready to design. v1 ships by Sun 20 Dec 2026, so design for that scope first; later features are flagged so the layout leaves room for them.
 
 ## The product in one minute
 
@@ -92,7 +94,7 @@ These pieces repeat across screens; designing them first makes every screen fast
 | **Record button** | Large round spotlight-yellow button, about 88 px, the most important control in the app | Idle, recording (pulsing, shows stop square), disabled (mic blocked), processing |
 | **Recording timer** | Big tabular digits, e.g. 01:12, with the target range under it ("Aim for 60 to 120 s") | Under the minimum (grey), in range (yellow), over the maximum (gentle nudge to stop) |
 | **Live level meter** | Bars or a waveform that move with the voice while recording. Built so a live pitch line can replace it later | Silent, speaking, too loud (clipping), too quiet |
-| **Score dots** | Five dots for a 0 to 5 score, plus the number. Used everywhere a score appears | 0 to 5 filled; animated fill on reveal; coral when it is the weakest |
+| **Score dots** | The score out of 10 as a number, with a 10-step bar. Used everywhere a score appears | 0 to 10 filled; animated fill on reveal; coral when it is the weakest |
 | **Metric row** | One line per metric: name, score dots, the measured value, a basis label ("measured") and the agree / disagree taps | Normal, weakest (coral highlight), judgement variant (Tonality), tapped agree, tapped disagree, unavailable |
 | **Basis badge** | Small label saying how a score was made: "Measured" (neutral) or "Judgement" (violet) | The two variants. Tapping either opens a one-line explainer |
 | **Agree / disagree taps** | Thumbs up and down on each metric ("Does this match how it sounded?"). Feeds calibration | Neither, up, down. Optional, so keep it quiet |
@@ -195,7 +197,7 @@ States: ready; counting in (3-2-1, optional); recording; under 30 seconds (stop 
 Purpose: show the 5 scores, make the weakest impossible to miss, and point straight to the fix. This is the most important screen to get right.
 
 1. Back arrow, date.
-2. **Overall:** the average score out of 5 and the change since last time ("3.2, up 0.4"). Small, not the hero.
+2. **Overall:** the average score out of 10 and the change since last time ("6.4, up 0.8"). Small, not the hero.
 3. **Five metric rows** in a fixed order: Rate of speech, Pause, Melody, Volume, Tonality. Each row: name, score dots, the measured value in plain words ("158 words/min", "6 fillers a minute", "1.9 semitones of variation", "endings drop 2.5 dB"), a basis badge, agree / disagree taps.
 4. **The weakest metric** is expanded in place, not moved: coral border, a "Weakest" label, a one-line explanation, its visual (the pitch line for Melody), and a button "Fix it: Siren, 1 min".
 5. **Tonality row** looks different: violet "Judgement" badge, no measured number, a quoted reason ("Your claims end on a rise, like questions"). If it couldn't be judged today: "Tonality: back tomorrow".
@@ -227,7 +229,7 @@ Purpose: show that practice is working.
 
 1. Range toggle: 7 days, 30 days, All.
 2. Longest streak and current streak.
-3. **Main chart:** this week's focus metric over time (score 0 to 5), one point per recording.
+3. **Main chart:** this week's focus metric over time (score 0 to 10), one point per recording.
 4. **All five metrics** as small rows: first score, latest score, a tiny trend line, and a star on the most improved.
 5. **Focus-week history:** past focus metrics with a tick when the score rose that week ("Melody ✓, Pause ✓, Rate (now)").
 6. Tap a point to open that day's scorecard.
@@ -271,7 +273,7 @@ These are where speaking apps feel broken, so each needs a designed screen or ba
 - Text contrast at least 4.5:1 on the dark stage; check the coral and violet badges especially.
 - Never use colour alone: the weakest metric also gets a "Weakest" label, and the Judgement badge has a word, not just a colour.
 - Tap targets at least 44 × 44 px; the Record button much bigger.
-- Score dots also show the number ("3 / 5") for screen readers.
+- Scores also read out as a number ("6 out of 10") for screen readers.
 - Respect reduced motion: no pulsing or bursts when the phone asks for less motion.
 - The prompt and exercise scripts must be readable at arm's length: 20 px or larger.
 
@@ -306,7 +308,7 @@ Format: Figma frames at 390 × 844 with components and their states, plus colour
 
 **Open questions for the designer**
 
-- [ ] Score dots, a ring, or a bar for the 0 to 5 scores? Dots are the current assumption.
+- [ ] A bar, a ring, or just the number for the 0 to 10 scores? Ten dots is too many; a 10-step bar is the current assumption.
 - [ ] Should the Scorecard lead with the overall score or with the weakest metric? Current assumption: weakest metric is the hero, overall is small.
 - [ ] How playful can the copy get before it feels unserious to someone prepping for a job interview?
 - [ ] Light mode in v1, or dark only?
