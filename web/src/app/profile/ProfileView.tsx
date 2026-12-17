@@ -5,6 +5,7 @@ import { deleteRecordings, type DeviceUsage, deviceUsage, saveOnDevice, setSaveO
 import { createClient } from "@/lib/supabase/client";
 import {
   addWord,
+  addWords,
   cleanName,
   deviceZone,
   formatBytes,
@@ -154,14 +155,18 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
   const [draft, setDraft] = useState("");
   const full = words.length >= WORDS_MAX;
 
+  // Only the latest change may roll the screen back: an older failed save must not undo a later
+  // one that worked.
+  const latest = useRef(0);
   async function change(next: string[]) {
     if (next === words) return;
     const before = words;
+    const mine = ++latest.current;
     setWords(next);
-    if (!(await save("five_words", next))) setWords(before);
+    if (!(await save("five_words", next)) && mine === latest.current) setWords(before);
   }
   function addDraft() {
-    const next = addWord(words, draft);
+    const next = addWords(words, draft);
     setDraft("");
     void change(next);
   }
@@ -205,10 +210,12 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
             placeholder="Type a word, then Enter"
             onChange={(e) => {
               const v = e.target.value;
-              // A comma or space ends the word, as on a phone keyboard there's often no Enter.
-              if (/[,\s]$/.test(v)) {
-                const next = addWord(words, v);
-                setDraft("");
+              // A comma or space ends a word, as on a phone keyboard there's often no Enter. A paste
+              // can hold several: add every finished one and keep the last part as the draft.
+              const parts = v.split(/[,\s]+/);
+              if (parts.length > 1) {
+                const next = addWords(words, parts.slice(0, -1).join(" "));
+                setDraft(parts.at(-1) ?? "");
                 void change(next);
               } else setDraft(v);
             }}

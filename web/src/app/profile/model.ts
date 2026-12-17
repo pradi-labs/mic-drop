@@ -30,6 +30,11 @@ export function addWord(words: string[], raw: string): string[] {
   return [...words, word];
 }
 
+/** Several words at once ("Brave, Witty" pasted): split on commas and spaces, each added in turn. */
+export function addWords(words: string[], raw: string): string[] {
+  return raw.split(/[,\s]+/).reduce(addWord, words);
+}
+
 /** Words as saved before #61 could be anything: clean them the same way for display. */
 export function cleanWords(words: string[] | null | undefined): string[] {
   return (words ?? []).reduce<string[]>((out, w) => addWord(out, w), []);

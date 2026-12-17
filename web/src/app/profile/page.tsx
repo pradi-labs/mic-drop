@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { DEFAULT_TZ } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
-import { cleanWords } from "./model";
+import { cleanWords, currentZone } from "./model";
 import { ProfileView } from "./ProfileView";
 
 // Profile (#61, plan 2.1 and 2.2): your name, your 5 words, time zone, recordings on this
@@ -35,7 +35,7 @@ async function WithProfile() {
       initial={{
         name: profile?.display_name ?? "",
         words: cleanWords(profile?.five_words as string[] | null),
-        timezone: profile?.timezone || DEFAULT_TZ,
+        timezone: currentZone(profile?.timezone || DEFAULT_TZ), // a row may hold an old name
       }}
     />
   );
