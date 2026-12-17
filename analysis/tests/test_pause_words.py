@@ -27,25 +27,25 @@ def sentences(n: int, gap: float = 1.0, filler_every: int = 0) -> list[tuple[str
     return spec
 
 
-def test_well_paused_clean_speech_scores_5():
+def test_well_paused_clean_speech_scores_10():
     r = pause(transcript(sentences(20)))
     assert r["fillers"] == 0
     assert r["purposeful_per_min"] >= 2.5
-    assert r["score"] == 5
+    assert r["score"] == 10
 
 
 def test_filler_heavy_speech_loses_points():
     clean = pause(transcript(sentences(20)))
     heavy = pause(transcript(sentences(20, filler_every=4)))
     assert heavy["fillers_per_min"] > 7
-    assert heavy["deductions"]["fillers"] == 3
+    assert heavy["deductions"]["fillers"] == 6
     assert heavy["score"] < clean["score"]
 
 
 def test_no_pauses_loses_purposeful_points():
     r = pause(transcript(sentences(20, gap=0.1)))
     assert r["purposeful_per_min"] == 0
-    assert r["deductions"]["purposeful"] == 2
+    assert r["deductions"]["purposeful"] == 4
 
 
 def test_mid_clause_pauses_and_dead_air():
@@ -58,7 +58,7 @@ def test_mid_clause_pauses_and_dead_air():
     assert pause(transcript(spec))["deductions"]["placement"] == 0
     mostly_mid = spec + [("We", 1.0), ("got", 0.1), ("lost", 1.0), ("on", 0.1), ("the", 1.0),
                          ("way.", 0.1)]  # fmt: skip
-    assert pause(transcript(mostly_mid))["deductions"]["placement"] == 1
+    assert pause(transcript(mostly_mid))["deductions"]["placement"] == 2
 
 
 def test_gap_after_a_filler_is_not_purposeful():
@@ -163,7 +163,7 @@ def test_pauses_right_after_fillers_are_hesitation():
     r = pause(transcript(spec))
     assert r["hesitations_per_min"] > 2
     assert r["mid_clause_share"] == 0
-    assert r["deductions"]["hesitation"] == 1
+    assert r["deductions"]["hesitation"] == 2
 
 
 def test_clean_speech_has_no_hesitation_deduction():
