@@ -12,8 +12,8 @@ import { useId } from "react";
  */
 export function Curtain({ width, height, tie, flip = false, z = 3 }: { width: number; height: number; tie: number; flip?: boolean; z?: number }) {
   const id = useId();
-  const W = width;
-  const H = height;
+  const W = Math.max(0, width);
+  const H = Math.max(0, height);
   const y = (v: number) => (v * H) / 670;
   // Drape x stops, as shares of W (Perf-3, Perf-4), eased in from a straight edge.
   const x = (share: number) => W * (1 - (1 - share) * tie);

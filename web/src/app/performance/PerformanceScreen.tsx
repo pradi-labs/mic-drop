@@ -65,7 +65,10 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    // A hidden or leaving page can report 0 by 0 for a frame: keep the last real size.
+    const ro = new ResizeObserver(([e]) => {
+      if (e.contentRect.width > 0 && e.contentRect.height > 0) setSize({ w: e.contentRect.width, h: e.contentRect.height });
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

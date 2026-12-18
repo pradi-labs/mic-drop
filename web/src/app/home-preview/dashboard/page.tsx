@@ -1,23 +1,13 @@
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { DashboardView } from "@/app/dashboard/DashboardView";
 import { TabBarView } from "@/components/TabBar";
-import {
-  buildTakes,
-  focusWeekRows,
-  inRange,
-  metricRows,
-  parseRange,
-  type ScoreRowLite,
-  series,
-  type TakeRow,
-} from "@/lib/dashboard/model";
-import { addDays, type FocusWeek, localDate, weekDots } from "@/lib/home/model";
-import { METRICS } from "@/lib/scorecard/model";
+import { dashboardData } from "@/lib/dashboard/load";
+import type { ExerciseTake, ScoredTake } from "@/lib/dashboard/weekly";
+import { METRICS, type Metric } from "@/lib/scorecard/model";
 
-// Development only: Dashboard with example rows (#60).
-// /home-preview/dashboard?state=full (default) | few | empty, and &range=7d | 30d | all
+// Development only: Dashboard with sample data (Aditya, Melody focus week, Thu 17 Dec 2026).
+// /home-preview/dashboard?state=full (default) | early | empty
 export default function Preview(props: PageProps<"/home-preview/dashboard">) {
   if (process.env.NODE_ENV === "production") notFound();
   return (
@@ -33,67 +23,50 @@ export default function Preview(props: PageProps<"/home-preview/dashboard">) {
   );
 }
 
-const PROMPTS = ["Tell me about yourself", "Your superpower, in one story", "A time you changed your mind"];
-// Scores out of 10 per take, oldest first: rate, pause, melody, volume, tonality.
-const SCORES = [
-  [6, 4, 3, 6, 5],
-  [7, 4, 4, 6, 5],
-  [7, 5, 4, 7, 6],
-  [7, 5, 3, 7, 6],
-  [8, 5, 5, 7, 6],
-  [8, 6, 5, 7, 6],
-  [8, 6, 6, 8, 7],
-  [7, 6, 5, 7, 6],
-  [8, 7, 6, 8, 7],
-  [8, 7, 7, 8, 7],
+const TODAY = "2026-12-17";
+const TZ = "Asia/Kolkata";
+
+// Weekly takes: a baseline, then a Performance each week; each a little better than the last.
+const WEEK_SCORES: Record<Metric, number[]> = {
+  rate: [6.4, 7.2, 7.8, 8.2],
+  pause: [5.0, 5.6, 5.6, 6.2],
+  melody: [3.6, 4.0, 4.2, 4.6],
+  volume: [6.4, 6.6, 7.2, 7.0],
+  tonality: [5.2, 5.6, 6.2, 6.0],
+};
+const VALUES: Record<Metric, number | null> = { rate: 152, pause: 6, melody: 1.9, volume: 2.5, tonality: null };
+const DAYS = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
+
+function takes(weeks: number): ScoredTake[] {
+  return DAYS.slice(4 - weeks).map((d, i) => ({
+    id: `00000000-0000-4000-8000-00000000000${i}`,
+    kind: i === 0 ? "baseline" : "daily",
+    createdAt: `${d}T13:30:00Z`,
+    scores: METRICS.map((m) => ({ metric: m, score: WEEK_SCORES[m][4 - weeks + i], value: VALUES[m] })),
+  }));
+}
+// Siren takes this week, around the goal.
+const SIRENS: ExerciseTake[] = [
+  { localDate: "2026-12-14", metric: "melody", result: { range_st: 6.5, min_semitones: 10 } },
+  { localDate: "2026-12-15", metric: "melody", result: { range_st: 7.5, min_semitones: 10 } },
+  { localDate: "2026-12-16", metric: "melody", result: { range_st: 8, min_semitones: 10 } },
 ];
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const params = await searchParams;
-  const state = params.state ?? "full";
-  const range = parseRange(params.range);
-  await connection(); // "today" is read at request time
-  const tz = "Asia/Kolkata";
-  const today = localDate(tz);
-
-  const count = state === "empty" ? 0 : state === "few" ? 2 : SCORES.length;
-  // One take every 3 days up to today, so 7 days, 30 days and All differ.
-  const recordings: TakeRow[] = Array.from({ length: count }, (_, i) => {
-    const day = addDays(today, -3 * (count - 1 - i));
-    return { id: `take-${i}`, created_at: `${day}T06:30:00Z`, prompt: PROMPTS[i % PROMPTS.length] };
-  });
-  const scores: ScoreRowLite[] = recordings.flatMap((r, i) =>
-    METRICS.map((metric, m) => ({ recording_id: r.id, metric, score: SCORES[i][m] })),
-  );
-  const takes = buildTakes(recordings, scores, tz);
-  const weekRows: FocusWeek[] =
-    state === "full"
-      ? [
-          { metric: "melody", start_date: addDays(today, -2), baseline_recording_id: "take-8" },
-          { metric: "pause", start_date: addDays(today, -9), baseline_recording_id: "take-6" },
-          { metric: "melody", start_date: addDays(today, -21), baseline_recording_id: "take-2" },
-        ]
-      : state === "few"
-        ? [{ metric: "melody", start_date: addDays(today, -3), baseline_recording_id: "take-0" }]
-        : [];
-  const weeks = focusWeekRows(weekRows, takes, today);
-  const shown = inRange(takes, range, today);
-  const focus = weeks[0]?.day != null ? weeks[0] : null;
-  const done = new Set([addDays(today, -1), addDays(today, -2)]);
+  const state = String((await searchParams).state ?? "full");
+  if (state === "empty") return <DashboardView data={null} />;
+  const early = state === "early";
   return (
     <DashboardView
-      base="/home-preview/dashboard"
-      data={{
-        range,
-        streak: { current: state === "empty" ? 0 : 2, longest: state === "full" ? 6 : 2 },
-        dots: weekDots(today, done),
-        focus,
-        focusPoints: focus ? series(shown, focus.metric) : [],
-        metrics: metricRows(shown),
-        weeks,
-        takes: shown,
-        anyTakes: takes.length > 0,
-      }}
+      data={dashboardData({
+        today: TODAY,
+        tz: TZ,
+        joinedDay: early ? "2026-12-14" : "2026-11-23",
+        focusMetric: "melody",
+        takes: takes(early ? 1 : 4),
+        exercises: early ? SIRENS.slice(0, 2) : SIRENS,
+        tonalityDetail: { reasons: [{ quote: "Claims end on a rise", why: "Your voice went up at the end of a statement." }] },
+      })}
     />
   );
 }

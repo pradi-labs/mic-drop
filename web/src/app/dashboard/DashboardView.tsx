@@ -1,281 +1,200 @@
 import Link from "next/link";
-import { Flame, WeekDots } from "@/app/HomeView";
+import { Eyebrow, Judgement, Measured } from "@/components/ui/Badge";
+import { Banner } from "@/components/ui/Banner";
+import { ButtonLink } from "@/components/ui/Button";
+import { WeeklyChart, type Tone } from "@/components/ui/LineChart";
 import {
-  type FocusWeekRow,
-  type MetricRow,
-  type Point,
-  RANGES,
-  type Range,
-  SCORE_MAX,
-  shortDate,
-  type Take,
-  takeDate,
-} from "@/lib/dashboard/model";
-import { type Dot, WEEK_DAYS } from "@/lib/home/model";
-import { LABEL } from "@/lib/scorecard/model";
+  changeText,
+  FOCUS_LINE,
+  type MetricCard,
+  type Ordered,
+  type OverallWeek,
+  overallLine,
+  STRONG_LINE,
+} from "@/lib/dashboard/weekly";
+import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
+
+// Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, this week's focus, the
+// rest low to high, then Overall. Each card is that metric's weekly average over the last
+// 4 weeks on its own scale; tap a week for its score.
 
 export type DashboardData = {
-  range: Range;
-  streak: { current: number; longest: number };
-  dots: Dot[];
-  focus: FocusWeekRow | null; // the running week
-  focusPoints: Point[]; // the focus metric over the range
-  metrics: MetricRow[];
-  weeks: FocusWeekRow[]; // every focus week, newest first
-  takes: Take[]; // in the range, newest first
-  anyTakes: boolean; // ever, not just in the range
+  summary: string; // "4 weeks · 23 takes · 3 performances"
+  early: boolean; // fewer than 2 weeks: one dot each and a note
+  ordered: Ordered;
+  overall: OverallWeek[];
+  tonalityQuote: string | null; // the newest Tonality reason, quoted
 };
 
-// Design: design/screens/Progress.html, Progress-History.html, Progress-Empty.html (Progress is
-// Dashboard since #59).
-export function DashboardView({ data, base = "/dashboard" }: { data: DashboardData; base?: string }) {
-  if (!data.anyTakes) return <Empty />;
+export function DashboardView({ data }: { data: DashboardData | null }) {
+  if (!data || !data.ordered.focus) return <Empty />;
+  const { ordered, early } = data;
   return (
     <>
-      <RangeTabs range={data.range} base={base} />
-      <StreakTiles {...data.streak} />
-      <WeekDots dots={data.dots} />
-      {data.focus && <FocusCard week={data.focus} points={data.focusPoints} />}
-      <MetricList rows={data.metrics} range={data.range} />
-      {data.weeks.length > 0 && <FocusWeeks weeks={data.weeks} />}
-      <PastTakes takes={data.takes} range={data.range} />
+      <p className="-mt-2.5 pb-[18px] text-[13px] leading-[1.3] text-ink-2">{data.summary}</p>
+      <div className="flex flex-col gap-3">
+        {early && (
+          <Banner tone="info">
+            <p className="text-sm leading-[1.4]">Weekly graphs start filling in after your second week. One dot each for now.</p>
+          </Banner>
+        )}
+        {ordered.strongest && <Card card={ordered.strongest} kind="strongest" early={early} quote={data.tonalityQuote} />}
+        <Card card={ordered.focus!} kind={ordered.focusIsWeakest ? "weakest" : "focus"} early={early} quote={data.tonalityQuote} />
+        {ordered.rest.length > 0 && (
+          <h2 className="px-0.5 pt-2 font-display text-[17px] font-medium leading-[1.2]">
+            {early ? (
+              <>
+                The rest <span className="font-sans text-xs font-normal text-ink-2">· low to high</span>
+              </>
+            ) : (
+              <span className="flex items-baseline justify-between">
+                The rest <span className="font-sans text-xs font-normal text-ink-2">Low to high</span>
+              </span>
+            )}
+          </h2>
+        )}
+        {ordered.rest.map((c) => (
+          <Card key={c.metric} card={c} kind="rest" early={early} quote={data.tonalityQuote} />
+        ))}
+        {!early && <Overall weeks={data.overall} />}
+      </div>
     </>
   );
 }
 
-function RangeTabs({ range, base }: { range: Range; base: string }) {
-  return (
-    <nav aria-label="Time range" className="grid grid-cols-3 rounded-full bg-off/60 p-[3px]">
-      {(Object.keys(RANGES) as Range[]).map((r) => (
-        <Link
-          key={r}
-          href={r === "7d" ? base : `${base}?range=${r}`}
-          replace
-          scroll={false}
-          aria-current={r === range ? "page" : undefined}
-          className={`flex h-9 items-center justify-center rounded-full text-[13px] leading-none ${
-            r === range ? "bg-card font-medium text-ink shadow-[0_1px_2px_rgba(28,26,32,0.08)]" : "text-ink-2"
-          }`}
-        >
-          {RANGES[r]}
-        </Link>
-      ))}
-    </nav>
-  );
-}
+type Kind = "strongest" | "weakest" | "focus" | "rest";
+const fmt = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
-function StreakTiles({ current, longest }: { current: number; longest: number }) {
+function Card({ card, kind, early, quote }: { card: MetricCard; kind: Kind; early: boolean; quote: string | null }) {
+  const { metric } = card;
+  const big = kind !== "rest";
+  const focused = kind === "weakest" || kind === "focus";
+  const judged = metric === "tonality";
+  const tone: Tone = focused ? "coral" : judged ? "violet" : "ink";
+  const value = judged ? (quote ? `“${quote}”` : null) : valueText(metric, card.latestValue);
+  const change = changeText(card.change, card.points.length);
+  const line = kind === "strongest" ? STRONG_LINE[metric] : focused ? FOCUS_LINE[metric] : null;
+  const said = card.points.map((p) => `${p.label} ${fmt(p.value)}`).join(", ");
   return (
-    <div className="grid grid-cols-2 gap-3 pt-5 pb-4">
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs leading-none text-ink-2">Current streak</span>
-        <span className="flex items-center gap-1.5 font-display text-[26px] font-medium leading-none tabular-nums">
-          <Flame />
-          {current}
-        </span>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs leading-none text-ink-2">Longest streak</span>
-        <span className="font-display text-[26px] font-medium leading-none tabular-nums">{longest}</span>
-      </div>
-    </div>
-  );
-}
-
-function OutOf({ from, to }: { from: number | null; to: number | null }) {
-  if (from == null && to == null) return null;
-  return (
-    <span className="tabular-nums">
-      {from != null && to != null && to !== from ? (
-        <>
-          <span className="text-ink-2">{from}</span> → {to}
-        </>
-      ) : (
-        (to ?? from)
-      )}
-    </span>
-  );
-}
-
-function FocusCard({ week, points }: { week: FocusWeekRow; points: Point[] }) {
-  return (
-    <section className="mt-6 flex flex-col gap-2.5 border-t border-line pt-4">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">
-          Focus · {LABEL[week.metric]}
-        </h2>
-        <span className="text-xs leading-none text-ink-2">
-          Day {week.day} of {WEEK_DAYS}
-        </span>
-      </div>
-      {week.start != null && (
-        <p className="font-display text-base font-medium leading-none">
-          <OutOf from={week.start} to={week.end} />
-          <span className="font-sans text-xs font-normal text-ink-2"> / {SCORE_MAX}</span>
-        </p>
-      )}
-      <Chart points={points} label={LABEL[week.metric]} />
-    </section>
-  );
-}
-
-const W = 350;
-const H = 150;
-const TOP = 12;
-const BOTTOM = 126;
-const y = (score: number) => BOTTOM - (score / SCORE_MAX) * (BOTTOM - TOP);
-const xs = (n: number) => (n === 1 ? [W / 2] : Array.from({ length: n }, (_, i) => 10 + (i * (W - 40)) / (n - 1)));
-
-/** The focus metric, one point per take, out of 10. Fewer than 3 points says so. */
-function Chart({ points, label }: { points: Point[]; label: string }) {
-  if (points.length === 0)
-    return <p className="py-6 text-[15px] leading-normal text-ink-2">No {label.toLowerCase()} score in this range yet.</p>;
-  const x = xs(points.length);
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x[i].toFixed(1)} ${y(p.score).toFixed(1)}`).join(" ");
-  const first = points[0].score;
-  const last = points.at(-1)!.score;
-  return (
-    <figure className="flex flex-col gap-1.5">
-      <svg
-        width="100%"
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={`${label} over the last ${points.length} ${points.length === 1 ? "take" : "takes"}, from ${first} to ${last} out of ${SCORE_MAX}`}
-      >
-        {[0, 5, 10].map((g) => (
-          <g key={g}>
-            <line x1="0" y1={y(g)} x2={W} y2={y(g)} className="stroke-line" strokeWidth="1" />
-            <text x={W} y={y(g) - 4} textAnchor="end" fontSize="10" className="fill-ink-2">
-              {g}
-            </text>
-          </g>
-        ))}
-        {points.length > 1 && <path d={path} fill="none" className="stroke-coral" strokeWidth="2" strokeLinejoin="round" />}
-        {points.map((p, i) => {
-          const latest = i === points.length - 1;
-          return (
-            <circle
-              key={i}
-              cx={x[i]}
-              cy={y(p.score)}
-              r={latest ? 5 : 3.5}
-              className={latest ? "fill-coral stroke-coral" : "fill-card stroke-coral"}
-              strokeWidth="1.8"
-            />
-          );
-        })}
-      </svg>
-      <figcaption className="flex justify-between text-[11px] leading-none text-ink-2">
-        <span>{shortDate(points[0].date)}</span>
-        {points.length > 1 && <span>{shortDate(points.at(-1)!.date)}</span>}
-      </figcaption>
-      {points.length < 3 && (
-        <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">
-          {points.length === 1
-            ? "One dot isn’t a line yet. Three takes and your chart wakes up."
-            : "Two dots. One more take and your chart wakes up."}
-        </p>
-      )}
-    </figure>
-  );
-}
-
-function Sparkline({ points, coral }: { points: Point[]; coral: boolean }) {
-  if (points.length < 2) return <span className="w-16" />;
-  // Scaled to the row's own spread (at least 2 points), so a one-point rise is visible.
-  const lo = Math.min(...points.map((p) => p.score));
-  const span = Math.max(2, Math.max(...points.map((p) => p.score)) - lo);
-  const step = 64 / (points.length - 1);
-  const d = points.map((p, i) => `${i ? "L" : "M"}${(i * step).toFixed(1)} ${(19 - ((p.score - lo) / span) * 16).toFixed(1)}`).join(" ");
-  return (
-    <svg width="64" height="22" viewBox="0 0 64 22" aria-hidden="true">
-      <path d={d} fill="none" className={coral ? "stroke-coral" : "stroke-ink"} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function MetricList({ rows, range }: { rows: MetricRow[]; range: Range }) {
-  return (
-    <section className="mt-6" aria-label={`Each metric, ${RANGES[range].toLowerCase()}`}>
-      <h2 className="pb-2 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
-        Out of {SCORE_MAX}, first → latest
-      </h2>
-      {rows.map((r) => (
-        <div key={r.metric} className="flex items-center gap-3 border-t border-line py-3">
-          <div className="flex flex-1 items-center gap-1.5 font-display text-[15px] font-medium leading-[1.2]">
-            {LABEL[r.metric]}
-            {r.best && <Star />}
+    <section
+      aria-label={`${LABEL[metric]}, ${fmt(card.current!)} out of ${SCORE_MAX}`}
+      className={`rounded-2xl border bg-card p-4 ${focused ? "border-coral" : "border-line"}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {kind === "strongest" && <Eyebrow tone="up">Strongest</Eyebrow>}
+          {kind === "weakest" && <Eyebrow tone="coral">Weakest · this week’s focus</Eyebrow>}
+          {kind === "focus" && <Eyebrow tone="coral">This week’s focus</Eyebrow>}
+          <div className="flex items-center gap-2">
+            <h2 className={`font-display font-medium leading-[1.1] ${big ? "text-xl" : "text-[17px]"}`}>{LABEL[metric]}</h2>
+            {kind === "strongest" && <Star />}
+            {judged && <Judgement />}
           </div>
-          <Sparkline points={r.points} coral={false} />
-          <div className="w-16 text-right text-sm font-medium leading-none">
-            {r.latest == null ? <span className="font-normal text-ink-2">–</span> : <OutOf from={r.first} to={r.latest} />}
-          </div>
+          {value && (
+            <p className="tabular text-[13px] leading-[1.3] text-ink-2">
+              {value}
+              {!judged && (
+                <>
+                  {metric === "rate" && kind === "strongest" ? " average" : ""} · <Measured />
+                </>
+              )}
+            </p>
+          )}
         </div>
-      ))}
-    </section>
-  );
-}
-
-function FocusWeeks({ weeks }: { weeks: FocusWeekRow[] }) {
-  const ticks = weeks.filter((w) => w.day == null && w.start != null && w.end != null && w.end > w.start).length;
-  return (
-    <section className="mt-8">
-      <h2 className="pb-3 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Focus weeks</h2>
-      {weeks.map((w) => {
-        const up = w.start != null && w.end != null && w.end > w.start;
-        return (
-          <div key={w.startDate} className="flex items-center justify-between gap-3 border-t border-line py-3 text-sm leading-[1.3]">
-            <span>
-              Week of {shortDate(w.startDate)} · {LABEL[w.metric]}
-            </span>
-            {w.day != null ? (
-              <span className="text-ink-2">In progress</span>
-            ) : (
-              <span className={`flex items-center gap-1 ${up ? "text-up" : "text-ink-2"}`}>
-                {up && <Tick />}
-                {w.start != null || w.end != null ? <OutOf from={w.start} to={w.end} /> : "No takes"}
-              </span>
-            )}
-          </div>
-        );
-      })}
-      {ticks > 0 && (
-        <p className="border-t border-line pt-4 font-voice text-[22px] italic leading-[1.25]">
-          {ticks === 1 ? "One week, one tick. Keep going." : `${words(ticks)} weeks, ${words(ticks).toLowerCase()} ticks. The front row is impressed.`}
-        </p>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span
+            className={`tabular font-display font-medium leading-none ${big ? "text-[28px]" : "text-[22px]"} ${
+              focused ? "text-coral-text" : judged ? "text-violet-text" : ""
+            }`}
+          >
+            {fmt(card.current!)}
+          </span>
+          <span className="text-[11px] leading-none text-ink-2">{card.currentIsThisWeek ? "avg this week" : "avg last week"}</span>
+        </div>
+      </div>
+      <WeeklyChart
+        points={card.points}
+        tone={tone}
+        compact={!big}
+        showRange={!early}
+        label={`${LABEL[metric]} weekly average: ${said}`}
+      />
+      {!early && (line || change) && (
+        <div className="flex items-baseline justify-between gap-3 pt-3">
+          <p className="font-voice text-[17px] italic leading-[1.25]">{line}</p>
+          {change && (
+            <span className={`tabular text-xs font-medium leading-none whitespace-nowrap ${card.change! < 0 ? "text-ink-2" : "text-up"}`}>{change}</span>
+          )}
+        </div>
+      )}
+      {focused && (
+        <div className="pt-3.5">
+          <ButtonLink href="/green-room">Practise in the Green Room</ButtonLink>
+        </div>
       )}
     </section>
   );
 }
 
-const WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-const words = (n: number) => WORDS[n] ?? String(n);
+const BAR_MAX = 109; // px for a 10 (Dash-Full: a 3.2 out of 5 is 70 px)
 
-function PastTakes({ takes, range }: { takes: Take[]; range: Range }) {
+function Overall({ weeks }: { weeks: OverallWeek[] }) {
+  const shown = weeks.filter((w) => w.value != null);
+  if (shown.length < 2) return null;
+  const last = shown.at(-1)!;
+  const prev = shown.at(-2)!;
+  const change = Math.round((last.value! - prev.value!) * 10) / 10;
+  const line = overallLine(weeks);
   return (
-    <section className="mt-8">
-      <h2 className="pb-3 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Past takes</h2>
-      {takes.length === 0 && (
-        <p className="border-t border-line py-3 text-sm text-ink-2">No takes in the last {RANGES[range].toLowerCase()}.</p>
-      )}
-      {takes.map((t) => (
-        <Link
-          key={t.id}
-          href={`/scorecard/${t.id}`}
-          className="flex items-center gap-3 border-t border-line py-3"
-        >
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-sm font-medium leading-[1.3]">{takeDate(t.date)}</span>
-            {t.prompt && <span className="truncate text-[13px] leading-[1.3] text-ink-2">{t.prompt}</span>}
-          </div>
-          {t.weakest && (
-            <span className="shrink-0 text-xs leading-none text-coral-text">
-              Weakest: {LABEL[t.weakest]} {t.scores[t.weakest]}
+    <section aria-label="Overall" className="rounded-2xl border border-line bg-card p-4">
+      <div className="flex items-start justify-between">
+        <div className="flex flex-col gap-1.5">
+          <Eyebrow>Overall</Eyebrow>
+          <h2 className="font-display text-xl font-medium leading-[1.1]">All five, week by week</h2>
+        </div>
+        <div className="flex flex-col items-end gap-1.5">
+          <span className="tabular font-display text-[28px] font-medium leading-none">{fmt(last.value!)}</span>
+          {change !== 0 && (
+            <span className={`text-xs font-medium leading-none ${change > 0 ? "text-up" : "text-ink-2"}`}>
+              {change > 0 ? "up" : "down"} {Math.abs(change)}
             </span>
           )}
-          <Chevron />
-        </Link>
-      ))}
+        </div>
+      </div>
+      <div role="img" aria-label={`Overall score by week: ${shown.map((w) => fmt(w.value!)).join(", ")}`} className="flex h-[150px] items-end gap-3.5 pt-[18px]">
+        {weeks.map((w) => {
+          const newest = w === last;
+          return (
+            <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
+              {w.value != null && <span className={`tabular text-xs font-medium leading-none ${newest ? "" : "text-ink-2"}`}>{fmt(w.value)}</span>}
+              <div
+                className={`w-full max-w-11 rounded-t-lg rounded-b-[3px] ${newest ? "bg-ink" : "bg-off"}`}
+                style={{ height: w.value != null ? Math.round((w.value / SCORE_MAX) * BAR_MAX) : 0 }}
+              />
+              <span className="text-[11px] leading-none text-ink-2">{w.label}</span>
+            </div>
+          );
+        })}
+      </div>
+      {/* That week's Performance: tap it to open its scorecard. */}
+      <div className="flex gap-3.5 pt-1">
+        {weeks.map((w) => (
+          <span key={w.label} className="flex flex-1 justify-center">
+            {w.perf ? (
+              <Link
+                href={`/scorecard/${w.perf.id}`}
+                aria-label={`Week of ${w.label} performance, ${fmt(w.perf.overall)}. Open its scorecard`}
+                className="tabular flex min-h-11 items-center px-1 text-center text-[10.5px] leading-[1.2] text-ink-2 underline decoration-line-strong underline-offset-2"
+              >
+                Perf {fmt(w.perf.overall)}
+              </Link>
+            ) : (
+              <span className="min-h-11" />
+            )}
+          </span>
+        ))}
+      </div>
+      {line && <p className="pt-1 font-voice text-[17px] italic leading-[1.25]">{line}</p>}
     </section>
   );
 }
@@ -285,40 +204,20 @@ function Empty() {
     <section className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col justify-center gap-3">
         <p className="font-voice text-[28px] italic leading-[1.2]">Your progress starts with one take.</p>
-        <p className="text-[15px] leading-normal text-ink-2">
-          Record a take on Stage. Your scores, streak and focus weeks show up here.
-        </p>
+        <p className="text-[15px] leading-normal text-ink-2">Do today’s exercise on Stage. Each metric’s weekly scores show up here.</p>
       </div>
-      <Link
-        href="/"
-        className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium"
-      >
+      <ButtonLink href="/" variant="ghost">
         Go to Stage
-      </Link>
+      </ButtonLink>
     </section>
   );
 }
 
 function Star() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" className="fill-spotlight stroke-[#B88A00]" strokeWidth="1.6" strokeLinejoin="round" aria-label="Most improved">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--color-spotlight)" stroke="#B88A00" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z" />
     </svg>
   );
 }
 
-function Tick() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="stroke-up" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  );
-}
-
-function Chevron() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="shrink-0 stroke-ink-2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  );
-}

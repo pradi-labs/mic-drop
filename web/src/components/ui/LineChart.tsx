@@ -15,9 +15,9 @@ const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
 // ---------- Weekly ----------
 
 const W = 318;
-const H = 86;
 const TOP = 16;
-const BOTTOM = 78;
+// Full cards (Strongest, Weakest) are 86 tall; the rest are compact, 64 (Dash-Full).
+const SIZES = { full: { H: 86, BOTTOM: 78 }, compact: { H: 64, BOTTOM: 56 } };
 const X0 = 8;
 const X1 = 310;
 // The card's own range, a little wider than its points (design: 0.6 below, 0.4 above, out of 5).
@@ -38,12 +38,15 @@ export function WeeklyChart({
   tone = "ink",
   label,
   showRange = true,
+  compact = false,
 }: {
   points: WeekPoint[]; // oldest first
   tone?: Tone;
   label: string; // the chart's summary for screen readers
   showRange?: boolean;
+  compact?: boolean;
 }) {
+  const { H, BOTTOM } = SIZES[compact ? "compact" : "full"];
   const [tapped, setTapped] = useState<number | null>(null);
   if (points.length === 0) return null;
   const [lo, hi] = chartRange(points.map((p) => p.value));
@@ -61,7 +64,7 @@ export function WeeklyChart({
       {showRange && (
         <div className="tabular flex justify-between pt-3 text-[10.5px] leading-none text-ink-2">
           <span>
-            Score {fmt(lo)} to {fmt(hi)}
+            Score {lo.toFixed(1)} to {hi.toFixed(1)}
           </span>
           <span>weekly average</span>
         </div>
@@ -93,8 +96,8 @@ export function WeeklyChart({
               onClick={() => setTapped(tapped === i ? null : i)}
               aria-label={`${points[i].label}, ${fmt(points[i].value)}`}
               aria-pressed={tapped === i}
-              className="absolute top-1.5 flex h-[86px] w-11 -translate-x-1/2 items-start justify-center"
-              style={{ left: `${(px / W) * 100}%` }}
+              className="absolute top-1.5 flex w-11 -translate-x-1/2 items-start justify-center"
+              style={{ left: `${(px / W) * 100}%`, height: H }}
             >
               <span
                 className="absolute rounded-full border-[1.8px]"

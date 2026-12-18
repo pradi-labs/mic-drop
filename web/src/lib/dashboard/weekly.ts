@@ -1,0 +1,177 @@
+// Dashboard v2 (design: Dash-Full, Dash-Early, Dash-Tapped): each metric's weekly average over
+// the last 4 Monday-to-Sunday weeks. A week's points are every scored take's score for the
+// metric (performances and the baseline) plus each exercise take's score for its own metric.
+// Pure functions, so the page, the dev preview and checks share them.
+
+import { addDays, localDate } from "@/lib/home/model";
+import { METRICS, type Metric, SCORE_MAX } from "@/lib/scorecard/model";
+import { type ExerciseResult, exerciseScore, monday } from "@/lib/stage/model";
+import { shortDate } from "./model";
+
+export const WEEKS_SHOWN = 4;
+
+export type ScoredTake = {
+  id: string;
+  kind: string; // "baseline" or "daily" (a Performance until it has its own kind)
+  createdAt: string; // ISO
+  scores: { metric: Metric; score: number | null; value: number | null }[];
+};
+export type ExerciseTake = { localDate: string; metric: Metric; result: ExerciseResult };
+
+export type Week = { monday: string; label: string };
+export type MetricCard = {
+  metric: Metric;
+  points: { label: string; value: number }[]; // weeks with data, oldest first
+  current: number | null; // the newest week's average
+  currentIsThisWeek: boolean;
+  change: number | null; // newest minus oldest weekly average
+  latestValue: number | null; // the newest take's measured value
+};
+export type OverallWeek = { label: string; value: number | null; perf: { id: string; overall: number } | null };
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** The last WEEKS_SHOWN Mondays up to this week, oldest first, from the week of the first take. */
+export function weeksShown(today: string, firstDay: string | null): Week[] {
+  const now = monday(today);
+  const first = firstDay ? monday(firstDay) : now;
+  const out: Week[] = [];
+  for (let i = WEEKS_SHOWN - 1; i >= 0; i--) {
+    const m = addDays(now, -7 * i);
+    if (m >= first) out.push({ monday: m, label: shortDate(m) });
+  }
+  return out;
+}
+
+/** Every point per metric per week. */
+function pointsByWeek(takes: ScoredTake[], exercises: ExerciseTake[], tz: string | null | undefined) {
+  const at = new Map<string, number[]>(); // `${monday}|${metric}`
+  const add = (day: string, metric: Metric, v: number) => {
+    const k = `${monday(day)}|${metric}`;
+    at.set(k, [...(at.get(k) ?? []), v]);
+  };
+  for (const t of takes) {
+    const day = localDate(tz, new Date(t.createdAt));
+    for (const s of t.scores) if (s.score != null) add(day, s.metric, s.score);
+  }
+  for (const e of exercises) {
+    const v = exerciseScore(e.result);
+    if (v != null) add(e.localDate, e.metric, v);
+  }
+  return at;
+}
+
+export function metricCards(
+  takes: ScoredTake[],
+  exercises: ExerciseTake[],
+  weeks: Week[],
+  today: string,
+  tz: string | null | undefined,
+): MetricCard[] {
+  const at = pointsByWeek(takes, exercises, tz);
+  const newestFirst = [...takes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return METRICS.map((metric) => {
+    const points = weeks
+      .map((w) => ({ w, avg: mean(at.get(`${w.monday}|${metric}`) ?? []) }))
+      .filter((p): p is { w: Week; avg: number } => p.avg != null)
+      .map((p) => ({ label: p.w.label, value: round1(p.avg), monday: p.w.monday }));
+    const last = points.at(-1);
+    return {
+      metric,
+      points: points.map(({ label, value }) => ({ label, value })),
+      current: last?.value ?? null,
+      currentIsThisWeek: last?.monday === monday(today),
+      change: points.length >= 2 ? round1(last!.value - points[0].value) : null,
+      latestValue: newestFirst.flatMap((t) => t.scores.filter((s) => s.metric === metric && s.value != null))[0]?.value ?? null,
+    };
+  });
+}
+
+export type Ordered = {
+  strongest: MetricCard | null;
+  focus: MetricCard | null;
+  focusIsWeakest: boolean;
+  rest: MetricCard[]; // low to high
+};
+
+/**
+ * The focus card is this week's focus (else the lowest). Strongest is the highest of the others.
+ * The rest go low to high. Cards with no points yet are left out.
+ */
+export function orderCards(cards: MetricCard[], focusMetric: Metric | null): Ordered {
+  const scored = cards.filter((c) => c.current != null).sort((a, b) => a.current! - b.current!);
+  if (!scored.length) return { strongest: null, focus: null, focusIsWeakest: false, rest: [] };
+  const focus = scored.find((c) => c.metric === focusMetric) ?? scored[0];
+  const others = scored.filter((c) => c !== focus);
+  const strongest = others.length ? others[others.length - 1] : null;
+  return {
+    strongest,
+    focus,
+    focusIsWeakest: focus === scored[0],
+    rest: others.filter((c) => c !== strongest),
+  };
+}
+
+/** Per week: the average of the five metrics' weekly averages, and that week's Performance. */
+export function overallWeeks(cards: MetricCard[], weeks: Week[], takes: ScoredTake[], tz: string | null | undefined): OverallWeek[] {
+  return weeks.map((w) => {
+    const vals = cards.map((c) => c.points.find((p) => p.label === w.label)?.value).filter((v): v is number => v != null);
+    const sets = takes
+      .filter((t) => t.kind !== "baseline" && monday(localDate(tz, new Date(t.createdAt))) === w.monday)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const perf = sets[0];
+    const perfScores = perf?.scores.map((s) => s.score).filter((v): v is number => v != null) ?? [];
+    return {
+      label: w.label,
+      value: vals.length ? round1(mean(vals)!) : null,
+      perf: perf && perfScores.length ? { id: perf.id, overall: round1(mean(perfScores)!) } : null,
+    };
+  });
+}
+
+const WORDS = ["", "One", "Two", "Three", "Four"];
+
+/** The serif line under the Overall bars. */
+export function overallLine(weeks: OverallWeek[]): string | null {
+  const v = weeks.map((w) => w.value).filter((x): x is number => x != null);
+  if (v.length < 2) return null;
+  const rising = v.every((x, i) => i === 0 || x >= v[i - 1]) && v.at(-1)! > v[0];
+  if (rising) return `${WORDS[v.length]} weeks, ${WORDS[v.length].toLowerCase()} steps up. The front row noticed.`;
+  if (v.at(-1)! > v[0]) return "Up overall, with a wobble. Keep showing up.";
+  if (v.at(-1)! === v[0]) return "Holding steady. Pick one thing and push it.";
+  return "A dip this week. The next performance is yours.";
+}
+
+/** "up 0.9 in 4 weeks", "down 0.2 in 2 weeks", "steady over 3 weeks". */
+export function changeText(change: number | null, weeks: number): string | null {
+  if (change == null) return null;
+  const span = `${weeks} weeks`;
+  if (change === 0) return `steady over ${span}`;
+  return `${change > 0 ? "up" : "down"} ${Math.abs(change)} in ${span}`;
+}
+
+/** "4 weeks · 23 takes · 3 performances", or "Week 1 · 3 takes so far". */
+export function summaryLine(weeksWithData: number, week: number, takes: number, performances: number): string {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  if (weeksWithData < 2) return `Week ${week} · ${n(takes, "take", "takes")} so far`;
+  return `${weeksWithData} weeks · ${n(takes, "take", "takes")} · ${n(performances, "performance", "performances")}`;
+}
+
+// The serif lines on Strongest and Weakest (the number always sits beside them).
+export const STRONG_LINE: Record<Metric, string> = {
+  rate: "Your pace is pro. Leave it alone.",
+  pause: "Your silences are doing the work.",
+  melody: "Your voice goes places. Keep it moving.",
+  volume: "Every ending lands. The back row hears it.",
+  tonality: "Your voice matches your words.",
+};
+export const FOCUS_LINE: Record<Metric, string> = {
+  rate: "Still finding your cruising speed.",
+  pause: "The ums are still winning. Swap them.",
+  melody: "Still a bit Monday. Siren on.",
+  volume: "Endings still fade. Land them.",
+  tonality: "Voice and words, not quite in step.",
+};
+
+export { SCORE_MAX };
