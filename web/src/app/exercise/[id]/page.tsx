@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseRow } from "@/lib/exercise/model";
-import { ExerciseScreen, type Prompt } from "./ExerciseScreen";
+import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
+import { localDate } from "@/lib/home/model";
 import { GameExercise } from "./GameExercise";
 
 // An exercise (#43): steps, record, check, pass or fail. Plan 1.5, 2.2 Exercise.
@@ -36,13 +37,28 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} />;
   }
 
+  // Today so far: takes of this exercise, any pass, and the streak (for "Day 6" and "try 2 of 3").
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub ?? "";
+  const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
+  const day = localDate(profile?.timezone);
+  const [{ data: takes }, { data: streak }] = await Promise.all([
+    supabase.from("exercise_sessions").select("passed").eq("user_id", userId).eq("exercise_id", exercise.id).eq("local_date", day),
+    supabase.from("streaks").select("current_streak").eq("user_id", userId).maybeSingle(),
+  ]);
+  const today: Today = {
+    triesUsed: takes?.length ?? 0,
+    streak: streak?.current_streak ?? 0,
+    doneToday: (takes ?? []).some((t) => t.passed),
+  };
+
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
   let prompt: Prompt | null = null;
   if (!exercise.script && exercise.check_type !== "pitch_range") {
     const { data: prompts } = await supabase.from("prompts").select("id, text");
     prompt = pickOne(prompts ?? []) ?? { id: "", text: "Tell me about yourself." };
   }
-  return <ExerciseScreen exercise={exercise} prompt={prompt} />;
+  return <ExerciseScreen exercise={exercise} prompt={prompt} today={today} />;
 }
 
 // After the cookie read, so it isn't baked into a prerender.

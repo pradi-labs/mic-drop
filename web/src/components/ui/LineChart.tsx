@@ -67,7 +67,7 @@ export function WeeklyChart({
         </div>
       )}
       <div className="relative pt-1.5">
-        <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+        <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label} className="mb-1">
           {[0, 1, 2, 3, 4].map((k) => {
             const gy = BOTTOM - ((BOTTOM - TOP) * k) / 4;
             return <line key={k} x1="0" y1={gy} x2={W} y2={gy} stroke="var(--color-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />;
@@ -145,7 +145,7 @@ export function DayChart({ days, tone = "coral", label }: { days: (number | null
   const stroke = STROKE[tone];
   return (
     <div className="flex flex-col">
-      <svg width="100%" height={DH} viewBox={`0 0 ${DW} ${DH}`} preserveAspectRatio="none" role="img" aria-label={label}>
+      <svg width="100%" height={DH} viewBox={`0 0 ${DW} ${DH}`} preserveAspectRatio="none" role="img" aria-label={label} className="mb-1">
         {[2, 4, 6, 8, 10].map((v) => (
           <line key={v} x1="0" y1={y(v)} x2={DW} y2={y(v)} stroke="var(--color-line)" vectorEffect="non-scaling-stroke" />
         ))}
@@ -166,7 +166,7 @@ export function DayChart({ days, tone = "coral", label }: { days: (number | null
               className={`absolute -translate-x-1/2 rounded-full ${future ? "bg-off" : "border-[1.8px]"}`}
               style={{
                 left: `${(x(i) / DW) * 100}%`,
-                top: top - DH - size / 2,
+                top: top - DH - 4 - size / 2,
                 width: size,
                 height: size,
                 ...(future ? {} : { borderColor: stroke, background: filled ? stroke : "var(--color-card)" }),

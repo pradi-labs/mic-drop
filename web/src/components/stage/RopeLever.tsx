@@ -1,0 +1,78 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+
+// The rope lever (design v2): a gold rope from the top edge with a tassel and the vertical
+// label "Pull · performance". A real button: tap it, press Enter or Space, or drag it down.
+// Once this week's performance is done it turns grey, reads "Done this week" and is disabled
+// until Monday. The rope follows your finger while dragging; under reduced motion it doesn't.
+
+const PULL_PX = 40; // a drag this far down starts the Performance
+const MAX_PX = 70;
+
+export function RopeLever({ done, href = "/performance" }: { done: boolean; href?: string }) {
+  const router = useRouter();
+  const [pull, setPull] = useState(0);
+  const drag = useRef<{ y: number; moved: boolean } | null>(null);
+
+  function go() {
+    if (!done) router.push(href);
+  }
+
+  const light = done ? "#B9B4BE" : "var(--gold)";
+  const dark = done ? "#8A8590" : "var(--gold-dark)";
+
+  return (
+    <button
+      type="button"
+      disabled={done}
+      aria-label={done ? "Performance done · next on Monday" : "Pull for this week’s performance"}
+      onClick={() => {
+        // A drag already decided on pointer up; a tap or the keyboard lands here.
+        if (drag.current?.moved) return;
+        go();
+      }}
+      onPointerDown={(e) => {
+        if (done) return;
+        drag.current = { y: e.clientY, moved: false };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (!drag.current) return;
+        const dy = Math.max(0, Math.min(MAX_PX, e.clientY - drag.current.y));
+        if (dy > 6) drag.current.moved = true;
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPull(dy);
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        if (d?.moved && e.clientY - d.y >= PULL_PX) go();
+        setPull(0);
+        // Let the click that follows see `moved`, then forget the drag.
+        setTimeout(() => (drag.current = null), 0);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setPull(0);
+      }}
+      className="absolute top-0 right-1.5 z-10 flex h-[280px] w-11 touch-none flex-col items-center disabled:cursor-default"
+      style={{ transform: `translateY(${pull}px)`, transition: pull ? "none" : "transform var(--dur) var(--ease)" }}
+    >
+      <span
+        aria-hidden="true"
+        className="w-[3px] rounded-[2px]"
+        style={{ height: 220, background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)` }}
+      />
+      <span
+        aria-hidden="true"
+        className="-mt-0.5 flex h-[30px] w-[22px] items-end justify-center rounded-t-[11px] rounded-b-md"
+        style={{ background: `linear-gradient(180deg, ${light}, ${dark})` }}
+      >
+        <span className="-mb-2.5 h-3 w-3.5" style={{ background: `repeating-linear-gradient(90deg, ${light} 0 2px, transparent 2px 3px)` }} />
+      </span>
+      <span aria-hidden="true" className="mt-[18px] text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-ink-2 [writing-mode:vertical-rl]">
+        {done ? "Done this week" : "Pull · performance"}
+      </span>
+    </button>
+  );
+}
