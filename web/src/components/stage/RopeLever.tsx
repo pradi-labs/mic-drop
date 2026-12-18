@@ -11,13 +11,27 @@ import { useRef, useState } from "react";
 const PULL_PX = 40; // a drag this far down starts the Performance
 const MAX_PX = 70;
 
-export function RopeLever({ done, href = "/performance" }: { done: boolean; href?: string }) {
+export function RopeLever({
+  done,
+  href = "/performance",
+  onPull,
+  stretch = 0,
+}: {
+  done: boolean;
+  href?: string;
+  // Instead of navigating: Stage plays the closing curtains first (PerformanceRope).
+  onPull?: () => void;
+  // 0..1 while the curtains close: the rope pulls further down and fades behind them.
+  stretch?: number;
+}) {
   const router = useRouter();
   const [pull, setPull] = useState(0);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
 
   function go() {
-    if (!done) router.push(href);
+    if (done) return;
+    if (onPull) onPull();
+    else router.push(href);
   }
 
   const light = done ? "#B9B4BE" : "var(--gold)";
@@ -55,13 +69,17 @@ export function RopeLever({ done, href = "/performance" }: { done: boolean; href
         drag.current = null;
         setPull(0);
       }}
-      className="absolute top-0 right-1.5 z-10 flex h-[280px] w-11 touch-none flex-col items-center disabled:cursor-default"
-      style={{ transform: `translateY(${pull}px)`, transition: pull ? "none" : "transform var(--dur) var(--ease)" }}
+      className="absolute top-0 right-1.5 z-30 flex h-[280px] w-11 touch-none flex-col items-center disabled:cursor-default"
+      style={{
+        transform: `translateY(${pull}px)`,
+        transition: pull ? "none" : "transform var(--dur) var(--ease)",
+        opacity: stretch > 0.7 ? 1 - (stretch - 0.7) / 0.3 : 1,
+      }}
     >
       <span
         aria-hidden="true"
         className="w-[3px] rounded-[2px]"
-        style={{ height: 220, background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)` }}
+        style={{ height: 220 + stretch * 190, background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)` }}
       />
       <span
         aria-hidden="true"

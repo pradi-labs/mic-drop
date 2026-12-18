@@ -30,8 +30,8 @@ export function RefreshUntilDone() {
   if (gaveUp) {
     return (
       <Failed
-        failure={{ ...SLOW, retry: false, rerecord: false, body: "This one has been scoring for over two minutes, so something got stuck. Your recording is safe on this phone. Tap Retry on Home to send it again." }}
-        actions={<HomeLink label="Retry from Home" />}
+        failure={{ ...SLOW, retry: false, rerecord: false, body: "This one has been scoring for over two minutes, so something got stuck. Your recording is safe on this phone. Take it again on stage, or check back later." }}
+        actions={<HomeLink label="Back to Stage" />}
       />
     );
   }

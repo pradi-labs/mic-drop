@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Backdrop } from "@/components/stage/Backdrop";
 import { FloorStrip } from "@/components/stage/FloorStrip";
-import { RopeLever } from "@/components/stage/RopeLever";
+import { PerformanceRope } from "@/components/stage/PerformanceRope";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { DayChart } from "@/components/ui/LineChart";
@@ -38,7 +38,7 @@ export function StageView({ data }: { data: StageData }) {
     <main className="relative flex flex-1 flex-col overflow-hidden">
       <Backdrop />
       <h1 className="sr-only">Stage</h1>
-      <RopeLever done={data.performanceDone} />
+      <PerformanceRope done={data.performanceDone} />
       <div className="relative flex flex-1 flex-col gap-3.5 pt-16 pr-[54px] pb-6 pl-5">
         <QuoteLine quote={data.quote} />
         <div className="h-1" />

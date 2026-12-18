@@ -42,9 +42,13 @@ export type ScorecardData = {
   transcript?: Transcript | null; // analyses.transcript
   // The app's exercise per metric (#58), for "Fix it". Missing (the dev preview): the Day 5 five.
   fixes?: Partial<Record<Metric, Exercise>>;
+  // "Week 3 performance", "Your baseline". Missing: "Your take".
+  title?: string;
+  // Where Re-record goes: the Performance for a set, the record screen for a baseline.
+  redoHref?: string;
 };
 
-export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes }: ScorecardData) {
+export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes, title = "Your take", redoHref = "/record" }: ScorecardData) {
   const date = new Date(recordedAt).toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -55,9 +59,6 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
   if (features?.too_short) return <TooShort date={date} />;
   // Done, but nothing saved: takes analysed before results were saved (#22, 15 Dec).
   if (rows.length === 0) return <NoScores date={date} />;
-
-  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const isToday = day(new Date(recordedAt)) === day(new Date());
 
   const byMetric = new Map(rows.map((r) => [r.metric, r]));
   const weakest = weakestMetric(rows, features);
@@ -71,10 +72,10 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
 
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
-      <TopBar date={date} />
+      <TopBar date={date} redoHref={redoHref} />
 
       <div className="flex items-end justify-between gap-3 pt-3 pb-4">
-        <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">{isToday ? "Today’s take" : "Your take"}</h1>
+        <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">{title}</h1>
         {total != null && (
           <p className="flex items-baseline gap-1.5" aria-label={`Overall ${total} out of ${SCORE_MAX}`}>
             <span className="tabular font-display text-[22px] font-medium leading-none">{total}</span>
@@ -148,16 +149,16 @@ function PitchToggle({ track, label }: { track: (number | null)[]; label: string
   );
 }
 
-function TopBar({ date }: { date: string }) {
+function TopBar({ date, redoHref = "/record" }: { date: string; redoHref?: string }) {
   return (
     <div className="-mx-2.5 flex items-center justify-between gap-2">
-      <Link href="/" aria-label="Back to home" className="flex size-11 items-center justify-center rounded-full">
+      <Link href="/" aria-label="Back to Stage" className="flex size-11 items-center justify-center rounded-full">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M15 18l-6-6 6-6" />
         </svg>
       </Link>
       <p className="text-[13px] text-ink-2">{date}</p>
-      <Link href="/record" className="flex h-11 items-center px-2.5 text-[13px] text-ink-2 underline underline-offset-[3px]">
+      <Link href={redoHref} className="flex h-11 items-center px-2.5 text-[13px] text-ink-2 underline underline-offset-[3px]">
         Re-record
       </Link>
     </div>
