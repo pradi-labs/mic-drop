@@ -1,5 +1,6 @@
 "use client";
 
+import { LevelMeter } from "@/components/ui/LevelMeter";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MicIcon } from "@/components/MicIcon";
@@ -197,24 +198,6 @@ function Timer({ elapsed, active }: { elapsed: number; active: boolean }) {
   );
 }
 
-// Full-width band, 160 px tall, so a live pitch line can replace it later (ui-spec).
-export function LevelMeter({ levels, live }: { levels: number[]; live: boolean }) {
-  return (
-    <div
-      className="flex h-[160px] items-center gap-[3px]"
-      role="img"
-      aria-label={live ? "Live level meter" : "Level meter, silent"}
-    >
-      {levels.map((l, i) => (
-        <span
-          key={i}
-          className={`flex-1 rounded-[2px] ${live ? "bg-ink" : "bg-off"}`}
-          style={{ height: live ? `${Math.max(4, Math.round(l * 150))}px` : "4px" }}
-        />
-      ))}
-    </div>
-  );
-}
 
 function TooShortSheet({
   elapsed,
@@ -436,3 +419,6 @@ function ShuffleIcon() {
     </svg>
   );
 }
+
+// Exercise and Emotion range screens import it from here.
+export { LevelMeter };

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Judgement, Measured } from "@/components/ui/Badge";
+import { ScoreBars } from "@/components/ui/ScoreBars";
 import type { ReactNode } from "react";
 import {
   checkBanners,
@@ -178,67 +180,7 @@ function Banner({ title, body, children }: { title: string; body?: string; child
 }
 
 function Basis({ judgement = false }: { judgement?: boolean }) {
-  if (judgement) {
-    return (
-      <span
-        title="An AI listened and judged this one. It can vary a little between takes."
-        className="inline-flex items-center gap-[5px] rounded-full border border-violet px-2 py-[5px] text-[10.5px] font-medium uppercase leading-none tracking-[0.07em] text-violet-text"
-      >
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3a6 6 0 0 0-3 11.2V17h6v-2.8A6 6 0 0 0 12 3zM9 21h6" />
-        </svg>
-        Judgement
-      </span>
-    );
-  }
-  return (
-    <span
-      title="Calculated from your audio. The same take always gets the same number."
-      className="text-[10.5px] font-medium uppercase leading-none tracking-[0.07em] text-ink-2"
-    >
-      Measured
-    </span>
-  );
-}
-
-// Five rising bars, always with the number (design: "Score bars instead of score dots"). Out of
-// 10 since #62, each bar is 2 points and an odd score half-fills the next one, so the design
-// keeps its five bars (ten would be too many). They fill bottom up, 80 ms apart, when the
-// scorecard appears; static under reduced motion.
-export function ScoreBars({
-  score,
-  tone = "ink",
-  label,
-  outOf = false,
-}: {
-  score: number;
-  tone?: "ink" | "coral" | "violet";
-  label: string;
-  outOf?: boolean;
-}) {
-  const on = { ink: "bg-ink", coral: "bg-coral", violet: "bg-violet" }[tone];
-  const text = { ink: "text-ink", coral: "text-coral-text", violet: "text-violet-text" }[tone];
-  return (
-    <div className="flex items-end gap-2" role="img" aria-label={`${label}, ${score} out of ${SCORE_MAX}`}>
-      <div className="flex items-end gap-[3px]" aria-hidden="true">
-        {[6, 9, 12, 15, 18].map((h, i) => {
-          const fill = Math.min(1, Math.max(0, (score - i * 2) / 2)); // 1, 0.5 or 0
-          return (
-            <span
-              key={h}
-              style={{ height: h, animationDelay: `calc(var(--stagger-score) * ${i})` }}
-              className="score-bar relative w-1 overflow-hidden rounded-[2px] bg-off"
-            >
-              {fill > 0 && <span className={`absolute inset-x-0 bottom-0 ${on}`} style={{ height: `${fill * 100}%` }} />}
-            </span>
-          );
-        })}
-      </div>
-      <span className={`tabular text-[13px] font-medium leading-none ${text}`} aria-hidden="true">
-        {outOf ? `${score} / ${SCORE_MAX}` : score}
-      </span>
-    </div>
-  );
+  return judgement ? <Judgement /> : <Measured />;
 }
 
 function MetricRow({
