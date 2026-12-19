@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { PerformanceScreen, type PerfPreview } from "@/app/performance/PerformanceScreen";
 
-// Development only: the Performance with sample data (Aditya, week 3).
+// Development and Vercel previews only (lib/previews.ts): the Performance with sample data (Aditya, week 3).
 // /home-preview/performance?phase=play (default: the whole sequence) | closed | ready | live | bow | short
 export default function Preview(props: PageProps<"/home-preview/performance">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <Suspense fallback={<main className="min-h-dvh" />}>
       <WithPhase searchParams={props.searchParams} />

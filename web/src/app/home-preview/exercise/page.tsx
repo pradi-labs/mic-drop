@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
 import { ResultPreview } from "./ResultPreview";
 
-// Development only: the exercise screen (#43) with example rows.
+// Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
 // /home-preview/exercise?ex=r1|p1|m1&state=intro (default; tap to record for real) | steps (the intro
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
 const ROWS: Record<string, ExerciseRow> = {
@@ -54,7 +55,7 @@ const ROWS: Record<string, ExerciseRow> = {
 };
 
 export default function Preview(props: PageProps<"/home-preview/exercise">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <Suspense fallback={<main className="min-h-dvh" />}>
       <WithState searchParams={props.searchParams} />

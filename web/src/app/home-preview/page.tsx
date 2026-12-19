@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
 import { quoteFor } from "@/lib/stage/model";
 
-// Development only: Stage with sample data (Aditya, Melody focus week, day 3).
+// Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus week, day 3).
 // /home-preview?state=today (default) | quote | done | perfdone | new
 export default function Preview(props: PageProps<"/">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <>
       <Suspense fallback={<main className="flex-1" />}>
