@@ -1,6 +1,7 @@
 "use client";
 
 import { LevelMeter } from "@/components/ui/LevelMeter";
+import { OnboardingProgress } from "@/components/OnboardingProgress";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MicIcon } from "@/components/MicIcon";
@@ -30,7 +31,9 @@ const button =
 const primary = `${button} border-ink bg-ink text-white`;
 const ghost = `${button} border-line-strong bg-card text-ink`;
 
-export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
+// `baseline`: the last onboarding step (Onb-5). The take is sent as the baseline, which picks
+// the first focus week.
+export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[]; baseline?: boolean }) {
   const rec = useRecorder();
   const [promptIndex, setPromptIndex] = useState(0);
   const [confirmShort, setConfirmShort] = useState(false);
@@ -55,6 +58,7 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
       <Stopped
         key={rec.take.id}
         take={rec.take}
+        baseline={baseline}
         onRerecord={() => {
           // A take you re-record over was never scored: don't keep it on the device.
           void deleteRecording(rec.take!.id);
@@ -66,9 +70,14 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
 
   return (
     <main className="relative flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+      {baseline && (
+        <div className="pb-2">
+          <OnboardingProgress step={5} />
+        </div>
+      )}
       <header className="-mx-2.5 flex items-center justify-between gap-2">
         <BackLink />
-        <Timer elapsed={rec.elapsed} active={recording || rec.status === "starting"} />
+        <Timer elapsed={rec.elapsed} active={recording || rec.status === "starting"} aim={baseline ? "Aim for about 2 min" : undefined} />
       </header>
 
       {recording && (
@@ -80,7 +89,7 @@ export function RecordScreen({ prompts }: { prompts: Prompt[] }) {
 
       <section className="flex flex-col gap-3 pt-5">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
-          Your prompt
+          {baseline ? "Your first take · just talk, no prep" : "Your prompt"}
         </p>
         <p className="font-display text-[26px] font-medium leading-[1.25]" aria-live="polite">
           {prompt.text}
@@ -170,8 +179,8 @@ export function BackLink() {
   );
 }
 
-function Timer({ elapsed, active }: { elapsed: number; active: boolean }) {
-  let label = "Aim for 60 to 120 s";
+function Timer({ elapsed, active, aim = "Aim for 60 to 120 s" }: { elapsed: number; active: boolean; aim?: string }) {
+  let label = aim;
   let tone = "text-ink-2";
   if (active && elapsed >= TARGET_MAX_SECONDS) {
     label = "Wrap it up";
@@ -180,7 +189,7 @@ function Timer({ elapsed, active }: { elapsed: number; active: boolean }) {
     label = "In range · 60 to 120 s";
     tone = "text-ink";
   } else if (active && elapsed >= 1) {
-    label = elapsed < MIN_SECONDS ? "Under the minimum" : "Aim for 60 to 120 s";
+    label = elapsed < MIN_SECONDS ? "Under the minimum" : aim;
   }
   return (
     <div className="flex min-w-11 flex-col items-end gap-0.5 pr-2.5">
@@ -241,9 +250,11 @@ function TooShortSheet({
 
 function Stopped({
   take,
+  baseline,
   onRerecord,
 }: {
   take: Take;
+  baseline: boolean;
   onRerecord: () => void;
 }) {
   const d = take.durationS;
@@ -256,7 +267,7 @@ function Stopped({
         ? "over 2 min"
         : "in range";
   const saved = useSavedOnDevice(take);
-  const submit = useSubmit(take, saved.state === "saved");
+  const submit = useSubmit(take, saved.state === "saved", baseline ? "baseline" : undefined);
 
   if (submit.phase === "uploading" || submit.phase === "analysing" || submit.phase === "done") {
     return <Waiting phase={submit.phase} onCancel={submit.cancel} />;

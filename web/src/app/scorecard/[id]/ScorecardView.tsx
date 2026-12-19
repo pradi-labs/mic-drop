@@ -46,9 +46,11 @@ export type ScorecardData = {
   title?: string;
   // Where Re-record goes: the Performance for a set, the record screen for a baseline.
   redoHref?: string;
+  // The very first take (onboarding's baseline): Scorecard-First / Onb-6b.
+  first?: boolean;
 };
 
-export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes, title = "Your take", redoHref = "/record" }: ScorecardData) {
+export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes, title = "Your take", redoHref = "/record", first = false }: ScorecardData) {
   const date = new Date(recordedAt).toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -69,6 +71,55 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
   const melody = byMetric.get("melody");
   const hasPitch = (pitchTrack?.some((v) => v != null) ?? false) && melody?.score != null;
   const pitchLabel = `Pitch line: ${valueText("melody", melody?.value ?? null) ?? "how your pitch moved"} around your usual pitch`;
+
+  if (first && weakest) {
+    const offered = fixes?.[weakest];
+    return (
+      <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+        <div className="-mx-2.5 flex items-center justify-between gap-2">
+          <Link href="/" aria-label="Close" className="flex size-11 items-center justify-center rounded-full">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </Link>
+          <p className="text-center text-[13px] leading-[1.2] text-ink-2">{date} · your first take</p>
+          <span className="min-w-11" />
+        </div>
+        <section aria-label="Your focus this week" className="-mx-1 mt-4 mb-2 flex flex-col gap-3 rounded-2xl border border-coral bg-card px-[18px] py-5">
+          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">Your focus this week</p>
+          <h1 className="font-display text-[40px] font-medium leading-none tracking-[-0.02em]">{LABEL[weakest]}</h1>
+          <p className="text-[15px] leading-normal text-ink-2">
+            {firstWhy(weakest, byMetric.get(weakest)?.value ?? null)} One exercise a day for 7 days, then we re-test.
+          </p>
+          <p className="font-voice text-xl italic leading-[1.25]">Everyone starts somewhere. Yours is right here.</p>
+          <Link
+            href={`/exercise/${offered?.id ?? FIX[weakest].id}`}
+            className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink"
+          >
+            Start your first exercise
+          </Link>
+        </section>
+        <div className="flex items-baseline justify-between pt-4 pb-2">
+          <h2 className="font-display text-lg font-medium leading-none">Your starting point</h2>
+          {total != null && (
+            <p className="tabular font-display text-lg font-medium leading-none" aria-label={`Overall ${total} out of ${SCORE_MAX}`}>
+              {total} <span className="font-sans text-xs font-normal text-ink-2">/ {SCORE_MAX} overall</span>
+            </p>
+          )}
+        </div>
+        <section aria-label="Scores" className="flex flex-col">
+          {METRICS.map((m) => (
+            <MetricRow key={m} metric={m} row={byMetric.get(m)} readOnly={readOnly} hairline faded={false} extra={null} />
+          ))}
+        </section>
+        <WordsSection
+          transcript={transcript ?? null}
+          wordChoice={(features?.word_choice ?? null) as WordChoice | null}
+          pauseAfter={[...pausesAfter(byMetric.get("pause")?.detail)]}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
@@ -147,6 +198,23 @@ function PitchToggle({ track, label }: { track: (number | null)[]; label: string
       <PitchLine track={track} tone="ink" label={label} />
     </details>
   );
+}
+
+/** Why this is the focus, number included (Onb-6b): "Your pitch barely moved: 1.9 semitones of variation." */
+function firstWhy(metric: Metric, value: number | null): string {
+  const v = valueText(metric, value);
+  switch (metric) {
+    case "rate":
+      return v ? `Your pace needs a steadier gear: ${v}.` : "Your pace needs a steadier gear.";
+    case "pause":
+      return v ? `The fillers crept in: ${v}.` : "The fillers crept in.";
+    case "melody":
+      return v ? `Your pitch barely moved: ${v}.` : "Your pitch barely moved.";
+    case "volume":
+      return v ? `Your endings fade out: ${v}.` : "Your endings fade out.";
+    case "tonality":
+      return "Your voice and your words didn’t quite match.";
+  }
 }
 
 function TopBar({ date, redoHref = "/record" }: { date: string; redoHref?: string }) {

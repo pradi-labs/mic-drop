@@ -64,6 +64,7 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       fixes={fixes}
       title={isSet ? `Week ${week} performance` : "Your baseline"}
       redoHref={isSet ? "/performance" : "/record"}
+      first={!isSet && previousOverall == null}
     />
   );
 }

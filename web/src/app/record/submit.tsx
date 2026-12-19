@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getDevice } from "@/lib/device/store";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
-import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
+import { type Kind, SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
 import type { Take } from "@/lib/recorder/take";
 
 // Analyse, shared by the Record screen and the Performance.
@@ -26,7 +26,7 @@ export type Submit = {
  * Cancel stops waiting; the take stays on the phone and the server may still finish, in which
  * case Home links to the scorecard.
  */
-export function useSubmit(take: Take, savedOnDevice: boolean): Submit {
+export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind): Submit {
   const router = useRouter();
   const [phase, setPhase] = useState<SubmitPhase>("idle");
   const [message, setMessage] = useState("");
@@ -43,7 +43,7 @@ export function useSubmit(take: Take, savedOnDevice: boolean): Submit {
       if (!uploaded.current) {
         setPhase("uploading");
         const device = await getDevice();
-        await uploadTake(take, { device, savedOnDevice });
+        await uploadTake(take, { kind, device, savedOnDevice });
         uploaded.current = true;
       }
       setPhase("analysing");

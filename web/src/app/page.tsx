@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { StageView, type StageData } from "./StageView";
 import { inAppExercises } from "@/lib/exercise/inApp";
@@ -52,7 +53,16 @@ async function Today() {
 
   const week = (focusRes.data as FocusWeek | null) ?? null;
   data.performanceDone = (perfRes.count ?? 0) > 0;
-  if (!week) return <StageView data={data} />;
+  if (!week) {
+    // No take at all yet: onboarding first (5 words, mic check, the baseline).
+    const { count } = await supabase
+      .from("recordings")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .in("kind", ["baseline", "daily"]);
+    if (count === 0) redirect("/onboarding");
+    return <StageView data={data} />;
+  }
 
   const exercise = offered[week.metric] ?? null;
   const attempts = ((attemptsRes.data ?? []) as (Attempt & { exercise_id: string })[]).filter(
