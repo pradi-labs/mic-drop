@@ -27,31 +27,33 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   if (!data) notFound();
   const exercise = data as ExerciseRow;
 
-  // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
-  if (exercise.check_type === "game") {
-    const { data: claims } = await supabase.auth.getClaims();
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("timezone")
-      .eq("id", claims?.claims?.sub ?? "")
-      .maybeSingle();
-    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} />;
-  }
-
-  // Today so far: takes of this exercise, any pass, and the streak (for "Day 6" and "try 2 of 3").
+  // Today so far: takes of this exercise ("try 2 of 3"), whether any exercise passed today (the
+  // streak counts a day once, so only the first pass of the day gets the streak moment, #79) and
+  // the streak before today.
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub ?? "";
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   const day = localDate(profile?.timezone);
-  const [{ data: takes }, { data: streak }] = await Promise.all([
-    supabase.from("exercise_sessions").select("passed").eq("user_id", userId).eq("exercise_id", exercise.id).eq("local_date", day),
+  const [{ data: sessions }, { data: streak }] = await Promise.all([
+    supabase.from("exercise_sessions").select("exercise_id, passed").eq("user_id", userId).eq("local_date", day),
     supabase.from("streaks").select("current_streak").eq("user_id", userId).maybeSingle(),
   ]);
   const today: Today = {
-    triesUsed: takes?.length ?? 0,
+    triesUsed: (sessions ?? []).filter((t) => t.exercise_id === exercise.id).length,
     streak: streak?.current_streak ?? 0,
-    doneToday: (takes ?? []).some((t) => t.passed),
+    doneToday: (sessions ?? []).some((t) => t.passed),
   };
+
+  // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
+  if (exercise.check_type === "game") {
+    return (
+      <GameExercise
+        exerciseId={exercise.id}
+        timezone={profile?.timezone ?? null}
+        streakDays={today.doneToday ? null : today.streak + 1}
+      />
+    );
+  }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
   let prompt: Prompt | null = null;

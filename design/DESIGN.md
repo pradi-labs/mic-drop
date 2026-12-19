@@ -57,6 +57,18 @@ Reference: the clickable prototype on the design canvas, and frames Perf-1 to Pe
 
 Leaving (close button): reverse via closed, then back to Stage. `prefers-reduced-motion`: skip straight to the end state, no movement. The record button pulse while live is the only looping animation.
 
+## Streak moment (#79)
+
+After today's first passing exercise (any exercise; the streak counts a day once), a full screen on paper: a green-tint circle with a tick, "N-day streak", and "Done for today. See you tomorrow." ("Day one. Same time tomorrow?" on day 1). It goes back to Stage on its own; a tap goes sooner. A second pass the same day shows the normal result. The streak is never shown on Stage; it stays on Profile.
+
+| Part | What happens | Timing |
+|---|---|---|
+| tick | The tick draws itself | 490 ms, `cubic-bezier(0.2,0.8,0.2,1)` |
+| streak | The streak line rises 6 px and fades in | 280 ms from 420 ms, same ease |
+| hold | Then back to Stage | 2200 ms from the start |
+
+`prefers-reduced-motion`: the tick and the streak are simply there, with the same 2200 ms hold.
+
 Performance recording: 3 to 5 min, "LIVE" chip, level meter under the prompt, timer turns to "In range at 3:00". Finish → Perf-6-Bow ("Encore!", Score my performance / Take it again) → waiting state → Scorecard.
 
 ## Dashboard details

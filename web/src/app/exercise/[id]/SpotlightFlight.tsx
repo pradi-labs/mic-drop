@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { StreakMoment } from "@/components/StreakMoment";
 import { MicIcon } from "@/components/MicIcon";
 import { BackLink, MicBlocked } from "@/app/record/RecordScreen";
 import {
@@ -66,10 +67,13 @@ export function SpotlightFlight({
   simulate = false,
   demo,
   save,
+  streakDays = null,
 }: {
   simulate?: boolean;
   demo?: Demo; // dev preview: a demo player reads the script, right or with a mistake
   save?: (o: FlightOutcome) => Promise<boolean>;
+  // Today's first pass: the streak it makes. A saved pass then shows the streak moment (#79).
+  streakDays?: number | null;
 }) {
   const level = useLiveLevel({ simulate });
   const readLevel = level.read;
@@ -291,6 +295,17 @@ export function SpotlightFlight({
       );
     case "result": {
       const { outcome } = phase;
+      const moment = outcome.passed && streakDays != null && !!save;
+      // Only a saved round counts, so the moment waits for the save. A failed save gets the result.
+      if (moment && saved === "saved") return <StreakMoment days={streakDays} />;
+      if (moment && saved === "saving")
+        return (
+          <Screen>
+            <p role="status" className="m-auto text-[15px] text-ink-2">
+              Saving your round…
+            </p>
+          </Screen>
+        );
       return (
         <Screen>
           <span

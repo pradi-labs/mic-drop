@@ -2,11 +2,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
+import { StreakMoment } from "@/components/StreakMoment";
 import { ResultPreview } from "./ResultPreview";
 
 // Development only: the exercise screen (#43) with example rows.
 // /home-preview/exercise?ex=r1|p1|m1&state=intro (default; tap to record for real) | steps (the intro
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
+// | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
   r1: {
     id: "R1-pace-lock",
@@ -66,6 +68,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const q = await searchParams;
   const exercise = ROWS[String(q.ex ?? "m1")] ?? ROWS.m1;
   const state = String(q.state ?? "intro");
+  if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
   if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
   const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : null;
   if (state === "steps")
