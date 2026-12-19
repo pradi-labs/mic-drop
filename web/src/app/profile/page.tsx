@@ -1,11 +1,13 @@
 import { Suspense } from "react";
+import { StreakCard } from "@/components/StreakCard";
 import { DEFAULT_TZ } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
 import { cleanWords, currentZone } from "./model";
 import { ProfileView } from "./ProfileView";
 
 // Profile (#61, plan 2.1 and 2.2): your name, your 5 words, time zone, recordings on this
-// device and sign out. Design: design/screens/Settings.html (Settings is Profile since #59).
+// device and sign out; the streak on top (design v2: the streak lives here only).
+// Design: design/screens/Settings.html (Settings is Profile since #59).
 export default function Profile() {
   return (
     <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
@@ -23,20 +25,30 @@ async function WithProfile() {
   const userId = claims?.claims?.sub;
   if (!userId) return null;
   const email = (claims?.claims?.email as string | undefined) ?? "";
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name, five_words, timezone")
-    .eq("id", userId)
-    .maybeSingle();
+  const [{ data: profile }, { data: streak }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, five_words, timezone")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("streaks")
+      .select("current_streak, longest_streak")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
   return (
-    <ProfileView
-      userId={userId}
-      email={email}
-      initial={{
-        name: profile?.display_name ?? "",
-        words: cleanWords(profile?.five_words as string[] | null),
-        timezone: currentZone(profile?.timezone || DEFAULT_TZ), // a row may hold an old name
-      }}
-    />
+    <>
+      <StreakCard current={streak?.current_streak ?? 0} longest={streak?.longest_streak ?? 0} />
+      <ProfileView
+        userId={userId}
+        email={email}
+        initial={{
+          name: profile?.display_name ?? "",
+          words: cleanWords(profile?.five_words as string[] | null),
+          timezone: currentZone(profile?.timezone || DEFAULT_TZ), // a row may hold an old name
+        }}
+      />
+    </>
   );
 }

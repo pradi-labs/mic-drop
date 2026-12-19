@@ -3,18 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// The three main screens (#59, plan 2.1). Record, the scorecard and the exercise screens open
-// full screen over Stage, so the bar shows on these three paths only.
+// The four main screens (design v2). The exercise, the Performance and the scorecard open
+// full screen over Stage, so the bar shows on these four paths only.
 const TABS = [
   { href: "/", label: "Stage", icon: <StageIcon /> },
   { href: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> },
+  { href: "/green-room", label: "Green Room", icon: <GreenRoomIcon /> },
   { href: "/profile", label: "Profile", icon: <ProfileIcon /> },
 ] as const;
 
 /**
  * Sits at the end of the root layout's column and sticks to the bottom of the screen. A tab
  * screen's <main> takes `flex-1` (not `min-h-dvh`), so a short screen fills down to the bar and a
- * long one scrolls behind it. Design: the nav in design/screens/Progress.html.
+ * long one scrolls behind it. Design: the nav in design/screens/Stage-Today.html.
  */
 export function TabBar() {
   const path = usePathname();
@@ -27,7 +28,7 @@ export function TabBarView({ current: path }: { current: string }) {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 z-10 flex border-t border-line bg-card px-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+      className="sticky bottom-0 z-10 flex min-h-[84px] border-t border-line bg-card px-2 pb-[max(20px,env(safe-area-inset-bottom))]"
     >
       {TABS.map((t) => {
         const current = t.href === path;
@@ -68,12 +69,11 @@ function Icon({ children }: { children: React.ReactNode }) {
   );
 }
 
-// The mic on its stand (the design's Record tab icon): Stage is where you practise.
+// A stage with its curtain swag.
 function StageIcon() {
   return (
     <Icon>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      <path d="M3 4h18M4 4v16M20 4v16M4 4c2 5 4 7 8 7s6-2 8-7M3 20h18" />
     </Icon>
   );
 }
@@ -90,7 +90,16 @@ function ProfileIcon() {
   return (
     <Icon>
       <circle cx="12" cy="8" r="4" />
-      <path d="M4 21a8 8 0 0 1 16 0" />
+      <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+    </Icon>
+  );
+}
+
+// A door: the Green Room, where you warm up before going on.
+function GreenRoomIcon() {
+  return (
+    <Icon>
+      <path d="M5 21V4a1 1 0 0 1 1-1h10l3 2v16M3 21h18M14 12h.01" />
     </Icon>
   );
 }

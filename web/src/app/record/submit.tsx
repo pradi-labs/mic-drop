@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getDevice } from "@/lib/device/store";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
-import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
+import { type Kind, SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
 import type { Take } from "@/lib/recorder/take";
 
-// Analyse, shared by the Record screen and Last take on Home.
+// Analyse, shared by the Record screen and the Performance.
 
 export type SubmitPhase = "idle" | "uploading" | "analysing" | "done" | "off" | "failed" | "cancelled";
 export type Submit = {
@@ -26,7 +26,7 @@ export type Submit = {
  * Cancel stops waiting; the take stays on the phone and the server may still finish, in which
  * case Home links to the scorecard.
  */
-export function useSubmit(take: Take, savedOnDevice: boolean): Submit {
+export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind): Submit {
   const router = useRouter();
   const [phase, setPhase] = useState<SubmitPhase>("idle");
   const [message, setMessage] = useState("");
@@ -43,7 +43,7 @@ export function useSubmit(take: Take, savedOnDevice: boolean): Submit {
       if (!uploaded.current) {
         setPhase("uploading");
         const device = await getDevice();
-        await uploadTake(take, { device, savedOnDevice });
+        await uploadTake(take, { kind, device, savedOnDevice });
         uploaded.current = true;
       }
       setPhase("analysing");
@@ -55,7 +55,7 @@ export function useSubmit(take: Take, savedOnDevice: boolean): Submit {
       const err = e instanceof SubmitError ? e : new SubmitError("Something went wrong.", "analyze");
       if (err.step === "cancel") {
         setPhase("cancelled");
-        setMessage("Stopped waiting. Your take is saved on this phone, and its scorecard shows up on Home if it finishes.");
+        setMessage("Stopped waiting. Your take is saved on this phone, and its scorecard shows up on the Dashboard if it finishes.");
         return;
       }
       // 501, or the 503 "isn't set up" from our route or the service. A 503 from transcription
@@ -145,7 +145,7 @@ export function Waiting({ phase, onCancel }: { phase: "uploading" | "analysing" 
           ) : (
             // Opened from a link (the scorecard page): nothing to cancel, but never a dead end.
             <Link href="/" className="flex h-[52px] w-full items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
-              Back to Home
+              Back to Stage
             </Link>
           )}
         </div>

@@ -30,7 +30,7 @@ const button =
   "flex h-[52px] w-full items-center justify-center rounded-full border text-[15px] font-medium disabled:opacity-50";
 
 const NOTICE: Record<string, string> = {
-  expired: "That link has expired. Send a new one.",
+  // "expired" has its own screen above the form (SignInHero).
   // The email's button opened in a browser that didn't ask for it (Safari, from the home
   // screen app): the code in the same email is the way in.
   elsewhere: "That link only works in the browser that asked for it. Type the code from the email instead.",

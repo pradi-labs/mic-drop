@@ -1,23 +1,19 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { HomeView, RecordCard, type HomeData } from "./HomeView";
-import { LastTake } from "./LastTake";
+import { StageView, type StageData } from "./StageView";
 import { inAppExercises } from "@/lib/exercise/inApp";
-import { addDays, type FocusWeek, focusDay, localDate, type Session, WEEK_DAYS } from "@/lib/home/model";
+import { figureOf } from "@/lib/exercise/model";
+import { type FocusWeek, localDate } from "@/lib/home/model";
+import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
 import { createClient } from "@/lib/supabase/server";
 
-// Stage (#59, was Home #42): this week's focus and today's exercise, then the daily take. The
-// streak is on Dashboard and sign out on Profile. Design: design/screens/Home-Today.html
+// Stage (design v2): today's line, this week's focus and today's exercise, the focus metric day
+// by day, and the rope for the weekly Performance. Weeks run Monday to Sunday.
 export default function Stage() {
   return (
-    <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
-      <header className="flex h-11 items-center">
-        <span className="font-display text-xl font-semibold leading-none tracking-[-0.01em]">Mic Drop</span>
-      </header>
-      <Suspense fallback={<div className="min-h-[360px]" />}>
-        <Today />
-      </Suspense>
-      <LastTake />
-    </main>
+    <Suspense fallback={<main className="flex-1" />}>
+      <Today />
+    </Suspense>
   );
 }
 
@@ -25,19 +21,13 @@ async function Today() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
-  const email = (claims?.claims?.email as string | undefined) ?? "";
-  if (!userId) return <Greeting name={email.split("@")[0]} />;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name, timezone")
-    .eq("id", userId)
-    .maybeSingle();
+  const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId ?? "").maybeSingle();
   const today = localDate(profile?.timezone);
-  // Back far enough for a focus week that started up to 6 days ago.
-  const since = addDays(today, -(WEEK_DAYS - 1));
+  const data: StageData = { quote: quoteFor(today), focus: null, exercise: null, passedToday: null, performanceDone: false };
+  if (!userId) return <StageView data={data} />;
 
-  const [focusRes, sessionsRes, takesRes] = await Promise.all([
+  const since = monday(today);
+  const [focusRes, attemptsRes, perfRes, offered] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
@@ -48,69 +38,56 @@ async function Today() {
       .maybeSingle(),
     supabase
       .from("exercise_sessions")
-      .select("exercise_id, local_date, passed, result")
+      .select("exercise_id, local_date, passed, result, created_at")
       .eq("user_id", userId)
       .gte("local_date", since),
-    supabase.from("recordings").select("id", { count: "exact", head: true }).eq("user_id", userId).in("kind", ["baseline", "daily"]),
+    // This week's Performance. Until the `performance` kind exists this finds nothing.
+    supabase
+      .from("recordings")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("kind", "performance")
+      .gte("created_at", `${since}T00:00:00`),
+    inAppExercises(supabase),
   ]);
 
-  const sessions = (sessionsRes.data ?? []) as Session[];
-  const latest = (focusRes.data as FocusWeek | null) ?? null;
-  const day = focusDay(latest, today);
-  const focusWeek = day ? latest : null;
-
-  let focus: HomeData["focus"] = null;
-  let exercise: HomeData["exercise"] = null;
-  if (focusWeek && day) {
-    const [offered, startRes, latestRes] = await Promise.all([
-      inAppExercises(supabase),
-      focusWeek.baseline_recording_id
-        ? supabase
-            .from("scores")
-            .select("score")
-            .eq("recording_id", focusWeek.baseline_recording_id)
-            .eq("metric", focusWeek.metric)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      supabase
-        .from("scores")
-        .select("score")
-        .eq("user_id", userId)
-        .eq("metric", focusWeek.metric)
-        .not("score", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-    exercise = offered[focusWeek.metric] ?? null;
-    focus = {
-      metric: focusWeek.metric,
-      day,
-      startScore: (startRes.data?.score as number | null | undefined) ?? null,
-      latestScore: (latestRes.data?.score as number | null | undefined) ?? null,
-    };
+  const week = (focusRes.data as FocusWeek | null) ?? null;
+  data.performanceDone = (perfRes.count ?? 0) > 0;
+  if (!week) {
+    // No take at all yet: onboarding first (5 words, mic check, the baseline).
+    const { count } = await supabase
+      .from("recordings")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .in("kind", ["baseline", "daily"]);
+    if (count === 0) redirect("/onboarding");
+    return <StageView data={data} />;
   }
 
-  const passedToday =
-    sessions.find((s) => s.passed && s.local_date === today && s.exercise_id === exercise?.id) ?? null;
-  const data: HomeData = {
-    focus,
-    exercise,
-    passedToday,
-  };
-  return (
-    <>
-      <Greeting name={profile?.display_name || email.split("@")[0]} />
-      <HomeView data={data} />
-      <RecordCard first={(takesRes.count ?? 0) === 0} />
-    </>
+  const exercise = offered[week.metric] ?? null;
+  const attempts = ((attemptsRes.data ?? []) as (Attempt & { exercise_id: string })[]).filter(
+    (a) => a.exercise_id === exercise?.id,
   );
-}
+  const days = dayScores(attempts, today);
 
-function Greeting({ name }: { name: string }) {
-  return (
-    <div className="py-5">
-      <p className="font-voice text-[26px] italic leading-[1.25]">Hey {name}.</p>
-    </div>
-  );
+  // Where the week started: the focus metric's score on the take that picked it.
+  const start = week.baseline_recording_id
+    ? await supabase.from("scores").select("score").eq("recording_id", week.baseline_recording_id).eq("metric", week.metric).maybeSingle()
+    : { data: null };
+  const latestDay = [...days].reverse().find((d): d is number => typeof d === "number") ?? null;
+
+  const passed = attempts
+    .filter((a) => a.local_date === today && a.passed)
+    .sort((a, b) => (exerciseScore(b.result) ?? 0) - (exerciseScore(a.result) ?? 0))[0];
+
+  data.exercise = exercise;
+  data.passedToday = passed ? { figure: figureOf(passed.result) } : null;
+  data.focus = {
+    metric: week.metric,
+    day: dayOfWeek(today),
+    startScore: (start.data?.score as number | null | undefined) ?? null,
+    nowScore: latestDay,
+    days,
+  };
+  return <StageView data={data} />;
 }

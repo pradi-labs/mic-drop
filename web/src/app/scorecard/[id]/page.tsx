@@ -9,6 +9,8 @@ import { RefreshUntilDone } from "./RefreshUntilDone";
 import { Failed } from "@/app/record/submit";
 import { fromRowError } from "@/lib/analysis/failure";
 import { inAppExercises } from "@/lib/exercise/inApp";
+import { localDate } from "@/lib/home/model";
+import { weekNumber } from "@/lib/stage/week";
 
 // Scorecard for one take: /scorecard/[id]. ui-spec → Core screens → Scorecard.
 // Reads `scores` and `analyses`; row-level security already limits both to the owner.
@@ -30,7 +32,7 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: recording } = await supabase
     .from("recordings")
-    .select("id, status, created_at, error")
+    .select("id, status, created_at, error, kind, user_id")
     .eq("id", id)
     .maybeSingle();
   if (!recording) notFound();
@@ -39,12 +41,17 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
     return <NotReady status={recording.status} error={recording.error} />;
   }
 
-  const [{ data: scores }, { data: analysis }, previousOverall, fixes] = await Promise.all([
+  const [{ data: scores }, { data: analysis }, previousOverall, fixes, { data: profile }] = await Promise.all([
     supabase.from("scores").select(SCORE_COLUMNS).eq("recording_id", id),
     supabase.from("analyses").select("features, transcript, pitch_track").eq("recording_id", id).maybeSingle(),
     previousTakeOverall(supabase, recording.created_at),
     inAppExercises(supabase),
+    supabase.from("profiles").select("timezone, created_at").eq("id", recording.user_id).maybeSingle(),
   ]);
+  // A weekly Performance is saved as a `daily` take until the analysis has its own kind.
+  const tz = profile?.timezone;
+  const week = weekNumber(profile?.created_at ? localDate(tz, new Date(profile.created_at)) : localDate(tz), localDate(tz, new Date(recording.created_at)));
+  const isSet = recording.kind !== "baseline";
 
   return (
     <ScorecardView
@@ -55,6 +62,9 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       pitchTrack={(analysis?.pitch_track ?? null) as (number | null)[] | null}
       transcript={(analysis?.transcript ?? null) as Transcript | null}
       fixes={fixes}
+      title={isSet ? `Week ${week} performance` : "Your baseline"}
+      redoHref={isSet ? "/performance" : "/record"}
+      first={!isSet && previousOverall == null}
     />
   );
 }
@@ -79,7 +89,7 @@ async function previousTakeOverall(
 
 // Not scored yet. The Record screen normally waits for the result itself, so this is a take
 // opened from a link: still scoring (refreshes, gives up after two minutes), sent but never
-// analysed, or failed. None of them is a dead end: each says what to do and links Home.
+// analysed, or failed. None of them is a dead end: each says what to do and links back.
 function NotReady({ status, error }: { status: string | null; error: string | null }) {
   if (status === "processing") return <RefreshUntilDone />;
   const failure =
@@ -88,7 +98,7 @@ function NotReady({ status, error }: { status: string | null; error: string | nu
       : {
           // "uploaded": sent, but the analysis never ran (e.g. Cancel before it started).
           title: "Not scored yet.",
-          body: "This take was sent but hasn’t been analysed. Your recording is safe on this phone. Analyse it from Home.",
+          body: "This take was sent but hasn’t been scored. Your recording is safe on this phone, so you can take it again on stage.",
           retry: false,
           rerecord: false,
         };
@@ -97,11 +107,11 @@ function NotReady({ status, error }: { status: string | null; error: string | nu
       failure={failure}
       actions={
         <>
-          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
-            {status === "failed" ? "Retry from Home" : "Analyse it from Home"}
+          <Link href="/performance" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
+            Take it again
           </Link>
-          <Link href="/record" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
-            Re-record instead
+          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+            Back to Stage
           </Link>
         </>
       }
