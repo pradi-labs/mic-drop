@@ -1,14 +1,20 @@
-"""Focus week (plan 1.4, workbook p.13): the weakest metric becomes the focus for 7 days.
+"""Focus week (#83, design v2): one metric to work on, for a Monday-to-Sunday week.
 
-One thing per week, not a new thing every day: day-to-day scores wobble, so a week that's
-running is never changed by later takes. On day 7 or later, the next scored take picks again.
+- Week 1: the first scored take (the baseline) picks this week's focus, from this Monday.
+- After that, each week's Performance picks next week's: its weakest metric, from next Monday.
+  The newest set of the week wins. With no set in a week, the focus carries on.
+- A week that has started never changes.
+
+So a row can start in the future (next Monday). Every read of "this week's focus" takes the
+newest row that has started: start_date on or before today.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-WEEK_DAYS = 7
-SCORED_KINDS = ("baseline", "daily")  # exercises and mic checks never pick a focus
+SCORED_KINDS = ("baseline", "daily", "performance")  # exercises and mic checks never pick one
+# A weekly set. `daily` too, until the app saves a Performance as `performance` (#78).
+SET_KINDS = ("daily", "performance")
 DEFAULT_TZ = "Asia/Kolkata"
 
 
@@ -20,22 +26,29 @@ def local_today(tz: str | None, now: datetime | None = None) -> date:
     return (now or datetime.now(tz=zone)).astimezone(zone).date()
 
 
-def running(week: dict | None, today: date) -> bool:
-    if not week:
-        return False
-    days = (today - date.fromisoformat(str(week["start_date"])[:10])).days
-    # A start date after today still counts as running: after a timezone change that moves
-    # "today" back across midnight, it must not start a second week (#44 review).
-    return days < WEEK_DAYS
+def monday(day: date) -> date:
+    return day - timedelta(days=day.weekday())
 
 
-def new_week(rec: dict, weakest: str | None, latest: dict | None, today: date) -> dict | None:
-    """The focus_weeks row to insert after this take, or None to keep things as they are."""
-    if rec.get("kind") not in SCORED_KINDS or not weakest or running(latest, today):
-        return None
+def _row(rec: dict, metric: str, start: date) -> dict:
     return {
         "user_id": rec["user_id"],
-        "metric": weakest,
-        "start_date": today.isoformat(),
+        "metric": metric,
+        "start_date": start.isoformat(),
         "baseline_recording_id": rec["id"],
     }
+
+
+def this_week(rec: dict, weakest: str | None, current: dict | None, today: date) -> dict | None:
+    """This week's row, when the user has no focus at all yet (the baseline, or a first take
+    that came in as another scored kind). `current` is the newest week that has started."""
+    if rec.get("kind") not in SCORED_KINDS or not weakest or current:
+        return None
+    return _row(rec, weakest, monday(today))
+
+
+def next_week(rec: dict, weakest: str | None, today: date) -> dict | None:
+    """Next week's row, from a weekly set. Saved over any earlier set's for the same Monday."""
+    if rec.get("kind") not in SET_KINDS or not weakest:
+        return None
+    return _row(rec, weakest, monday(today) + timedelta(days=7))

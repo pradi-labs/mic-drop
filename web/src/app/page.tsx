@@ -42,6 +42,8 @@ async function Today() {
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
       .eq("user_id", userId)
+      // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+      .lte("start_date", today)
       .order("start_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1)
@@ -51,7 +53,7 @@ async function Today() {
       .select("exercise_id, local_date, passed, result")
       .eq("user_id", userId)
       .gte("local_date", since),
-    supabase.from("recordings").select("id", { count: "exact", head: true }).eq("user_id", userId).in("kind", ["baseline", "daily"]),
+    supabase.from("recordings").select("id", { count: "exact", head: true }).eq("user_id", userId).in("kind", ["baseline", "daily", "performance"]),
   ]);
 
   const sessions = (sessionsRes.data ?? []) as Session[];

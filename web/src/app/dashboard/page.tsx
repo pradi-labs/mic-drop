@@ -51,13 +51,15 @@ async function Progress({ searchParams }: { searchParams: PageProps<"/dashboard"
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
       .eq("user_id", userId)
+      // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+      .lte("start_date", today)
       .order("start_date", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
       .from("recordings")
       .select("id, created_at, prompts(text)")
       .eq("user_id", userId)
-      .in("kind", ["baseline", "daily"])
+      .in("kind", ["baseline", "daily", "performance"])
       .eq("status", "done")
       .order("created_at", { ascending: false }),
     supabase.from("scores").select("recording_id, metric, score").eq("user_id", userId).not("score", "is", null),
