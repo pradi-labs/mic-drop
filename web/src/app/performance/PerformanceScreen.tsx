@@ -305,7 +305,7 @@ function Bow({ take, onScore, onAgain }: { take: Take; onScore: () => void; onAg
 
 // Upload, analyse, open the Scorecard (the waiting screen from onboarding).
 function Scoring({ take, onAgain }: { take: Take; onAgain: () => void }) {
-  const submit = useSubmit(take, saveOnDevice());
+  const submit = useSubmit(take, saveOnDevice(), "performance");
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;

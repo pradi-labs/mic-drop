@@ -8,7 +8,7 @@ import { extensionFor, type Take } from "@/lib/recorder/take";
 
 const BUCKET = "recordings";
 
-export type Kind = "baseline" | "daily" | "exercise" | "mic_check" | "emotion";
+export type Kind = "baseline" | "daily" | "performance" | "exercise" | "mic_check" | "emotion";
 
 export class SubmitError extends Error {
   constructor(
