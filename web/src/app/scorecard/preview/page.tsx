@@ -12,6 +12,7 @@ import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice
 // /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
 // Waiting and failure screens (#27): ?state=waiting | uploading | failed | limit | offline | unreadable
 // The shape the Tonality judge saves (#23); the words match the made-up transcript.
+// ?state=first (the first take, Scorecard-First)
 // ?state=tonality (Tonality weakest) | judge-failed | noscores (done, nothing saved)
 const TONALITY = {
   reasons: [
@@ -90,10 +91,11 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
       recordedAt="2026-12-14T09:30:00Z"
       rows={state === "short" || state === "noscores" ? [] : rows}
       features={features}
-      previousOverall={4.4}
+      previousOverall={state === "first" ? null : 4.4}
       pitchTrack={samplePitchTrack}
       transcript={sampleTranscript}
       readOnly
+      first={state === "first"}
     />
   );
 }

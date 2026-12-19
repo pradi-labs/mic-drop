@@ -27,6 +27,19 @@
   --color-warn-tint: var(--color-warn-tint);
   --color-warn-line: var(--color-warn-line);
   --color-on-ink: var(--color-on-ink);
+  /* Stage illustration (v2): the Stage screen and the Performance only. */
+  --color-stage-wall: var(--stage-wall);
+  --color-stage-wall-2: var(--stage-wall-2);
+  --color-velvet: var(--velvet);
+  --color-velvet-dark: var(--velvet-dark);
+  --color-velvet-light: var(--velvet-light);
+  --color-gold: var(--gold);
+  --color-gold-dark: var(--gold-dark);
+  --color-oak: var(--oak);
+  --color-oak-dark: var(--oak-dark);
+  --color-oak-light: var(--oak-light);
+  --color-footlight: var(--footlight);
+  --color-steel: var(--steel);
   --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
   --font-voice: var(--font-instrument-serif), Georgia, serif;
@@ -70,5 +83,30 @@ body {
   }
   50% {
     transform: scale(0.94);
+  }
+}
+
+/* The streak moment after today's first pass (#79, DESIGN.md): the tick draws in 490 ms, then
+   the streak rises in. CSS, not script, so it runs even while the page is busy. Under reduced
+   motion both are simply there. */
+@keyframes tick-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes streak-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.tick-draw {
+  stroke-dasharray: 1;
+  animation: tick-draw 490ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.streak-in {
+  animation: streak-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 420ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick-draw,
+  .streak-in {
+    animation: none;
   }
 }

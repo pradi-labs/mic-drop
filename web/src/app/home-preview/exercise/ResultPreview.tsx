@@ -1,15 +1,33 @@
 "use client";
 
 import { Result } from "@/app/exercise/[id]/ExerciseScreen";
-import type { ExerciseRow } from "@/lib/exercise/model";
+import type { ExerciseRow, Figure } from "@/lib/exercise/model";
 
-const SUMMARY: Record<string, string> = {
-  pass: "11.4 semitones of range, goal 10 or more",
-  fail: "7.2 semitones of range, goal 10 or more",
-  unmeasured: "Couldn't hear enough voice to measure.",
+// Sample results for the Siren (Exercise-Pass, Exercise-Fail): Aditya on a 5-day streak.
+const GOAL = "Goal 10 or more";
+const FIGURE: Record<string, Figure | null> = {
+  pass: { number: "11.4", unit: "semitones of range", goal: GOAL },
+  fail: { number: "7.2", unit: "semitones of range", goal: GOAL },
+  lastfail: { number: "8.6", unit: "semitones of range", goal: GOAL },
+  unmeasured: null,
 };
 
-export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; state: "pass" | "fail" | "unmeasured" }) {
-  const passed = state === "pass" ? true : state === "fail" ? false : null;
-  return <Result exercise={exercise} outcome={{ passed, summary: SUMMARY[state] }} onAgain={() => location.reload()} />;
+// Three sirens: wide when passing, narrower when not. Semitones from the median, every 70 ms.
+function sirens(width: number): (number | null)[] {
+  return Array.from({ length: 857 }, (_, i) => (i < 40 ? null : -width * Math.cos(((i - 40) / 817) * 6 * Math.PI)));
+}
+
+export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; state: "pass" | "fail" | "lastfail" | "unmeasured" }) {
+  const passed = state === "pass" ? true : state === "unmeasured" ? null : false;
+  const sung = exercise.check_type === "pitch_range";
+  return (
+    <Result
+      exercise={exercise}
+      outcome={{ passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : null }}
+      track={sung && passed !== null ? sirens(passed ? 6.5 : 3.5) : null}
+      tryNumber={state === "lastfail" ? 3 : 1}
+      today={{ triesUsed: 0, streak: 5, doneToday: false }}
+      onAgain={() => location.reload()}
+    />
+  );
 }

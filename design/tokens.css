@@ -82,6 +82,23 @@
   --stagger-score: 80ms;    /* score bars fill bottom up, one by one */
 }
 
+/* Stage illustration (Stage screen and Performance only) */
+:root {
+  --stage-wall: #F6EEE3;         /* backdrop top */
+  --stage-wall-2: #EBDDCB;       /* backdrop bottom */
+  --stage-spot: rgba(255,240,205,0.9); /* soft spotlight glow */
+  --velvet: #9E3239;             /* curtain base */
+  --velvet-dark: #6E1F26;        /* curtain fold shadow */
+  --velvet-light: #C2484E;       /* curtain fold highlight */
+  --gold: #C9A24A;               /* rope, fringe, tie-backs */
+  --gold-dark: #9C7A2E;
+  --oak: #D8B48A;  --oak-dark: #B88C5E;  --oak-light: #E6C9A3;  /* floor */
+  --footlight: #FFE2A0;
+  --steel: #2B2930;              /* mic stand */
+  --stage-dim: #3B2D33;          /* optional dimmed performance backdrop */
+  --stage-floor-height: 26px;    /* Stage screen floor strip above the tab bar */
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --stagger-score: 0ms; }
 }

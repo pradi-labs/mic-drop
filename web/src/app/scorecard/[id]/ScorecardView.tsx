@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Judgement, Measured } from "@/components/ui/Badge";
+import { ScoreBars } from "@/components/ui/ScoreBars";
 import type { ReactNode } from "react";
 import {
   checkBanners,
@@ -41,9 +43,15 @@ export type ScorecardData = {
   transcript?: Transcript | null; // analyses.transcript
   // The app's exercise per metric (#58), for "Fix it". Missing (the dev preview): the Day 5 five.
   fixes?: Partial<Record<Metric, Exercise>>;
+  // "Week 3 performance", "Your baseline". Missing: "Your take".
+  title?: string;
+  // Where Re-record goes: the Performance for a set, the record screen for a baseline.
+  redoHref?: string;
+  // The very first take (onboarding's baseline): Scorecard-First / Onb-6b.
+  first?: boolean;
 };
 
-export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes }: ScorecardData) {
+export function ScorecardView({ recordedAt, rows, features, previousOverall, readOnly, pitchTrack, transcript, fixes, title = "Your take", redoHref = "/record", first = false }: ScorecardData) {
   const date = new Date(recordedAt).toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -55,9 +63,6 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
   // Done, but nothing saved: takes analysed before results were saved (#22, 15 Dec).
   if (rows.length === 0) return <NoScores date={date} />;
 
-  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const isToday = day(new Date(recordedAt)) === day(new Date());
-
   const byMetric = new Map(rows.map((r) => [r.metric, r]));
   const weakest = weakestMetric(rows, features);
   const total = overall(rows);
@@ -68,12 +73,61 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
   const hasPitch = (pitchTrack?.some((v) => v != null) ?? false) && melody?.score != null;
   const pitchLabel = `Pitch line: ${valueText("melody", melody?.value ?? null) ?? "how your pitch moved"} around your usual pitch`;
 
+  if (first && weakest) {
+    const offered = fixes?.[weakest];
+    return (
+      <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+        <div className="-mx-2.5 flex items-center justify-between gap-2">
+          <Link href="/" aria-label="Close" className="flex size-11 items-center justify-center rounded-full">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </Link>
+          <p className="text-center text-[13px] leading-[1.2] text-ink-2">{date} · your first take</p>
+          <span className="min-w-11" />
+        </div>
+        <section aria-label="Your focus this week" className="-mx-1 mt-4 mb-2 flex flex-col gap-3 rounded-2xl border border-coral bg-card px-[18px] py-5">
+          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">Your focus this week</p>
+          <h1 className="font-display text-[40px] font-medium leading-none tracking-[-0.02em]">{LABEL[weakest]}</h1>
+          <p className="text-[15px] leading-normal text-ink-2">
+            {firstWhy(weakest, byMetric.get(weakest)?.value ?? null)} One exercise a day for 7 days, then we re-test.
+          </p>
+          <p className="font-voice text-xl italic leading-[1.25]">Everyone starts somewhere. Yours is right here.</p>
+          <Link
+            href={`/exercise/${fixFor(weakest, offered).id}`}
+            className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink"
+          >
+            Start your first exercise
+          </Link>
+        </section>
+        <div className="flex items-baseline justify-between pt-4 pb-2">
+          <h2 className="font-display text-lg font-medium leading-none">Your starting point</h2>
+          {total != null && (
+            <p className="tabular font-display text-lg font-medium leading-none" aria-label={`Overall ${total} out of ${SCORE_MAX}`}>
+              {total} <span className="font-sans text-xs font-normal text-ink-2">/ {SCORE_MAX} overall</span>
+            </p>
+          )}
+        </div>
+        <section aria-label="Scores" className="flex flex-col">
+          {METRICS.map((m) => (
+            <MetricRow key={m} metric={m} row={byMetric.get(m)} readOnly={readOnly} hairline faded={false} extra={null} fix={fixFor(m, fixes?.[m])} />
+          ))}
+        </section>
+        <WordsSection
+          transcript={transcript ?? null}
+          wordChoice={(features?.word_choice ?? null) as WordChoice | null}
+          pauseAfter={[...pausesAfter(byMetric.get("pause")?.detail)]}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
-      <TopBar date={date} />
+      <TopBar date={date} redoHref={redoHref} />
 
       <div className="flex items-end justify-between gap-3 pt-3 pb-4">
-        <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">{isToday ? "Today’s take" : "Your take"}</h1>
+        <h1 className="font-display text-[28px] font-medium leading-[1.1] tracking-[-0.01em]">{title}</h1>
         {total != null && (
           <p className="flex items-baseline gap-1.5" aria-label={`Overall ${total} out of ${SCORE_MAX}`}>
             <span className="tabular font-display text-[22px] font-medium leading-none">{total}</span>
@@ -148,16 +202,33 @@ function PitchToggle({ track, label }: { track: (number | null)[]; label: string
   );
 }
 
-function TopBar({ date }: { date: string }) {
+/** Why this is the focus, number included (Onb-6b): "Your pitch barely moved: 1.9 semitones of variation." */
+function firstWhy(metric: Metric, value: number | null): string {
+  const v = valueText(metric, value);
+  switch (metric) {
+    case "rate":
+      return v ? `Your pace needs a steadier gear: ${v}.` : "Your pace needs a steadier gear.";
+    case "pause":
+      return v ? `The fillers crept in: ${v}.` : "The fillers crept in.";
+    case "melody":
+      return v ? `Your pitch barely moved: ${v}.` : "Your pitch barely moved.";
+    case "volume":
+      return v ? `Your endings fade out: ${v}.` : "Your endings fade out.";
+    case "tonality":
+      return "Your voice and your words didn’t quite match.";
+  }
+}
+
+function TopBar({ date, redoHref = "/record" }: { date: string; redoHref?: string }) {
   return (
     <div className="-mx-2.5 flex items-center justify-between gap-2">
-      <Link href="/" aria-label="Back to home" className="flex size-11 items-center justify-center rounded-full">
+      <Link href="/" aria-label="Back to Stage" className="flex size-11 items-center justify-center rounded-full">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M15 18l-6-6 6-6" />
         </svg>
       </Link>
       <p className="text-[13px] text-ink-2">{date}</p>
-      <Link href="/record" className="flex h-11 items-center px-2.5 text-[13px] text-ink-2 underline underline-offset-[3px]">
+      <Link href={redoHref} className="flex h-11 items-center px-2.5 text-[13px] text-ink-2 underline underline-offset-[3px]">
         Re-record
       </Link>
     </div>
@@ -180,67 +251,7 @@ function Banner({ title, body, children }: { title: string; body?: string; child
 }
 
 function Basis({ judgement = false }: { judgement?: boolean }) {
-  if (judgement) {
-    return (
-      <span
-        title="An AI listened and judged this one. It can vary a little between takes."
-        className="inline-flex items-center gap-[5px] rounded-full border border-violet px-2 py-[5px] text-[10.5px] font-medium uppercase leading-none tracking-[0.07em] text-violet-text"
-      >
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3a6 6 0 0 0-3 11.2V17h6v-2.8A6 6 0 0 0 12 3zM9 21h6" />
-        </svg>
-        Judgement
-      </span>
-    );
-  }
-  return (
-    <span
-      title="Calculated from your audio. The same take always gets the same number."
-      className="text-[10.5px] font-medium uppercase leading-none tracking-[0.07em] text-ink-2"
-    >
-      Measured
-    </span>
-  );
-}
-
-// Five rising bars, always with the number (design: "Score bars instead of score dots"). Out of
-// 10 since #62, each bar is 2 points and an odd score half-fills the next one, so the design
-// keeps its five bars (ten would be too many). They fill bottom up, 80 ms apart, when the
-// scorecard appears; static under reduced motion.
-export function ScoreBars({
-  score,
-  tone = "ink",
-  label,
-  outOf = false,
-}: {
-  score: number;
-  tone?: "ink" | "coral" | "violet";
-  label: string;
-  outOf?: boolean;
-}) {
-  const on = { ink: "bg-ink", coral: "bg-coral", violet: "bg-violet" }[tone];
-  const text = { ink: "text-ink", coral: "text-coral-text", violet: "text-violet-text" }[tone];
-  return (
-    <div className="flex items-end gap-2" role="img" aria-label={`${label}, ${score} out of ${SCORE_MAX}`}>
-      <div className="flex items-end gap-[3px]" aria-hidden="true">
-        {[6, 9, 12, 15, 18].map((h, i) => {
-          const fill = Math.min(1, Math.max(0, (score - i * 2) / 2)); // 1, 0.5 or 0
-          return (
-            <span
-              key={h}
-              style={{ height: h, animationDelay: `calc(var(--stagger-score) * ${i})` }}
-              className="score-bar relative w-1 overflow-hidden rounded-[2px] bg-off"
-            >
-              {fill > 0 && <span className={`absolute inset-x-0 bottom-0 ${on}`} style={{ height: `${fill * 100}%` }} />}
-            </span>
-          );
-        })}
-      </div>
-      <span className={`tabular text-[13px] font-medium leading-none ${text}`} aria-hidden="true">
-        {outOf ? `${score} / ${SCORE_MAX}` : score}
-      </span>
-    </div>
-  );
+  return judgement ? <Judgement /> : <Measured />;
 }
 
 function MetricRow({
