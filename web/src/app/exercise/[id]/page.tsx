@@ -2,7 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseRow } from "@/lib/exercise/model";
+import { ExerciseDone } from "./ExerciseDone";
 import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
+import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { localDate } from "@/lib/home/model";
 import { GameExercise } from "./GameExercise";
 
@@ -35,14 +37,29 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   const day = localDate(profile?.timezone);
   const [{ data: sessions }, { data: streak }] = await Promise.all([
-    supabase.from("exercise_sessions").select("exercise_id, passed").eq("user_id", userId).eq("local_date", day),
+    supabase
+      .from("exercise_sessions")
+      .select("exercise_id, passed, result")
+      .eq("user_id", userId)
+      .eq("local_date", day)
+      .order("created_at", { ascending: false }),
     supabase.from("streaks").select("current_streak").eq("user_id", userId).maybeSingle(),
   ]);
+  const takes = (sessions ?? []).filter((t) => t.exercise_id === exercise.id);
   const today: Today = {
-    triesUsed: (sessions ?? []).filter((t) => t.exercise_id === exercise.id).length,
+    triesUsed: takes.length,
     streak: streak?.current_streak ?? 0,
     doneToday: (sessions ?? []).some((t) => t.passed),
   };
+
+  // This exercise passed today, or is out of tries: no more takes today, just how it went (also
+  // where Stage's "See today's result" lands).
+  const passedThis = takes.some((t) => t.passed);
+  if (passedThis || takes.length >= TRIES_PER_DAY) {
+    const pass = takes.find((t) => t.passed) ?? takes[0];
+    const summary = (pass?.result as { summary?: unknown } | null)?.summary;
+    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} />;
+  }
 
   // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
   if (exercise.check_type === "game") {

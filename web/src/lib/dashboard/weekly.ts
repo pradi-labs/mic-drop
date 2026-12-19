@@ -44,7 +44,7 @@ export function weeksShown(today: string, firstDay: string | null): Week[] {
   return out;
 }
 
-/** Every point per metric per week. */
+/** Every point per metric per week: each scored take, and each day's best exercise try. */
 function pointsByWeek(takes: ScoredTake[], exercises: ExerciseTake[], tz: string | null | undefined) {
   const at = new Map<string, number[]>(); // `${monday}|${metric}`
   const add = (day: string, metric: Metric, v: number) => {
@@ -55,10 +55,14 @@ function pointsByWeek(takes: ScoredTake[], exercises: ExerciseTake[], tz: string
     const day = localDate(tz, new Date(t.createdAt));
     for (const s of t.scores) if (s.score != null) add(day, s.metric, s.score);
   }
+  // Exercises count once a day, by the day's best try, as on Stage: more practice never lowers it.
+  const best = new Map<string, { day: string; metric: Metric; v: number }>();
   for (const e of exercises) {
     const v = exerciseScore(e.result);
-    if (v != null) add(e.localDate, e.metric, v);
+    const k = `${e.localDate}|${e.metric}`;
+    if (v != null && v > (best.get(k)?.v ?? -1)) best.set(k, { day: e.localDate, metric: e.metric, v });
   }
+  for (const { day, metric, v } of best.values()) add(day, metric, v);
   return at;
 }
 
