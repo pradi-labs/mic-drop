@@ -11,6 +11,7 @@ import {
   type TakeRow,
 } from "@/lib/dashboard/model";
 import { type FocusWeek, localDate, type Streak, weekDates, weekDots } from "@/lib/home/model";
+import { buildRangeSessions, rangeSummary, type RangeSessionRow, sessionsInRange } from "@/lib/range/history";
 import { createClient } from "@/lib/supabase/server";
 
 // Dashboard (#60, plan 2.1): the streak, this week's focus, each metric over time, past focus
@@ -38,7 +39,7 @@ async function Progress({ searchParams }: { searchParams: PageProps<"/dashboard"
   const today = localDate(tz);
 
   // Everything, then filtered here: two users, a take a day, so a few hundred rows at most.
-  const [streakRes, sessionsRes, weeksRes, takesRes, scoresRes] = await Promise.all([
+  const [streakRes, sessionsRes, weeksRes, takesRes, scoresRes, rangeRes] = await Promise.all([
     supabase.from("streaks").select("current_streak, longest_streak, last_done").eq("user_id", userId).maybeSingle(),
     supabase
       .from("exercise_sessions")
@@ -60,6 +61,11 @@ async function Progress({ searchParams }: { searchParams: PageProps<"/dashboard"
       .eq("status", "done")
       .order("created_at", { ascending: false }),
     supabase.from("scores").select("recording_id, metric, score").eq("user_id", userId).not("score", "is", null),
+    supabase
+      .from("emotion_sessions")
+      .select("id, created_at, status, range_score, distinctness, result")
+      .eq("user_id", userId)
+      .eq("status", "done"),
   ]);
 
   const recordings: TakeRow[] = (takesRes.data ?? []).map((r) => {
@@ -72,6 +78,9 @@ async function Progress({ searchParams }: { searchParams: PageProps<"/dashboard"
   // One focus week a day at most (#41), so the newest is the running one if any is.
   const focus = weeks[0]?.day != null ? weeks[0] : null;
   const streak = streakRes.data as Streak | null;
+  // Before #71's migration the table is missing and this errors: then there's simply no section.
+  const allRange = buildRangeSessions((rangeRes.data ?? []) as RangeSessionRow[], tz);
+  const rangeShown = sessionsInRange(allRange, range, today);
   const done = new Set((sessionsRes.data ?? []).map((s) => s.local_date as string));
 
   return (
@@ -86,6 +95,7 @@ async function Progress({ searchParams }: { searchParams: PageProps<"/dashboard"
         weeks,
         takes: shown,
         anyTakes: takes.length > 0,
+        rangeSessions: { shown: rangeShown, summary: rangeSummary(rangeShown), any: allRange.length > 0 },
       }}
     />
   );

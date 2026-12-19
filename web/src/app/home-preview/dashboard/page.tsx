@@ -14,6 +14,7 @@ import {
   type TakeRow,
 } from "@/lib/dashboard/model";
 import { addDays, type FocusWeek, localDate, weekDots } from "@/lib/home/model";
+import { buildRangeSessions, rangeSummary, type RangeSessionRow, sessionsInRange } from "@/lib/range/history";
 import { METRICS } from "@/lib/scorecard/model";
 
 // Development only: Dashboard with example rows (#60).
@@ -80,6 +81,25 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const shown = inRange(takes, range, today);
   const focus = weeks[0]?.day != null ? weeks[0] : null;
   const done = new Set([addDays(today, -1), addDays(today, -2)]);
+  // Emotion range: three sessions in "full" (the oldest outside 7 days), none otherwise.
+  const TRIALS: [number, number, string[]][] = [
+    [-20, 4, ["Happy", "Sad", "Angry"]],
+    [-5, 5, ["Calm", "Excited", "Doubtful"]],
+    [-1, 7, ["Tired", "Confident", "Surprised"]],
+  ];
+  const rangeRows: RangeSessionRow[] =
+    state === "full"
+      ? TRIALS.map(([d, score, labels], i) => ({
+          id: `00000000-0000-4000-8000-00000000000${i}`,
+          created_at: `${addDays(today, d)}T07:00:00Z`,
+          status: "done",
+          range_score: score,
+          distinctness: score - 1,
+          result: { emotions: labels.map((label) => ({ label })) },
+        }))
+      : [];
+  const allRange = buildRangeSessions(rangeRows, tz);
+  const rangeShown = sessionsInRange(allRange, range, today);
   return (
     <DashboardView
       base="/home-preview/dashboard"
@@ -93,6 +113,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
         weeks,
         takes: shown,
         anyTakes: takes.length > 0,
+        rangeSessions: { shown: rangeShown, summary: rangeSummary(rangeShown), any: allRange.length > 0 },
       }}
     />
   );
