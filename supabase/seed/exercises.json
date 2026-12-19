@@ -140,11 +140,12 @@
     "metric": "melody",
     "title": "Siren",
     "source": "Singing and voice-therapy warm-up",
-    "instruction": "Glide from your lowest note to your highest and back.",
+    "instruction": "Glide from your lowest note to your highest and back, three times.",
     "steps": [
-      "Make an \"ng\" sound (as in sing) or \"oo\".",
-      "Slide from your lowest comfortable note up to your highest, then back down.",
-      "Do it 5 times, like a siren. Keep it smooth, no jumps."
+      "Take a breath. Start on your lowest comfortable note.",
+      "Glide up to your highest note on “ooo”, smooth, no jumps.",
+      "Glide back down. That’s one siren.",
+      "Do three in a row."
     ],
     "duration_s": 60,
     "script": null,
