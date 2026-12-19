@@ -10,6 +10,7 @@ Env:
 
 import functools
 import os
+from datetime import date
 from typing import Protocol
 
 import httpx
@@ -53,8 +54,9 @@ class Store(Protocol):
     def get_results(self, recording_id: str) -> dict: ...
     def get_context(self, user_id: str, prompt_id: str | None) -> dict: ...
     def get_timezone(self, user_id: str) -> str | None: ...
-    def latest_focus_week(self, user_id: str) -> dict | None: ...
+    def latest_focus_week(self, user_id: str, on: date | None = None) -> dict | None: ...
     def start_focus_week(self, row: dict) -> dict: ...
+    def set_focus_week(self, row: dict) -> dict: ...
     def get_exercise(self, exercise_id: str) -> dict | None: ...
     def get_score(self, recording_id: str, metric: str) -> dict | None: ...
     def save_exercise_session(self, row: dict) -> dict: ...
@@ -159,16 +161,17 @@ class SupabaseStore:
         rows = self._check(r, "reading the timezone").json()
         return rows[0].get("timezone") if rows else None
 
-    def latest_focus_week(self, user_id: str) -> dict | None:
-        r = self._http.get(
-            "/rest/v1/focus_weeks",
-            params={
-                "user_id": f"eq.{user_id}",
-                "select": "id,metric,start_date,baseline_recording_id",
-                "order": "start_date.desc,created_at.desc",
-                "limit": "1",
-            },
-        )
+    def latest_focus_week(self, user_id: str, on: date | None = None) -> dict | None:
+        """The newest focus week; with `on`, the newest that has started by that day."""
+        params = {
+            "user_id": f"eq.{user_id}",
+            "select": "id,metric,start_date,baseline_recording_id",
+            "order": "start_date.desc,created_at.desc",
+            "limit": "1",
+        }
+        if on is not None:
+            params["start_date"] = f"lte.{on.isoformat()}"
+        r = self._http.get("/rest/v1/focus_weeks", params=params)
         rows = self._check(r, "reading the focus week").json()
         return rows[0] if rows else None
 
@@ -177,6 +180,16 @@ class SupabaseStore:
             "/rest/v1/focus_weeks", json=row, headers={"Prefer": "return=representation"}
         )
         return self._check(r, "starting the focus week").json()[0]
+
+    def set_focus_week(self, row: dict) -> dict:
+        """Insert, or replace the week that starts on the same day (next week's, from a set)."""
+        r = self._http.post(
+            "/rest/v1/focus_weeks",
+            params={"on_conflict": "user_id,start_date"},
+            json=row,
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+        )
+        return self._check(r, "setting next week's focus").json()[0]
 
     def get_exercise(self, exercise_id: str) -> dict | None:
         r = self._http.get(
