@@ -38,6 +38,8 @@ async function Progress() {
       .from("focus_weeks")
       .select("metric")
       .eq("user_id", userId)
+      // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+      .lte("start_date", today)
       .order("start_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1)
@@ -46,7 +48,7 @@ async function Progress() {
       .from("recordings")
       .select("id, kind, created_at, scores(metric, score, value, detail)")
       .eq("user_id", userId)
-      .in("kind", ["baseline", "daily"])
+      .in("kind", ["baseline", "daily", "performance"])
       .eq("status", "done")
       .gte("created_at", new Date(Date.parse(since) - 86_400_000).toISOString()),
     supabase

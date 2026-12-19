@@ -7,7 +7,7 @@ import { freshFirst, weekNumber } from "@/lib/stage/week";
 import { createClient } from "@/lib/supabase/server";
 
 // The weekly Performance (design v2, Perf-2 to Perf-6). Full screen, no tab bar.
-// Until the analysis has a `performance` kind, the set is saved and scored as a `daily` take.
+// Saved as a `performance` take (#83): its weakest metric becomes next week's focus.
 export default function Performance() {
   return (
     <Suspense fallback={<ClosedStage />}>
@@ -31,7 +31,7 @@ async function WithSet() {
       .from("recordings")
       .select("prompt_id")
       .eq("user_id", userId)
-      .eq("kind", "daily")
+      .in("kind", ["daily", "performance"]) // before #83 a set was saved as `daily`
       .gte("created_at", `${addDays(today, -28)}T00:00:00`)
       .not("prompt_id", "is", null),
   ]);

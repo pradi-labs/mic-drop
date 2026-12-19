@@ -19,7 +19,7 @@ async function WithPrompts() {
     supabase.from("prompts").select("id, text").order("id"),
     // No scored take yet: this one is the baseline (the end of onboarding). A failed first take
     // doesn't count, so its redo is still the first take.
-    supabase.from("recordings").select("id", { count: "exact", head: true }).in("kind", ["baseline", "daily"]).eq("status", "done"),
+    supabase.from("recordings").select("id", { count: "exact", head: true }).in("kind", ["baseline", "daily", "performance"]).eq("status", "done"),
   ]);
   // Shuffle per request (after the cookie read, so it isn't baked into a prerender).
   // "New prompt" walks through this order on the client.
