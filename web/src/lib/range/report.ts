@@ -89,9 +89,12 @@ export function closestLine(r: SessionResult | null): string | null {
   return `${name(c.a)} and ${name(c.b)} sounded the most alike.`;
 }
 
-/** The newest take per emotion ("neutral" included): a redo replaces the one before. */
-export function latestTakes(takes: { recording_id: string; emotion: string; created_at: string }[]): Record<string, string> {
+/** The newest take per emotion ("neutral" included): a redo replaces the one before. Ordered by
+ *  when it was recorded, as the service does, since a slow earlier take can be measured after its redo. */
+export type TakeRow = { recording_id: string; emotion: string; created_at: string; recordings?: { created_at: string } | { created_at: string }[] | null };
+export function latestTakes(takes: TakeRow[]): Record<string, string> {
+  const at = (t: TakeRow) => (Array.isArray(t.recordings) ? t.recordings[0] : t.recordings)?.created_at ?? t.created_at;
   const out: Record<string, string> = {};
-  for (const t of [...takes].sort((a, b) => a.created_at.localeCompare(b.created_at))) out[t.emotion] = t.recording_id;
+  for (const t of [...takes].sort((a, b) => at(a).localeCompare(at(b)))) out[t.emotion] = t.recording_id;
   return out;
 }

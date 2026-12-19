@@ -27,7 +27,7 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
   if (!session) notFound();
   const row = session as SessionRow;
   const [{ data: takes }, { data: emotions }] = await Promise.all([
-    supabase.from("emotion_takes").select("recording_id, emotion, created_at").eq("session_id", id),
+    supabase.from("emotion_takes").select("recording_id, emotion, created_at, recordings(created_at)").eq("session_id", id),
     supabase.from("emotions").select("id, reference_profile").in("id", row.emotions),
   ]);
   const profiles = Object.fromEntries((emotions ?? []).map((e) => [e.id as string, e.reference_profile as Profile]));
