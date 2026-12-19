@@ -185,6 +185,13 @@ def test_latest_take_per_emotion_wins():
     assert range_score.latest_takes(takes)["sad"]["recording_id"] == "new"
 
 
+def test_a_redo_wins_even_if_the_old_take_was_measured_later():
+    # The first take was slow: its row was saved after the redo's, but it was recorded first.
+    takes = [{"emotion": "sad", "created_at": "2026-12-17T10:00:09Z", "recorded_at": "2026-12-17T09:59:00Z", "recording_id": "old"},
+             {"emotion": "sad", "created_at": "2026-12-17T10:00:05Z", "recorded_at": "2026-12-17T09:59:40Z", "recording_id": "redo"}]  # fmt: skip
+    assert range_score.latest_takes(takes)["sad"]["recording_id"] == "redo"
+
+
 # ---------- Session scoring on a fake Supabase ----------
 
 

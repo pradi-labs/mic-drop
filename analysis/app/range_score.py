@@ -60,9 +60,10 @@ def range_score(scores: list[int], distinct: int | None) -> int:
 
 
 def latest_takes(takes: list[dict]) -> dict[str, dict]:
-    """The newest saved take per emotion: a redo replaces the take before it."""
+    """The newest take per emotion: a redo replaces the take before it. Ordered by when the take
+    was recorded, not when it was measured, since a slow earlier take can finish after its redo."""
     out: dict[str, dict] = {}
-    for t in sorted(takes, key=lambda t: t.get("created_at") or ""):
+    for t in sorted(takes, key=lambda t: t.get("recorded_at") or t.get("created_at") or ""):
         out[t["emotion"]] = t
     return out
 
@@ -192,7 +193,10 @@ def _save_streak(store: Store, session: dict, neutral_recording: str, total: int
         "user_id": session["user_id"],
         "exercise_id": EXERCISE_ID,
         "recording_id": neutral_recording,
-        "local_date": local_today(store.get_timezone(session["user_id"])).isoformat(),
+        # The day you practised (set by the browser), not the scoring day: a Retry the next day,
+        # after the judge was out of quota, still counts for the day of the session.
+        "local_date": session.get("local_date")
+        or local_today(store.get_timezone(session["user_id"])).isoformat(),
         "passed": passed,
         "result": {
             "summary": f"Range {total} out of 10. " + ("Passed." if passed else f"Goal: {pass_range}."),
