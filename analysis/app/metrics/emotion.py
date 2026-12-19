@@ -295,6 +295,13 @@ def _scaled(d: dict) -> dict:
     return {k: d[k] / SCALES[k] for k in DELTA_KEYS if d.get(k) is not None}
 
 
+def movement(d: dict) -> float | None:
+    """How far a take moved from the neutral one overall: root mean square of its changes in
+    typical sizes. None when nothing could be measured."""
+    v = list(_scaled(d).values())
+    return _r(float(np.sqrt(np.mean(np.square(v)))), 3) if v else None
+
+
 def distinctness(by_emotion: dict[str, dict]) -> dict:
     """How differently the emotions moved the voice, from their deltas vs neutral.
 
