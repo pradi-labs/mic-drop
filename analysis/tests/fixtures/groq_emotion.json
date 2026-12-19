@@ -1,0 +1,22 @@
+{
+  "id": "chatcmpl-test",
+  "object": "chat.completion",
+  "created": 1797490816,
+  "model": "openai/gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"emotions\": [{\"id\": \"angry\", \"score\": 7, \"reason\": \"You got 6 dB louder and your endings fell 2 semitones, which reads as angry.\", \"try\": \"Hit the first word of each sentence harder.\"}, {\"id\": \"sad\", \"score\": 5, \"reason\": \"You slowed down by 18% \\u2014 but your pitch stayed where it was.\", \"try\": \"Let your voice sink lower on the last word.\"}, {\"id\": \"curious\", \"score\": 8, \"reason\": \"Every sentence rose about 3 semitones at the end, like a real question.\", \"try\": \"Lean in a little more on the key word.\"}]}"
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1180,
+    "completion_tokens": 420,
+    "total_tokens": 1600
+  }
+}

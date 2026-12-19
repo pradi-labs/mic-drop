@@ -4,7 +4,14 @@
     uv run python -m app.cli --json clip.m4a
     uv run python -m app.cli --prompt "Tell us about yourself" --words warm,sure clip.m4a
 
-Needs GROQ_API_KEY in your shell. Clips named after the #16 set (fast, slow, monotone, lively,
+Emotion range calibration (#70): one neutral take and any number of emotion takes, each named
+after its emotion (neutral.m4a, angry.m4a, aditya-sad-2.m4a). Pass the sentence ids you read so
+the speaking rate can be measured. No Groq call.
+
+    uv run python -m app.cli emotion --sentences s01,s02,s03 neutral.m4a angry.m4a sad.m4a
+    uv run python -m app.cli emotion --json clips/*.m4a > features.json
+
+Needs GROQ_API_KEY in your shell (not for `emotion`). Clips named after the #16 set (fast, slow, monotone, lively,
 trailing-off, filler-heavy) also get a check: is the metric they were made to fail the lowest?
 """
 
@@ -15,6 +22,7 @@ import tempfile
 from pathlib import Path
 
 from app.audio import AudioError, to_wav
+from app.metrics import emotion as em
 from app.pipeline import analyze_wav
 from app.transcribe import TranscribeError
 
@@ -76,7 +84,106 @@ def print_table(rows: list[list[str]]) -> None:
         print("  ".join(str(x).ljust(w) for x, w in zip(r, widths, strict=True)).rstrip())
 
 
+SEED = Path(__file__).resolve().parents[2] / "supabase" / "seed"
+# The deltas shown in the emotion table, short names for the header.
+SHOWN = {
+    "pitch_mean_st": "pitch",
+    "pitch_range_st": "range",
+    "end_contour_st": "ends",
+    "energy_db": "energy",
+    "rate_pct": "rate%",
+    "pause_pct": "pause%",
+    "spectral_tilt_db": "tilt",
+}
+
+
+def emotion_for(name: str, ids: list[str]) -> str | None:
+    """The emotion a clip is named after: the longest emotion id (or "neutral") in its file name."""
+    stem = Path(name).stem.lower()
+    found = [i for i in [*ids, "neutral"] if i in stem]
+    return max(found, key=len) if found else None
+
+
+def _num(x: float | None) -> str:
+    return "-" if x is None else f"{x:+.1f}"
+
+
+def emotion_main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="app.cli emotion", description="Emotion range calibration.")
+    p.add_argument("clips", nargs="+")
+    p.add_argument("--sentences", default="", help="ids of the sentences read, e.g. s01,s02,s03")
+    p.add_argument("--json", action="store_true", help="print every take's features and deltas")
+    args = p.parse_args(argv)
+
+    emotions = {e["id"]: e for e in json.loads((SEED / "emotions.json").read_text())}
+    texts = {s["id"]: s for s in json.loads((SEED / "emotion_sentences.json").read_text())}
+    ids = [i.strip() for i in args.sentences.split(",") if i.strip()]
+    unknown = [i for i in ids if i not in texts]
+    if unknown:
+        print(f"unknown sentence ids: {', '.join(unknown)}", file=sys.stderr)
+        return 1
+    syllables = sum(texts[i]["syllables"] for i in ids) if ids else None
+
+    takes: dict[str, dict] = {}
+    for clip in args.clips:
+        label = emotion_for(clip, list(emotions))
+        if label is None:
+            print(f"{clip}: name it after its emotion (or neutral)", file=sys.stderr)
+            continue
+        with tempfile.TemporaryDirectory() as d:
+            wav = Path(d) / "audio.wav"
+            try:
+                to_wav(Path(clip), wav)
+            except AudioError as e:
+                print(f"{clip}: {e}", file=sys.stderr)
+                continue
+            takes[clip] = {"emotion": label, "features": em.features(wav, len(ids) or 3, syllables)}
+    neutral = next((t for t in takes.values() if t["emotion"] == "neutral"), None)
+    if neutral is None:
+        print("need a neutral take to compare against", file=sys.stderr)
+        return 1
+
+    for t in takes.values():
+        if t["emotion"] != "neutral":
+            t["deltas"] = em.deltas(neutral["features"], t["features"])
+            t["match"] = em.profile_match(t["deltas"], emotions[t["emotion"]]["reference_profile"])
+    by_emotion = {Path(c).stem: t["deltas"] for c, t in takes.items() if "deltas" in t}
+    spread = em.distinctness(by_emotion)
+    if args.json:
+        print(
+            json.dumps({"syllables": syllables, "takes": takes, "distinctness": spread}, indent=2)
+        )
+        return 0
+
+    head = ["clip", "emotion", "speech", *SHOWN.values(), "match"]
+    rows = []
+    for clip, t in takes.items():
+        f, d = t["features"], t.get("deltas", {})
+        m = t.get("match", {}).get("match")
+        rows.append(
+            [
+                Path(clip).name,
+                t["emotion"],
+                f"{f.get('speech_s') or 0:.0f}s",
+                *(_num(d.get(k)) if d else "" for k in SHOWN),
+                "" if "match" not in t else "-" if m is None else f"{round(m * 100)}%",
+            ]
+        )
+    widths = [max(len(str(x)) for x in col) for col in zip(head, *rows, strict=True)]
+    for r in [head, *rows]:
+        print("  ".join(str(x).ljust(w) for x, w in zip(r, widths, strict=True)).rstrip())
+    print("\nChange from the neutral take: pitch, range, ends and tilt in semitones or dB,")
+    print("rate and pause in percent. match: how close to the emotion's reference profile.")
+    if spread["score"] is not None:
+        c = spread["closest"]
+        print(f"Distinctness {spread['score']}/10. Most alike: {c['a']} and {c['b']}.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["emotion"]:
+        return emotion_main(argv[1:])
     p = argparse.ArgumentParser(description="Run Mic Drop analysis on local audio files.")
     p.add_argument("clips", nargs="+")
     p.add_argument("--json", action="store_true", help="print the full result for each clip")

@@ -341,5 +341,23 @@
     "check_type": "llm_five_words",
     "check_params": { "min_score": 3 },
     "basis": "judgement"
+  },
+  {
+    "id": "T5-emotion-range",
+    "metric": "tonality",
+    "title": "Emotion range",
+    "source": "Acting drill",
+    "instruction": "Read the same three sentences flat, then in three different emotions.",
+    "steps": [
+      "Read the three sentences in a flat, neutral voice.",
+      "Read them again in each emotion you're given, following its cue.",
+      "Make each emotion sound clearly different from the others."
+    ],
+    "duration_s": 90,
+    "script": null,
+    "goal": "Goal: a Range score of 6 or more out of 10.",
+    "check_type": "emotion_range",
+    "check_params": { "pass_range": 6 },
+    "basis": "judgement"
   }
 ]
