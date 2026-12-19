@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { ProfileView } from "@/app/profile/ProfileView";
 import { TabBarView } from "@/components/TabBar";
 
-// Development only: Profile with example values (#61). Changes pretend to save.
+// Development and Vercel previews only (lib/previews.ts): Profile with example values (#61). Changes pretend to save.
 // /home-preview/profile?state=filled (default) | empty
 export default function Preview(props: PageProps<"/home-preview/profile">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <>
       <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
