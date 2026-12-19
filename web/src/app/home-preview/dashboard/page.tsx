@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { DashboardView } from "@/app/dashboard/DashboardView";
 import { TabBarView } from "@/components/TabBar";
@@ -7,10 +8,10 @@ import { buildRangeSessions, type RangeSessionRow } from "@/lib/range/history";
 import type { ExerciseTake, ScoredTake } from "@/lib/dashboard/weekly";
 import { METRICS, type Metric } from "@/lib/scorecard/model";
 
-// Development only: Dashboard with sample data (Aditya, Melody focus week, Thu 17 Dec 2026).
+// Development and Vercel previews only (lib/previews.ts): Dashboard with sample data (Aditya, Melody focus week, Thu 17 Dec 2026).
 // /home-preview/dashboard?state=full (default) | early | empty
 export default function Preview(props: PageProps<"/home-preview/dashboard">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <>
       <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { PitchLine } from "@/components/PitchLine";
 import { Eyebrow, Judgement, Measured, MetricChip } from "@/components/ui/Badge";
 import { Banner } from "@/components/ui/Banner";
@@ -10,7 +11,7 @@ import { MicLink, RecordButton } from "@/components/ui/RecordButton";
 import { ScoreBars } from "@/components/ui/ScoreBars";
 import { WeakestCard } from "@/components/ui/WeakestCard";
 
-// Development only: the shared components (design v2, Design-System.html and the screens),
+// Development and Vercel previews only (lib/previews.ts): the shared components (design v2, Design-System.html and the screens),
 // with sample data. Scores are out of 10.
 
 const levels = <T,>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
@@ -19,7 +20,7 @@ const QUIET = levels(44, () => 0);
 const SIREN = levels<number | null>(120, (i) => (i < 100 ? 7 * Math.sin((i / 100) * Math.PI * 2 - Math.PI / 2) : null));
 
 export default function Preview() {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <main className="flex flex-col gap-8 px-5 pt-[52px] pb-16">
       <h1 className="font-display text-[28px] font-medium leading-[1.15] tracking-[-0.01em]">Components</h1>

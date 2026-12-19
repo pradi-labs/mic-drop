@@ -1,14 +1,15 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { SpotlightFlight } from "@/app/exercise/[id]/SpotlightFlight";
 import { type Demo, DEMOS } from "@/lib/game/flight";
 
-// Development only: Spotlight Flight without saving (plan 1.5a). The preview pane has no mic, so
+// Development and Vercel previews only (lib/previews.ts): Spotlight Flight without saving (plan 1.5a). The preview pane has no mic, so
 // by default holding the screen (or Space) is your loud voice; ?mic=1 listens to the real mic;
 // ?demo=good | flat | shy | shouter | trails | nopunch plays itself, right or with that mistake.
 // &first=1: a pass is today's first, so it "saves" and shows the streak moment (#79).
 export default function Preview(props: PageProps<"/home-preview/game">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <Suspense fallback={null}>
       <WithMode searchParams={props.searchParams} />

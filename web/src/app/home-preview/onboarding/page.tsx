@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { Onboarding, type Step } from "@/app/onboarding/Onboarding";
 
-// Development only: the onboarding steps with sample data, no mic and no writes.
+// Development and Vercel previews only (lib/previews.ts): the onboarding steps with sample data, no mic and no writes.
 // /home-preview/onboarding?step=words | mic | good | quiet | blocked | home
 export default function Preview(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <Suspense fallback={null}>
       <WithStep searchParams={props.searchParams} />
