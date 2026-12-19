@@ -78,7 +78,8 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
     return (
       <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
         <div className="-mx-2.5 flex items-center justify-between gap-2">
-          <Link href="/" aria-label="Close" className="flex size-11 items-center justify-center rounded-full">
+          {/* The first take ends on the Dashboard (#80): closing goes there too. */}
+          <Link href="/dashboard" aria-label="Close, go to your Dashboard" className="flex size-11 items-center justify-center rounded-full">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -93,12 +94,20 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
             {firstWhy(weakest, byMetric.get(weakest)?.value ?? null)} One exercise a day for 7 days, then we re-test.
           </p>
           <p className="font-voice text-xl italic leading-[1.25]">Everyone starts somewhere. Yours is right here.</p>
-          <Link
-            href={`/exercise/${fixFor(weakest, offered).id}`}
-            className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink"
-          >
-            Start your first exercise
-          </Link>
+          <div className="flex flex-col gap-1">
+            <Link
+              href="/dashboard"
+              className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink"
+            >
+              See your Dashboard
+            </Link>
+            <Link
+              href={`/exercise/${fixFor(weakest, offered).id}`}
+              className="flex h-11 items-center justify-center text-[15px] font-medium underline underline-offset-[3px]"
+            >
+              Start your first exercise
+            </Link>
+          </div>
         </section>
         <div className="flex items-baseline justify-between pt-4 pb-2">
           <h2 className="font-display text-lg font-medium leading-none">Your starting point</h2>
