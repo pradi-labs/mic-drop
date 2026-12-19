@@ -229,10 +229,13 @@ class SupabaseStore:
         r = self._http.get(
             "/rest/v1/emotion_takes",
             params={"session_id": f"eq.{session_id}",
-                    "select": "recording_id,emotion,features,ml,score,created_at",
+                    "select": "recording_id,emotion,features,ml,score,created_at,recordings(created_at)",
                     "order": "created_at.asc"},
         )  # fmt: skip
-        return self._check(r, "reading the emotion takes").json()
+        rows = self._check(r, "reading the emotion takes").json()
+        for row in rows:  # when it was recorded, for which take is the latest
+            row["recorded_at"] = (row.pop("recordings", None) or {}).get("created_at")
+        return rows
 
     def get_emotions(self, ids: list[str]) -> list[dict]:
         r = self._http.get(
