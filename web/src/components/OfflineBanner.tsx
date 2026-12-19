@@ -3,8 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { Banner } from "@/components/ui/Banner";
 
-// Edge-Offline: a banner on top while the phone has no connection. Takes stay on the device
-// and are sent when it's back.
+// Edge-Offline: a banner on top while the phone has no connection. Takes stay on the device,
+// and Stage offers to send an unscored one (PendingTake) once it's back.
 function subscribe(onChange: () => void) {
   window.addEventListener("online", onChange);
   window.addEventListener("offline", onChange);
@@ -20,7 +20,7 @@ export function OfflineBanner() {
   return (
     <div className="sticky top-0 z-40 px-5 pt-[max(12px,env(safe-area-inset-top))]">
       <Banner tone="offline">
-        <p className="text-sm leading-[1.4]">You&rsquo;re offline. Recordings are saved and will be scored when you&rsquo;re back.</p>
+        <p className="text-sm leading-[1.4]">You&rsquo;re offline. Takes are saved on this phone; send them from Stage when you&rsquo;re back.</p>
       </Banner>
     </div>
   );

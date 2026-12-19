@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SendAgain } from "@/app/record/SendAgain";
+import type { Kind } from "@/lib/analysis/submit";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +40,7 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
   if (!recording) notFound();
 
   if (recording.status !== "done") {
-    return <NotReady status={recording.status} error={recording.error} />;
+    return <NotReady id={id} kind={recording.kind} status={recording.status} error={recording.error} />;
   }
 
   const [{ data: scores }, { data: analysis }, previousOverall, fixes, { data: profile }] = await Promise.all([
@@ -90,15 +92,16 @@ async function previousTakeOverall(
 // Not scored yet. The Record screen normally waits for the result itself, so this is a take
 // opened from a link: still scoring (refreshes, gives up after two minutes), sent but never
 // analysed, or failed. None of them is a dead end: each says what to do and links back.
-function NotReady({ status, error }: { status: string | null; error: string | null }) {
-  if (status === "processing") return <RefreshUntilDone />;
+function NotReady({ id, kind, status, error }: { id: string; kind: string | null; status: string | null; error: string | null }) {
+  const again = <SendAgain id={id} kind={(kind ?? "daily") as Kind} />;
+  if (status === "processing") return <RefreshUntilDone again={again} />;
   const failure =
     status === "failed"
       ? { ...fromRowError(error), retry: false, rerecord: false }
       : {
           // "uploaded": sent, but the analysis never ran (e.g. Cancel before it started).
           title: "Not scored yet.",
-          body: "This take was sent but hasn’t been scored. Your recording is safe on this phone, so you can take it again on stage.",
+          body: "This take was sent but hasn’t been scored. If it’s saved on this phone, send it again. Or take a new one.",
           retry: false,
           rerecord: false,
         };
@@ -107,8 +110,9 @@ function NotReady({ status, error }: { status: string | null; error: string | nu
       failure={failure}
       actions={
         <>
-          <Link href="/performance" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
-            Take it again
+          {again}
+          <Link href={kind === "baseline" ? "/record" : "/performance"} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+            Record a new take
           </Link>
           <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
             Back to Stage

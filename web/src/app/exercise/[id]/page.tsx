@@ -2,7 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseRow } from "@/lib/exercise/model";
+import { ExerciseDone } from "./ExerciseDone";
 import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
+import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { localDate } from "@/lib/home/model";
 import { GameExercise } from "./GameExercise";
 
@@ -27,24 +29,19 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   if (!data) notFound();
   const exercise = data as ExerciseRow;
 
-  // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
-  if (exercise.check_type === "game") {
-    const { data: claims } = await supabase.auth.getClaims();
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("timezone")
-      .eq("id", claims?.claims?.sub ?? "")
-      .maybeSingle();
-    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} />;
-  }
-
   // Today so far: takes of this exercise, any pass, and the streak (for "Day 6" and "try 2 of 3").
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub ?? "";
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   const day = localDate(profile?.timezone);
   const [{ data: takes }, { data: streak }] = await Promise.all([
-    supabase.from("exercise_sessions").select("passed").eq("user_id", userId).eq("exercise_id", exercise.id).eq("local_date", day),
+    supabase
+      .from("exercise_sessions")
+      .select("passed, result")
+      .eq("user_id", userId)
+      .eq("exercise_id", exercise.id)
+      .eq("local_date", day)
+      .order("created_at", { ascending: false }),
     supabase.from("streaks").select("current_streak").eq("user_id", userId).maybeSingle(),
   ]);
   const today: Today = {
@@ -52,6 +49,19 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     streak: streak?.current_streak ?? 0,
     doneToday: (takes ?? []).some((t) => t.passed),
   };
+
+  // Passed today, or out of tries: no more takes today, just how it went (also where Stage's
+  // "See today's result" lands).
+  if (today.doneToday || today.triesUsed >= TRIES_PER_DAY) {
+    const pass = (takes ?? []).find((t) => t.passed) ?? takes?.[0];
+    const summary = (pass?.result as { summary?: unknown } | null)?.summary;
+    return <ExerciseDone exercise={exercise} passed={today.doneToday} summary={typeof summary === "string" ? summary : null} />;
+  }
+
+  // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
+  if (exercise.check_type === "game") {
+    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} />;
+  }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
   let prompt: Prompt | null = null;
