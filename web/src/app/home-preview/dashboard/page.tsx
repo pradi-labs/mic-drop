@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { DashboardView } from "@/app/dashboard/DashboardView";
 import { TabBarView } from "@/components/TabBar";
 import { dashboardData } from "@/lib/dashboard/load";
+import { buildRangeSessions, type RangeSessionRow } from "@/lib/range/history";
 import type { ExerciseTake, ScoredTake } from "@/lib/dashboard/weekly";
 import { METRICS, type Metric } from "@/lib/scorecard/model";
 
@@ -52,6 +53,22 @@ const SIRENS: ExerciseTake[] = [
   { localDate: "2026-12-16", metric: "melody", result: { range_st: 8, min_semitones: 10 } },
 ];
 
+// Emotion range: three sessions in "full", none in "early".
+const RANGE_ROWS: RangeSessionRow[] = (
+  [
+    ["2026-11-27", 4, ["Happy", "Sad", "Angry"]],
+    ["2026-12-09", 5, ["Calm", "Excited", "Doubtful"]],
+    ["2026-12-16", 7, ["Tired", "Confident", "Surprised"]],
+  ] as [string, number, string[]][]
+).map(([day, score, labels], i) => ({
+  id: `00000000-0000-4000-8000-0000000000a${i}`,
+  created_at: `${day}T07:00:00Z`,
+  status: "done",
+  range_score: score,
+  distinctness: score - 1,
+  result: { emotions: labels.map((label) => ({ label })) },
+}));
+
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = String((await searchParams).state ?? "full");
   if (state === "empty") return <DashboardView data={null} />;
@@ -66,6 +83,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
         takes: takes(early ? 1 : 4),
         exercises: early ? SIRENS.slice(0, 2) : SIRENS,
         tonalityDetail: { reasons: [{ quote: "Claims end on a rise", why: "Your voice went up at the end of a statement." }] },
+        rangeSessions: early ? [] : buildRangeSessions(RANGE_ROWS, TZ),
       })}
     />
   );

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseRow } from "@/lib/exercise/model";
@@ -17,6 +17,7 @@ export default function ExercisePage(props: PageProps<"/exercise/[id]">) {
 
 async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (id === "T5-emotion-range") redirect("/range"); // its own screen (#70)
   const supabase = await createClient();
   const { data } = await supabase
     .from("exercises")

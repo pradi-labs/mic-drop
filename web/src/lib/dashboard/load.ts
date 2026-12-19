@@ -13,6 +13,7 @@ import {
   weeksShown,
 } from "./weekly";
 import { addDays } from "@/lib/home/model";
+import { type RangeSession, sessionsSince } from "@/lib/range/history";
 
 /** The Dashboard's data from plain rows: shared by the page and the dev preview. */
 export function dashboardData(input: {
@@ -23,6 +24,7 @@ export function dashboardData(input: {
   takes: ScoredTake[];
   exercises: ExerciseTake[];
   tonalityDetail: Record<string, unknown> | null;
+  rangeSessions?: RangeSession[]; // all scored Emotion range sessions, newest first
 }): DashboardData | null {
   const { today, tz, takes, exercises } = input;
   if (!takes.length && !exercises.length) return null;
@@ -46,6 +48,7 @@ export function dashboardData(input: {
     ordered: orderCards(cards, input.focusMetric),
     overall: overallWeeks(cards, weeks, inWindow, tz),
     tonalityQuote: reasons(input.tonalityDetail)[0]?.quote ?? null,
+    rangeSessions: sessionsSince(input.rangeSessions ?? [], from),
   };
 }
 

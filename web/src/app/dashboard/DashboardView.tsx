@@ -12,6 +12,7 @@ import {
   overallLine,
   STRONG_LINE,
 } from "@/lib/dashboard/weekly";
+import type { RangeSession } from "@/lib/range/history";
 import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
 
 // Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, this week's focus, the
@@ -24,6 +25,8 @@ export type DashboardData = {
   ordered: Ordered;
   overall: OverallWeek[];
   tonalityQuote: string | null; // the newest Tonality reason, quoted
+  // Emotion range (#70): scored sessions in the same 4 weeks, newest first. Hidden when none.
+  rangeSessions?: RangeSession[];
 };
 
 export function DashboardView({ data }: { data: DashboardData | null }) {
@@ -57,6 +60,7 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
           <Card key={c.metric} card={c} kind="rest" early={early} quote={data.tonalityQuote} />
         ))}
         {!early && <Overall weeks={data.overall} />}
+        {data.rangeSessions && data.rangeSessions.length > 0 && <EmotionRange sessions={data.rangeSessions} />}
       </div>
     </>
   );
@@ -197,6 +201,52 @@ function Overall({ weeks }: { weeks: OverallWeek[] }) {
       {line && <p className="pt-1 font-voice text-[17px] italic leading-[1.25]">{line}</p>}
     </section>
   );
+}
+
+// Emotion range sessions (#70, Adi's T5 exercise): each with its 3 emotions and its Range score,
+// ticked when it passed, opening its report.
+function EmotionRange({ sessions }: { sessions: RangeSession[] }) {
+  const latest = sessions[0];
+  return (
+    <section aria-label="Emotion range" className="rounded-2xl border border-line bg-card p-4">
+      <div className="flex items-start justify-between pb-2">
+        <div className="flex flex-col gap-1.5">
+          <Eyebrow>Emotion range</Eyebrow>
+          <h2 className="font-display text-xl font-medium leading-[1.1]">Your range sessions</h2>
+        </div>
+        <div className="flex flex-col items-end gap-1.5">
+          <span className="tabular font-display text-[28px] font-medium leading-none">{latest.score}</span>
+          <span className="text-[11px] leading-none text-ink-2">latest</span>
+        </div>
+      </div>
+      {sessions.map((s) => (
+        <Link key={s.id} href={`/range/${s.id}`} className="flex min-h-11 items-center gap-3 border-t border-line py-3">
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-sm font-medium leading-[1.3]">{dayLabel(s.date)}</span>
+            {s.emotions.length > 0 && <span className="truncate text-[13px] leading-[1.3] text-ink-2">{s.emotions.join(" · ")}</span>}
+          </span>
+          <span className={`tabular flex shrink-0 items-center gap-1 text-sm font-medium ${s.passed ? "text-up" : ""}`}>
+            {s.passed && (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
+            {s.score}
+            <span className="text-xs font-normal text-ink-2">/ {SCORE_MAX}</span>
+            {s.passed && <span className="sr-only">, passed</span>}
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-ink-2">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+/** "Wed 16 Dec" */
+function dayLabel(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 function Empty() {

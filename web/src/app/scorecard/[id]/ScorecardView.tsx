@@ -4,7 +4,7 @@ import { ScoreBars } from "@/components/ui/ScoreBars";
 import type { ReactNode } from "react";
 import {
   checkBanners,
-  FIX,
+  fixFor,
   isNoisy,
   LABEL,
   METRICS,
@@ -17,6 +17,7 @@ import {
   weakestMetric,
   WEAKEST_LINE,
   type Features,
+  type Fix,
   type Metric,
   SCORE_MAX,
   type ScoreRow,
@@ -93,7 +94,7 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
           </p>
           <p className="font-voice text-xl italic leading-[1.25]">Everyone starts somewhere. Yours is right here.</p>
           <Link
-            href={`/exercise/${offered?.id ?? FIX[weakest].id}`}
+            href={`/exercise/${fixFor(weakest, offered).id}`}
             className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink px-[22px] text-[15px] font-medium text-on-ink"
           >
             Start your first exercise
@@ -109,7 +110,7 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
         </div>
         <section aria-label="Scores" className="flex flex-col">
           {METRICS.map((m) => (
-            <MetricRow key={m} metric={m} row={byMetric.get(m)} readOnly={readOnly} hairline faded={false} extra={null} />
+            <MetricRow key={m} metric={m} row={byMetric.get(m)} readOnly={readOnly} hairline faded={false} extra={null} fix={fixFor(m, fixes?.[m])} />
           ))}
         </section>
         <WordsSection
@@ -171,6 +172,7 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
               readOnly={readOnly}
               hairline={i > 0 && !prevIsWeakest}
               faded={noisy && m !== "tonality"}
+              fix={fixFor(m, fixes?.[m])}
               extra={m === "melody" && hasPitch ? <PitchToggle track={pitchTrack!} label={pitchLabel} /> : null}
             />
           );
@@ -259,6 +261,7 @@ function MetricRow({
   hairline,
   faded,
   extra,
+  fix,
 }: {
   metric: Metric;
   row: ScoreRow | undefined;
@@ -266,6 +269,7 @@ function MetricRow({
   hairline: boolean;
   faded: boolean;
   extra?: ReactNode;
+  fix: Fix;
 }) {
   const judgement = metric === "tonality";
   const scored = row?.score != null;
@@ -303,9 +307,39 @@ function MetricRow({
       </div>
       <TonalityNotes reasons={notes} tryNext={tip} />
       {extra}
+      <ExerciseToggle fix={fix} metric={metric} />
       {scored && row && <Votes scoreId={row.id} metricLabel={LABEL[metric]} initial={row.user_agrees} readOnly={readOnly} />}
       {!scored && <div className="h-2" />}
     </div>
+  );
+}
+
+// Every metric's exercise, behind a tap (#70). Only the weakest gets the highlighted "Fix it"
+// card; the rest stay in ink, so the one to work on still stands out.
+function ExerciseToggle({ fix, metric }: { fix: Fix; metric: Metric }) {
+  return (
+    <details className="group">
+      <summary
+        aria-label={`${LABEL[metric]} exercise: ${fix.name}, ${durationText(fix.seconds)}`}
+        className="flex h-11 w-fit cursor-pointer list-none items-center gap-1.5 text-[13px] text-ink-2 [&::-webkit-details-marker]:hidden"
+      >
+        <span>
+          Exercise: <span className="font-medium text-ink">{fix.name}</span>, {durationText(fix.seconds)}
+        </span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="transition-transform group-open:rotate-180">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="flex flex-col gap-3 rounded-xl bg-subtle p-3">
+        {fix.instruction && <p className="text-sm leading-[1.4]">{fix.instruction}</p>}
+        <Link
+          href={`/exercise/${fix.id}`}
+          className="flex h-11 w-full items-center justify-center rounded-full border border-line-strong bg-card text-sm font-medium"
+        >
+          Start {fix.name}
+        </Link>
+      </div>
+    </details>
   );
 }
 
@@ -324,7 +358,7 @@ function WeakestCard({
   const parts = valueParts(m, row.value);
   const notes = m === "tonality" ? reasons(row.detail).slice(0, 2) : [];
   const tip = m === "tonality" ? tryNext(row.detail) : null;
-  const fix = offered ? { id: offered.id, name: offered.title, seconds: offered.duration_s } : FIX[m];
+  const fix = fixFor(m, offered);
   return (
     <section
       aria-label={`${LABEL[m]}, your weakest`}

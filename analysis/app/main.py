@@ -3,8 +3,11 @@
 /analyze downloads the temporary copy, converts it to 16 kHz mono WAV, measures the real
 duration, runs the analysis pipeline (#13, with the prompt and 5 words for Tonality, #23), saves the `analyses` row and the `scores` rows (#22),
 marks the take done and only then deletes the temporary copy. An exercise take (#40) saves no
-scores: its check's pass or fail goes to `exercise_sessions` instead. The browser never calls this
-directly: the Next.js route /api/analyze forwards requests and adds ANALYSIS_TOKEN.
+scores: its check's pass or fail goes to `exercise_sessions` instead. An Emotion range take (#70)
+saves its measured features to `emotion_takes`; the last one in scores the session
+(app/range_score.py), and POST /emotion/score retries that. The browser never calls this
+directly: the Next.js routes /api/analyze and /api/emotion/score forward requests and add
+ANALYSIS_TOKEN.
 """
 
 import hmac
@@ -21,9 +24,12 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
+from app import range_score
 from app.audio import AudioError, to_wav, wav_duration
 from app.exercises import NEEDS_BASELINE, check
 from app.focus import SCORED_KINDS, local_today, new_week
+from app.metrics import emotion as em
+from app.metrics import emotion_ml
 from app.pipeline import ANALYZER_VERSION, analyze_wav
 from app.results import to_rows
 from app.store import Store, StoreError, store_from_env
@@ -31,6 +37,8 @@ from app.transcribe import TranscribeError
 
 # Shortest take worth converting. The app asks for 30 s; this only stops empty files.
 MIN_AUDIO_SECONDS = 1.0
+# An Emotion range take with less speech than this was a mis-tap or silence: redo it.
+MIN_EMOTION_SPEECH_S = 3.0
 
 log = logging.getLogger("analysis")
 app = FastAPI(title="Mic Drop analysis", version=ANALYZER_VERSION)
@@ -63,8 +71,24 @@ def get_analyzer() -> Analyzer:
     return analyze_wav
 
 
+def measure_emotion(wav: Path, sentences: int, syllables: int | None) -> dict:
+    return {"features": em.features(wav, sentences, syllables), "ml": emotion_ml.classify(wav)}
+
+
+def get_emotion_measurer() -> Analyzer:
+    return measure_emotion
+
+
+def get_emotion_judge() -> range_score.Judge:
+    return range_score.llm_judge
+
+
 class AnalyzeRequest(BaseModel):
     recording_id: str
+
+
+class EmotionScoreRequest(BaseModel):
+    session_id: str
 
 
 @app.get("/health")
@@ -77,6 +101,8 @@ def analyze(
     req: AnalyzeRequest,
     store: Annotated[Store, Depends(get_store)],
     analyzer: Annotated[Analyzer, Depends(get_analyzer)],
+    measurer: Annotated[Analyzer, Depends(get_emotion_measurer)],
+    judge: Annotated[range_score.Judge, Depends(get_emotion_judge)],
 ) -> dict:
     try:
         rid = str(uuid.UUID(req.recording_id))
@@ -101,6 +127,7 @@ def analyze(
         _fail(store, rid, "bad audio path")
         raise HTTPException(status_code=422, detail="This take's upload is in the wrong place.")
     exercise = _exercise(store, rec)  # None unless kind = 'exercise'
+    emotion = _emotion(store, rec)  # None unless kind = 'emotion'
 
     if not _update(store, rid, {"status": "processing", "error": None}, unless_done=True):
         return _done(store, rid)
@@ -116,11 +143,15 @@ def analyze(
 
     t_download = time.perf_counter()
     try:
-        if exercise is not None:
-            kwargs = {"exercise": exercise["check_type"]}
+        if emotion is not None:
+            kwargs = {"sentences": emotion["sentences"], "syllables": emotion["syllables"]}
+            duration, analysis = _process(data, Path(path).suffix, measurer, kwargs)
         else:
-            kwargs = {"context": _context(store, rec)}
-        duration, analysis = _process(data, Path(path).suffix, analyzer, kwargs)
+            if exercise is not None:
+                kwargs = {"exercise": exercise["check_type"]}
+            else:
+                kwargs = {"context": _context(store, rec)}
+            duration, analysis = _process(data, Path(path).suffix, analyzer, kwargs)
     except AudioError as e:
         if not _fail(store, rid, str(e)):
             return _done(store, rid)
@@ -143,6 +174,9 @@ def analyze(
         )
 
     t_analysis = time.perf_counter()
+    if emotion is not None:
+        timings = {"download": t_download - t0, "measure": t_analysis - t_download}
+        return _finish_emotion(store, rec, emotion, duration, analysis, judge, timings, t0)
     analysis_row, score_rows = to_rows(rid, rec["user_id"], analysis)
     if exercise is not None:
         score_rows = []  # an exercise take would skew the scorecard and progress (#40)
@@ -178,6 +212,115 @@ def analyze(
         "focus_week": focus,  # set only when this take started a new week (#41)
         **({"exercise": _reply(session)} if session else {}),
     }
+
+
+def _emotion(store: Store, rec: dict) -> dict | None:
+    """An Emotion range take's session, checked: the user's own, still open, and the take's
+    emotion one of the session's. With the sentences' count and syllables, for the rate."""
+    if rec.get("kind") != "emotion":
+        return None
+    sid, label = rec.get("emotion_session_id"), rec.get("emotion")
+    try:
+        session = store.get_emotion_session(sid) if sid else None
+        sentences = store.get_emotion_sentences(session["sentence_ids"]) if session else []
+    except StoreError as e:
+        log.error("emotion session %s: %s", rec["id"], e)
+        raise HTTPException(status_code=502, detail="Couldn't reach the database. Try again.")
+    if session is None or session["user_id"] != rec["user_id"]:
+        _fail(store, rec["id"], "emotion take without a known session")
+        raise HTTPException(status_code=422, detail="This take isn't linked to a session.")
+    if label not in ["neutral", *session["emotions"]]:
+        _fail(store, rec["id"], f"emotion {label!r} isn't in this session")
+        raise HTTPException(status_code=422, detail="This take's emotion isn't in its session.")
+    if session["status"] == "done":
+        _fail(store, rec["id"], "session already scored")
+        raise HTTPException(status_code=409, detail="This session is already scored.")
+    known = {s["id"]: s for s in sentences}
+    syllables = sum(known[i]["syllables"] for i in session["sentence_ids"] if i in known)
+    return {
+        "session": session,
+        "label": label,
+        "sentences": len(session["sentence_ids"]),
+        # Only when every sentence is known: a partial count would make the rate look slow.
+        "syllables": syllables if len(known) == len(session["sentence_ids"]) else None,
+    }
+
+
+def _finish_emotion(
+    store: Store,
+    rec: dict,
+    emotion: dict,
+    duration: float,
+    measured: dict,
+    judge: range_score.Judge,
+    timings: dict,
+    t0: float,
+) -> dict:
+    """Save the take's features, mark it done, delete the audio, then score the session if this
+    was its last take. Scoring never fails the take: the session says what happened."""
+    rid, path = rec["id"], rec["tmp_audio_path"]
+    features = measured["features"]
+    if (features.get("speech_s") or 0) < MIN_EMOTION_SPEECH_S:
+        if not _fail(store, rid, "too little speech"):
+            return _done(store, rid)
+        _delete(store, rid, path)  # silence won't have more speech on a retry
+        raise HTTPException(
+            status_code=422, detail="We couldn't hear you in this take. Record it again."
+        )
+    try:
+        store.save_emotion_take({
+            "recording_id": rid, "session_id": emotion["session"]["id"],
+            "user_id": rec["user_id"], "emotion": emotion["label"],
+            "features": features, "ml": measured.get("ml"),
+        })  # fmt: skip
+    except StoreError as e:
+        log.error("save emotion take %s: %s", rid, e)
+        if not _fail(store, rid, "couldn't save the take"):
+            return _done(store, rid)
+        raise HTTPException(status_code=502, detail="Couldn't save the take. Try again.")
+    _update(store, rid, {"status": "done", "duration_s": round(duration, 2), "error": None})
+    t_saved = time.perf_counter()
+    _delete(store, rid, path)
+    session = _score_session(store, emotion["session"]["id"], judge)
+    timings = {**timings, "save": t_saved - t0 - sum(timings.values()),
+               "score": time.perf_counter() - t_saved, "total": time.perf_counter() - t0}  # fmt: skip
+    print(json.dumps({"timings_s": {k: round(v, 2) for k, v in timings.items()},
+                      "recording_id": rid, "kind": "emotion",
+                      "audio_s": round(duration, 1)}), flush=True)  # fmt: skip
+    return {
+        **_result(rid, round(duration, 2)),
+        "emotion": {"take": emotion["label"], "features": features, "session": session},
+    }
+
+
+def _score_session(store: Store, session_id: str, judge: range_score.Judge) -> dict | None:
+    try:
+        return range_score.score_session(store, session_id, judge)
+    except StoreError as e:
+        log.error("emotion session %s: %s", session_id, e)
+        return None
+
+
+@app.post("/emotion/score", dependencies=[Depends(require_token)])
+def emotion_score(
+    req: EmotionScoreRequest,
+    store: Annotated[Store, Depends(get_store)],
+    judge: Annotated[range_score.Judge, Depends(get_emotion_judge)],
+) -> dict:
+    """Score a session (or return its saved score). For Retry after the judge failed, or when
+    the last take's run ended before scoring. Safe to call any number of times."""
+    try:
+        sid = str(uuid.UUID(req.session_id))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="session_id must be a uuid")
+    try:
+        session = range_score.score_session(store, sid, judge)
+    except StoreError as e:
+        log.error("emotion session %s: %s", sid, e)
+        raise HTTPException(status_code=502, detail="Couldn't reach the database. Try again.")
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return session
 
 
 def _exercise(store: Store, rec: dict) -> dict | None:
@@ -296,6 +439,12 @@ def _saved(store: Store, rec: dict) -> dict:
             session = store.get_exercise_session(rid)
             if session:
                 saved["exercise"] = _reply(session)
+        if rec.get("kind") == "emotion" and rec.get("emotion_session_id"):
+            session = store.get_emotion_session(rec["emotion_session_id"])
+            saved["emotion"] = {
+                "take": rec.get("emotion"),
+                "session": range_score.state(session) if session else None,
+            }
         return saved
     except StoreError as e:
         log.error("read results %s: %s", rid, e)

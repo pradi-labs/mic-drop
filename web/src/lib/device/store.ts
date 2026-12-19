@@ -39,7 +39,7 @@ export type SavedRecording = {
   promptId: string | null;
   recordedAt: string;
   savedAt: string;
-  kind?: "exercise"; // exercise takes (#43): kept, but not offered as Home's last take
+  kind?: "exercise" | "emotion"; // exercise (#43) and Emotion range (#70) takes: kept, but not Home's last take
 };
 
 /** What the Scorecard gets back: the audio, or a clear "not on this device". */
@@ -123,7 +123,7 @@ export function requestPersistence(): Promise<boolean> {
 }
 
 /** Save a take under its recording_id. Throws if this browser can't store it. */
-export async function saveRecording(take: Take, kind?: "exercise"): Promise<SavedRecording> {
+export async function saveRecording(take: Take, kind?: "exercise" | "emotion"): Promise<SavedRecording> {
   const rec: SavedRecording = {
     id: take.id,
     blob: take.blob,
@@ -148,7 +148,7 @@ export async function getRecording(id: string): Promise<Lookup> {
   }
 }
 
-/** The most recently saved take on this device, skipping exercise takes (#43). */
+/** The most recently saved take on this device, skipping exercise and Emotion range takes. */
 export async function getLatestRecording(): Promise<SavedRecording | null> {
   try {
     const db = await openDb();
@@ -160,7 +160,7 @@ export async function getLatestRecording(): Promise<SavedRecording | null> {
         const cursor = req.result;
         if (!cursor) return;
         const rec = cursor.value as SavedRecording;
-        if (rec.kind === "exercise") cursor.continue();
+        if (rec.kind) cursor.continue();
         else found = rec;
       };
       tx.oncomplete = () => resolve(found);

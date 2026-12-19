@@ -3,6 +3,7 @@ import { DashboardView } from "./DashboardView";
 import { dashboardData, windowStart } from "@/lib/dashboard/load";
 import type { ExerciseTake, ScoredTake } from "@/lib/dashboard/weekly";
 import { localDate } from "@/lib/home/model";
+import { buildRangeSessions, type RangeSessionRow } from "@/lib/range/history";
 import type { Metric } from "@/lib/scorecard/model";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,7 +33,7 @@ async function Progress() {
   const since = `${windowStart(today)}T00:00:00Z`;
   const sinceDay = windowStart(today);
 
-  const [focusRes, recRes, exRes] = await Promise.all([
+  const [focusRes, recRes, exRes, rangeRes] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric")
@@ -53,6 +54,12 @@ async function Progress() {
       .select("local_date, result, exercises(metric)")
       .eq("user_id", userId)
       .gte("local_date", sinceDay),
+    // Emotion range sessions (#70). Before #71's migration the table is missing: no card.
+    supabase
+      .from("emotion_sessions")
+      .select("id, created_at, status, range_score, distinctness, result")
+      .eq("user_id", userId)
+      .eq("status", "done"),
   ]);
 
   type ScoreJoin = { metric: Metric; score: number | null; value: number | null; detail: Record<string, unknown> | null };
@@ -80,6 +87,7 @@ async function Progress() {
         takes,
         exercises,
         tonalityDetail: tonality?.detail ?? null,
+        rangeSessions: buildRangeSessions((rangeRes.data ?? []) as RangeSessionRow[], tz),
       })}
     />
   );
