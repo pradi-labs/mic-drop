@@ -52,6 +52,7 @@ export function monday(today: string): string {
  * more, and the focus metric gets a point for each day you practise.
  */
 const AT_GOAL = 8;
+const RANGE_PASS = 6; // Emotion range passes at 6 / 10 (#70)
 
 function fromRatio(ratio: number): number {
   return Math.round(Math.min(SCORE_MAX, Math.max(0, AT_GOAL * ratio)) * 10) / 10;
@@ -62,9 +63,16 @@ export type ExerciseResult = Record<string, unknown> | null;
 /** The day score for one exercise take, or null when its result has nothing to compare. */
 export function exerciseScore(result: ExerciseResult): number | null {
   if (!result) return null;
+  const score = rawScore(result);
+  // A pass is 8 or more, so a take that didn't pass stays under 8, whatever else it got right
+  // (a Spotlight Flight round can clear 7 in 10 lines and still miss its loud lines).
+  return score != null && result.passed === false ? Math.min(score, AT_GOAL - 0.1) : score;
+}
+
+function rawScore(result: Record<string, unknown>): number | null {
   const n = (k: string) => (typeof result[k] === "number" ? (result[k] as number) : null);
-  // Out of 10 already (Emotion range).
-  if (n("range_score") != null) return n("range_score");
+  // Emotion range: out of 10 with a pass mark of 6, so 6 is "at the goal" like the others.
+  if (n("range_score") != null) return fromRatio(n("range_score")! / RANGE_PASS);
   // At least a goal: M1 semitones, Spotlight Flight lines.
   if (n("range_st") != null && n("min_semitones")) return fromRatio(n("range_st")! / n("min_semitones")!);
   // Spotlight Flight saves cleared and gates; the pass mark is 7 in 10 lines.

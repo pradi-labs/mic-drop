@@ -13,7 +13,7 @@ import { SLOW } from "@/lib/analysis/failure";
 const EVERY_MS = 3000;
 const GIVE_UP_MS = 2 * 60 * 1000;
 
-export function RefreshUntilDone() {
+export function RefreshUntilDone({ again }: { again?: React.ReactNode }) {
   const router = useRouter();
   const [gaveUp, setGaveUp] = useState(false);
 
@@ -30,8 +30,13 @@ export function RefreshUntilDone() {
   if (gaveUp) {
     return (
       <Failed
-        failure={{ ...SLOW, retry: false, rerecord: false, body: "This one has been scoring for over two minutes, so something got stuck. Your recording is safe on this phone. Take it again on stage, or check back later." }}
-        actions={<HomeLink label="Back to Stage" />}
+        failure={{ ...SLOW, retry: false, rerecord: false, body: "This one has been scoring for over two minutes, so something got stuck. If it’s saved on this phone, send it again, or check back later." }}
+        actions={
+          <>
+            {again}
+            <HomeLink label="Back to Stage" />
+          </>
+        }
       />
     );
   }

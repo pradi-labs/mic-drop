@@ -17,8 +17,9 @@ async function WithPrompts() {
   const supabase = await createClient();
   const [{ data }, { count }] = await Promise.all([
     supabase.from("prompts").select("id, text").order("id"),
-    // No scored-kind take yet: this one is the baseline (the end of onboarding).
-    supabase.from("recordings").select("id", { count: "exact", head: true }).in("kind", ["baseline", "daily"]),
+    // No scored take yet: this one is the baseline (the end of onboarding). A failed first take
+    // doesn't count, so its redo is still the first take.
+    supabase.from("recordings").select("id", { count: "exact", head: true }).in("kind", ["baseline", "daily"]).eq("status", "done"),
   ]);
   // Shuffle per request (after the cookie read, so it isn't baked into a prerender).
   // "New prompt" walks through this order on the client.

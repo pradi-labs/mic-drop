@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { StageView, type StageData } from "./StageView";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
-import { type FocusWeek, localDate } from "@/lib/home/model";
-import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
+import { type FocusWeek, focusDay, localDate, WEEK_DAYS } from "@/lib/home/model";
+import { type Attempt, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
 import { createClient } from "@/lib/supabase/server";
 
 // Stage (design v2): today's line, this week's focus and today's exercise, the focus metric day
@@ -74,7 +74,21 @@ async function Today() {
   const start = week.baseline_recording_id
     ? await supabase.from("scores").select("score").eq("recording_id", week.baseline_recording_id).eq("metric", week.metric).maybeSingle()
     : { data: null };
-  const latestDay = [...days].reverse().find((d): d is number => typeof d === "number") ?? null;
+  // "Now": the focus metric on the newest scored take since, the same 0-10 scale as "started".
+  // Exercise scores (the graph) are a different scale, where any pass is 8 or more.
+  const { data: latest } = await supabase
+    .from("recordings")
+    .select("id")
+    .eq("user_id", userId)
+    .in("kind", ["baseline", "daily"])
+    .eq("status", "done")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const now =
+    latest && latest.id !== week.baseline_recording_id
+      ? await supabase.from("scores").select("score").eq("recording_id", latest.id).eq("metric", week.metric).maybeSingle()
+      : { data: null };
 
   const passed = attempts
     .filter((a) => a.local_date === today && a.passed)
@@ -84,9 +98,10 @@ async function Today() {
   data.passedToday = passed ? { figure: figureOf(passed.result) } : null;
   data.focus = {
     metric: week.metric,
-    day: dayOfWeek(today),
+    // Day N of the focus week, counted from the day it started (it runs 7 days from that take).
+    day: Math.min(WEEK_DAYS, focusDay(week, today) ?? WEEK_DAYS),
     startScore: (start.data?.score as number | null | undefined) ?? null,
-    nowScore: latestDay,
+    nowScore: (now.data?.score as number | null | undefined) ?? null,
     days,
   };
   return <StageView data={data} />;
