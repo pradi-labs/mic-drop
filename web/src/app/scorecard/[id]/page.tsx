@@ -50,10 +50,11 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
     inAppExercises(supabase),
     supabase.from("profiles").select("timezone, created_at").eq("id", recording.user_id).maybeSingle(),
   ]);
-  // A weekly Performance is saved as a `daily` take until the analysis has its own kind.
   const tz = profile?.timezone;
   const week = weekNumber(profile?.created_at ? localDate(tz, new Date(profile.created_at)) : localDate(tz), localDate(tz, new Date(recording.created_at)));
-  const isSet = recording.kind !== "baseline";
+  // The weekly Performance (#83). Older `daily` takes (v1, and sets before #83) keep a plain title.
+  const isSet = recording.kind === "performance";
+  const isBaseline = recording.kind === "baseline";
 
   return (
     <ScorecardView
@@ -64,9 +65,9 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       pitchTrack={(analysis?.pitch_track ?? null) as (number | null)[] | null}
       transcript={(analysis?.transcript ?? null) as Transcript | null}
       fixes={fixes}
-      title={isSet ? `Week ${week} performance` : "Your baseline"}
-      redoHref={isSet ? "/performance" : "/record"}
-      first={!isSet && previousOverall == null}
+      title={isSet ? `Week ${week} performance` : isBaseline ? "Your baseline" : "Your take"}
+      redoHref={isBaseline ? "/record" : "/performance"}
+      first={isBaseline && previousOverall == null}
     />
   );
 }

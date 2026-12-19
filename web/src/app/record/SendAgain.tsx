@@ -64,9 +64,9 @@ export function PendingTake() {
         const { count } = await supabase
           .from("recordings")
           .select("id", { count: "exact", head: true })
-          .in("kind", ["baseline", "daily"])
+          .in("kind", ["baseline", "daily", "performance"])
           .eq("status", "done");
-        kind = count ? "daily" : "baseline";
+        kind = count ? "performance" : "baseline"; // after the first take, takes are Performances
       }
       if (!cancelled) setPending({ rec, kind });
     })();

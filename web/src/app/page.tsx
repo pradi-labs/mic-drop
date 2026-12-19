@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { StageView, type StageData } from "./StageView";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
-import { type FocusWeek, focusDay, localDate, WEEK_DAYS } from "@/lib/home/model";
-import { type Attempt, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
+import { type FocusWeek, localDate } from "@/lib/home/model";
+import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
 import { createClient } from "@/lib/supabase/server";
 
 // Stage (design v2): today's line, this week's focus and today's exercise, the focus metric day
@@ -32,6 +32,8 @@ async function Today() {
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
       .eq("user_id", userId)
+      // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+      .lte("start_date", today)
       .order("start_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1)
@@ -59,7 +61,7 @@ async function Today() {
       .from("recordings")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .in("kind", ["baseline", "daily"]);
+      .in("kind", ["baseline", "daily", "performance"]);
     if (count === 0) redirect("/onboarding");
     return <StageView data={data} />;
   }
@@ -80,7 +82,7 @@ async function Today() {
     .from("recordings")
     .select("id")
     .eq("user_id", userId)
-    .in("kind", ["baseline", "daily"])
+    .in("kind", ["baseline", "daily", "performance"])
     .eq("status", "done")
     .order("created_at", { ascending: false })
     .limit(1)
@@ -98,8 +100,9 @@ async function Today() {
   data.passedToday = passed ? { figure: figureOf(passed.result) } : null;
   data.focus = {
     metric: week.metric,
-    // Day N of the focus week, counted from the day it started (it runs 7 days from that take).
-    day: Math.min(WEEK_DAYS, focusDay(week, today) ?? WEEK_DAYS),
+    // Day N of the Monday-to-Sunday focus week (#83). A week with no Performance carries the
+    // focus on, so its row can be older than this Monday: the count is the weekday's.
+    day: dayOfWeek(today),
     startScore: (start.data?.score as number | null | undefined) ?? null,
     nowScore: (now.data?.score as number | null | undefined) ?? null,
     days,

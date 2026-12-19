@@ -12,7 +12,7 @@ export const WEEKS_SHOWN = 4;
 
 export type ScoredTake = {
   id: string;
-  kind: string; // "baseline" or "daily" (a Performance until it has its own kind)
+  kind: string; // "baseline", "performance", or "daily" (sets before #83)
   createdAt: string; // ISO
   scores: { metric: Metric; score: number | null; value: number | null }[];
 };
