@@ -3,7 +3,7 @@ import { MicIcon } from "@/components/MicIcon";
 
 // The record button (design v2): the only yellow control. Idle shows the mic, recording a
 // rounded stop square inside a soft ring that pulses (the one looping animation, off under
-// reduced motion), processing a spinner. 88 px on record screens, 80 px on the Performance.
+// reduced motion), processing a spinner. 88 px on record screens, 76 px on the Performance.
 
 export type RecordState = "idle" | "recording" | "disabled" | "processing";
 
@@ -15,7 +15,7 @@ export function RecordButton({
 }: {
   state: RecordState;
   onClick?: () => void;
-  size?: 88 | 80;
+  size?: 88 | 80 | 76;
   label?: string;
 }) {
   const recording = state === "recording";

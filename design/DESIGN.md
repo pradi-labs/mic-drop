@@ -5,7 +5,7 @@
 ## What changed since the spec
 
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
-2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on a lit stage with a tall stand-up mic, and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
+2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
 3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (list of all exercises) and Profile (streak, settings) are **not designed yet**: build them as simple placeholder screens.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and streak flame.
 
@@ -24,7 +24,7 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 
 | Route | Screens | Notes |
 | --- | --- | --- |
-| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, short floor strip |
+| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
 | `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Bow | One route with phases; see animation spec. Perf-4b-Dim is an alternative lighting, not needed for v1 |
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
@@ -52,8 +52,20 @@ Reference: the clickable prototype on the design canvas, and frames Perf-1 to Pe
 | --- | --- | --- |
 | closing | Rope extends; two velvet curtain panels slide in from the sides to meet in the middle; top valance drops in from above; Stage content fades out | 550 ms, ease `cubic-bezier(0.4,0,0.2,1)` |
 | closed | Gold-framed title card: "Tonight / Aditya, live / Week 3 performance · 3 to 5 min" | hold ~600 to 1100 ms |
-| opening | Curtains slide back to the sides and become tied-back drapes with gold tie-backs; perspective wooden floor and spotlight cone fade in; mic stand rises from below | 800 ms curtains, 900 ms stand `cubic-bezier(0.2,0.8,0.2,1)` |
+| opening | "Curtains up."; the curtains slide back to the sides and become tied-back drapes with gold tie-backs, still reaching the bottom; the house is there behind them; the mic rises from below | 800 ms curtains, 900 ms mic `cubic-bezier(0.2,0.8,0.2,1)` |
 | live UI | Close button, timer ("Aim for 3 to 5 min"), prompt card, yellow record button fade in | 300 ms |
+
+**The speaker's view (#97, frames Perf-1 to Perf-5).** The Performance is seen from the stage, not from the audience:
+- **the house ahead:** rows of the audience in the dark, rim-lit in gold, under a spotlight with its lamp and beam (`public/stage/house.svg`, from the design)
+- **the stage at your feet:** dark boards from the stage's edge (240 px above the bottom), the edge lit gold with a glow, and a warm pool where you stand. While live, your level runs along the edge as a gold line
+- **your mic, right in front of you, seen from behind:** a dark grille with a warm rim of light and a gold band, the stand going down out of the frame behind the record button
+- **full-length drapes on both sides, and no floor:** closed, while opening and tied back, they run from the top to the bottom of the screen. The wooden floor is gone from Stage and the Performance, closing curtains included
+- **the valance:** a flat 46 px velvet band with a gold line (`--gold-line`), on Stage's closing too
+- **the controls on dark glass** (white at 10%, a white border at 18%, a 16 px blur): close, the timer pill (a red dot while live), the prompt card (one line while live), and "Tap to go live" under the record button
+- **velvet:** deeper reds, `--velvet` #6E1626, `--velvet-dark` #3E0A15, `--velvet-light` #9C2B3A
+- **opening:** "Curtains up." and "Lights on you. One breath, then go." while the curtains part
+
+Perf-4b (house lights up) stays an alternative, not built.
 
 Leaving (close button): reverse via closed, then back to Stage. `prefers-reduced-motion`: skip straight to the end state, no movement. The record button pulse while live is the only looping animation.
 
@@ -79,7 +91,7 @@ Performance recording: 3 to 5 min, "LIVE" chip, level meter under the prompt, ti
 
 ## Shared components
 
-Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgement badges, Tonality row, agree / disagree thumbs, word choice card (dashed, "Not scored"), transcript, audio player, pitch line, record button (idle, recording, disabled, processing), level meter, banners, buttons (ink primary, ghost, text), bottom nav (4 tabs), weekly line chart, stage pieces (valance, curtain panel, tied-back curtain, floor strip, perspective floor, mic stand, rope lever, title card). See v1 notes in each screen; states are drawn on the canvas.
+Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgement badges, Tonality row, agree / disagree thumbs, word choice card (dashed, "Not scored"), transcript, audio player, pitch line, record button (idle, recording, disabled, processing), level meter, banners, buttons (ink primary, ghost, text), bottom nav (4 tabs), weekly line chart, stage pieces (valance, curtain panel, tied-back curtain, mic stand, rope lever, title card). See v1 notes in each screen; states are drawn on the canvas.
 
 ## Decisions and assumptions (confirm with Aditya if unsure)
 

@@ -4,16 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
-import {
-  Backstage,
-  ClosedCurtains,
-  ClosedFloor,
-  Curtain,
-  MicStand,
-  StageFloor,
-  TitleCard,
-  Valance,
-} from "@/components/stage/Scene";
+import { ClosedCurtains, Curtain, House, MicFromBehind, StageFront, TitleCard, Valance } from "@/components/stage/Scene";
 import { MicBlocked } from "@/app/record/RecordScreen";
 import { Failed, Waiting, useSubmit } from "@/app/record/submit";
 import { saveOnDevice, saveRecording } from "@/lib/device/store";
@@ -44,8 +35,8 @@ const NEAR_END_S = 270; // the recorder stops itself at 5:00
 
 type Phase = "closed" | "opening" | "ready" | "live" | "bow" | "scoring" | "leaving" | "left";
 
-/** Development preview only: hold one phase with sample recorder values. */
-export type PerfPreview = { phase: Phase; elapsed?: number; durationS?: number; levels?: number[] };
+/** Development preview only: hold one phase with sample recorder values; `at` holds the opening 0..1. */
+export type PerfPreview = { phase: Phase; elapsed?: number; durationS?: number; levels?: number[]; at?: number };
 
 export function PerformanceScreen({ name, week, prompts, preview }: { name: string; week: number; prompts: Prompt[]; preview?: PerfPreview }) {
   const router = useRouter();
@@ -83,8 +74,11 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   }, []);
 
   useAfter(phase === "closed" && !preview ? "closed" : null, CLOSED_HOLD_MS, () => setPhase("opening"));
-  const opening = useProgress(phase === "opening" ? "opening" : null, OPENING_MS);
-  const stand = useProgress(phase === "opening" && !preview ? "stand" : null, STAND_MS, () => setPhase((p) => (p === "opening" ? "ready" : p)));
+  const held01 = preview?.phase === "opening" ? (preview.at ?? 0.5) : null;
+  const openingRun = useProgress(phase === "opening" && held01 === null ? "opening" : null, OPENING_MS);
+  const opening = held01 ?? openingRun;
+  const standRun = useProgress(phase === "opening" && !preview ? "stand" : null, STAND_MS, () => setPhase((p) => (p === "opening" ? "ready" : p)));
+  const stand = held01 ?? standRun;
   const leaving = useProgress(phase === "leaving" ? "leaving" : null, OPENING_MS);
   useAfter(phase === "leaving" && leaving >= 1 ? "left" : null, LEAVE_HOLD_MS, () => {
     try {
@@ -105,9 +99,11 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   // A blocked mic shows once the stage is lit, so the curtains still play.
   if (rec.status === "blocked" && (phase === "ready" || phase === "live")) return <MicBlocked />;
 
-  // Curtain geometry: closed panels (half the width each) open into tied-back drapes.
+  // Curtain geometry: closed panels (half the width each) open into tied-back drapes, top to
+  // bottom both ways (#97). No floor under them.
   const half = size.w / 2;
-  const drapeW = (96 / 390) * size.w;
+  const drapeW = (92 / 390) * size.w;
+  const drapeH = size.h;
   const open =
     phase === "opening" ? easeInOut(opening) : phase === "leaving" ? 1 - easeInOut(leaving) : phase === "closed" || phase === "left" ? 0 : 1;
   const rise = phase === "opening" ? easeOut(stand) : phase === "leaving" ? 1 - easeInOut(leaving) : open;
@@ -117,57 +113,58 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   if (phase === "scoring" && rec.take) return <Scoring take={rec.take} onAgain={() => { rec.reset(); setPhase("ready"); }} />;
 
   return (
-    <main ref={box} className="relative h-dvh overflow-hidden" aria-label={`Week ${week} performance`}>
-      <Backstage light={open} />
-      {!closedLook && <StageFloor light={open} />}
-      {!closedLook && <MicStand rise={rise} height={size.h - 164 - 300} />}
+    <main ref={box} className="relative h-dvh overflow-hidden bg-[#120A0E]" aria-label={`Week ${week} performance`}>
+      {/* What you see from the stage (#97): the house ahead, the stage's edge, your mic in front. */}
+      {closedLook ? (
+        <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
+      ) : (
+        <>
+          <House height={size.h} />
+          <StageFront height={size.h} levels={phase === "live" ? rec.levels.slice(-48) : undefined} />
+          <MicFromBehind height={size.h} rise={rise} />
+        </>
+      )}
       {closedLook ? (
         <>
-          <ClosedFloor />
           <ClosedCurtains />
           <Valance open={false} />
           {phase === "closed" && <TitleCard name={name} week={week} />}
         </>
       ) : (
         <>
-          <Curtain width={lerp(half, drapeW, open)} height={lerp(size.h - 110, size.h - 174, open)} tie={open} />
-          <Curtain width={lerp(half, drapeW, open)} height={lerp(size.h - 110, size.h - 174, open)} tie={open} flip />
+          <Curtain width={lerp(half, drapeW, open)} height={drapeH} tie={open} z={5} />
+          <Curtain width={lerp(half, drapeW, open)} height={drapeH} tie={open} flip z={5} />
           <Valance open />
-          {phase === "opening" && opening < 0.4 && (
-            <p
-              aria-hidden="true"
-              className="absolute inset-x-0 top-[110px] z-[5] text-center font-voice text-[26px] italic leading-[1.2]"
-              style={{ opacity: 1 - opening / 0.4 }}
-            >
-              Curtains up…
-            </p>
+          {phase === "opening" && (
+            <div aria-hidden="true" className="absolute inset-x-0 top-[300px] z-[8] text-center text-[#FFF7EE]" style={{ opacity: opening < 0.5 ? 1 : Math.max(0, 1 - (stand - 0.5) / 0.5) }}>
+              <p className="font-voice text-[34px] italic leading-[1.1]">Curtains up.</p>
+              <p className="pt-2 text-[13px] leading-[1.4] text-[#FFF7EE]/70">Lights on you. One breath, then go.</p>
+            </div>
           )}
         </>
       )}
 
       {/* The live UI: close, timer, prompt or meter, record. Fades in once the stage is lit. */}
       <div
-        className="absolute inset-0 z-[5] transition-opacity ease-out motion-reduce:transition-none"
+        className="absolute inset-0 z-[8] text-[#FFF7EE] transition-opacity ease-out motion-reduce:transition-none"
         style={{ opacity: uiShown ? 1 : 0, visibility: uiShown ? "visible" : "hidden", transitionDuration: `${LIVE_UI_MS}ms` }}
       >
-        <div className="absolute inset-x-3 top-[74px] flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => (phase === "live" ? setConfirmLeave(true) : leave())}
-            aria-label="Leave the stage"
-            className="flex size-11 items-center justify-center rounded-full bg-white/85"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-          <Timer phase={phase} elapsed={rec.elapsed} take={rec.take} />
-        </div>
+        <button
+          type="button"
+          onClick={() => (phase === "live" ? setConfirmLeave(true) : leave())}
+          aria-label="Leave the stage"
+          className={`${GLASS} absolute top-16 left-3.5 flex size-11 items-center justify-center rounded-full`}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <Timer phase={phase} elapsed={rec.elapsed} take={rec.take} />
 
         {phase === "ready" && prompt && (
           <PromptCard week={week} prompt={prompt} canShuffle={prompts.length > 1} onShuffle={() => setPromptAt((i) => i + 1)} />
         )}
-        {phase === "live" && <LiveMeter levels={rec.levels} />}
+        {phase === "live" && prompt && <PromptLine prompt={prompt} />}
         {phase === "bow" && rec.take && (
           <Bow
             take={rec.take}
@@ -180,21 +177,23 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
         )}
 
         {(phase === "ready" || phase === "live") && (
-          <div className="absolute inset-x-0 bottom-9 flex flex-col items-center gap-2.5">
-            <RecordButton
-              size={80}
+          <div className="absolute inset-x-0 bottom-[30px] flex flex-col items-center gap-2.5">
+            <span className="rounded-full shadow-[0_0_0_10px_rgba(255,200,61,0.12),0_0_40px_6px_rgba(255,200,61,0.35)]">
+              <RecordButton
+                size={76}
               state={phase === "live" ? (rec.status === "recording" ? "recording" : "disabled") : rec.status === "checking" || rec.status === "unsupported" ? "disabled" : "idle"}
               label={phase === "live" ? "Finish your set" : "Go live"}
-              onClick={() => {
-                if (phase === "live") {
-                  if (rec.status === "recording") rec.stop();
-                } else {
-                  setPhase("live");
-                  rec.start(prompt?.id || null);
-                }
-              }}
-            />
-            <span className="rounded-full bg-white/85 px-2.5 py-1.5 text-xs font-medium leading-[1.3]" aria-live="polite">
+                onClick={() => {
+                  if (phase === "live") {
+                    if (rec.status === "recording") rec.stop();
+                  } else {
+                    setPhase("live");
+                    rec.start(prompt?.id || null);
+                  }
+                }}
+              />
+            </span>
+            <span className={`${GLASS} max-w-[calc(100%-48px)] rounded-full px-3 py-[7px] text-center text-xs font-medium leading-[1.3]`} aria-live="polite">
               {rec.status === "unsupported"
                 ? "This browser can't record audio. Open Mic Drop in Safari or Chrome."
                 : rec.status === "error"
@@ -203,7 +202,7 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
                     ? rec.status === "starting"
                       ? "Allow the microphone to start."
                       : "Tap to finish your set"
-                    : "Tap to go live. Stand up if you can."}
+                    : "Tap to go live"}
             </span>
           </div>
         )}
@@ -225,6 +224,10 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   );
 }
 
+// The dark glass the controls sit on (design Perf-4, Perf-5).
+const GLASS = "border border-white/[0.18] bg-white/10 backdrop-blur-[16px]";
+
+// Perf-4/5: the time on stage in a pill at the top, with a red dot while live.
 function Timer({ phase, elapsed, take }: { phase: Phase; elapsed: number; take: Take | null }) {
   const live = phase === "live";
   const seconds = phase === "bow" && take ? take.durationS : live ? elapsed : 0;
@@ -236,51 +239,50 @@ function Timer({ phase, elapsed, take }: { phase: Phase; elapsed: number; take: 
         ? "In range"
         : "Stops at 5:00";
   return (
-    <div className="flex flex-col items-end gap-0.5 rounded-xl bg-white/85 px-3 py-2" role="timer" aria-label={`${formatShort(seconds)}, ${hint}`}>
-      <span className="tabular font-display text-lg font-medium leading-none">{formatTimer(seconds)}</span>
-      <span className="text-[10.5px] leading-none text-ink-2">{hint}</span>
+    <div
+      className={`${GLASS} absolute top-16 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full px-3.5 py-2`}
+      role="timer"
+      aria-label={`${live ? "Live, " : ""}${formatShort(seconds)}, ${hint}`}
+    >
+      {live && <span aria-hidden="true" className="size-[7px] rounded-full bg-[#FF5A4E] shadow-[0_0_8px_#FF5A4E] motion-safe:animate-pulse" />}
+      <span className="tabular font-display text-[22px] font-medium leading-none tracking-[0.02em]">{formatTimer(seconds)}</span>
+      <span aria-hidden="true" className="h-4 w-px bg-white/25" />
+      <span className="whitespace-nowrap text-[11px] leading-[1.2] text-[#FFF7EE]/70">{hint}</span>
     </div>
   );
 }
 
+// Perf-4: the prompt in a glass card, with a new one on tap.
 function PromptCard({ week, prompt, canShuffle, onShuffle }: { week: number; prompt: Prompt; canShuffle: boolean; onShuffle: () => void }) {
   return (
-    <div className="absolute inset-x-[104px] top-[136px] rounded-[14px] bg-white/90 px-3 py-3.5 text-center max-[379px]:inset-x-[88px]">
-      <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Week {week} · your set</p>
-      <p className="pt-2 font-display text-[17px] font-medium leading-[1.25]" aria-live="polite">
+    <div className={`${GLASS} absolute inset-x-6 top-[124px] rounded-[18px] px-[18px] py-4`}>
+      <div className="flex min-h-5 items-center justify-between">
+        <p className="text-[10.5px] font-medium uppercase leading-none tracking-[0.12em] text-[#FFF7EE]/70">Week {week} · your set</p>
+        {canShuffle && (
+          <button type="button" onClick={onShuffle} className="-my-3 -mr-2 inline-flex min-h-11 items-center gap-[5px] px-2 text-xs font-medium leading-none underline-offset-2 hover:underline">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M16 4h4v4M20 4l-7 7M4 20l6.5-6.5M16 20h4v-4M20 20l-5-5M4 4l5 5" />
+            </svg>
+            New prompt
+          </button>
+        )}
+      </div>
+      <p className="pt-2.5 font-display text-xl font-medium leading-[1.3]" aria-live="polite">
         {prompt.text}
       </p>
-      {canShuffle && (
-        <button type="button" onClick={onShuffle} className="-mt-1.5 -mb-4 inline-flex min-h-11 items-center gap-[5px] text-xs font-medium leading-none underline-offset-2 hover:underline">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M16 4h4v4M20 4l-7 7M4 20l6.5-6.5M16 20h4v-4M20 20l-5-5M4 4l5 5" />
-          </svg>
-          New prompt
-        </button>
-      )}
     </div>
   );
 }
 
-// Perf-5: the LIVE chip and the last few seconds of level, 34 bars.
-function LiveMeter({ levels }: { levels: number[] }) {
-  const bars = levels.slice(-34);
+// Perf-5: while live the prompt shrinks to one line, out of the way of the audience.
+function PromptLine({ prompt }: { prompt: Prompt }) {
   return (
-    <>
-      <div className="absolute top-[136px] left-5 flex items-center gap-2 rounded-full bg-white/90 px-2.5 py-[7px]">
-        <span className="size-2 rounded-full bg-error" aria-hidden="true" />
-        <span className="text-[11px] font-medium uppercase leading-none tracking-[0.08em]">Live</span>
-      </div>
-      <div
-        role="img"
-        aria-label="Live level meter"
-        className="absolute inset-x-[104px] top-[186px] flex h-14 items-center gap-[3px] rounded-[14px] bg-white/90 px-3 max-[379px]:inset-x-[88px]"
-      >
-        {bars.map((v, i) => (
-          <span key={i} className="flex-1 rounded-[2px] bg-ink" style={{ height: Math.max(4, Math.round(v * 50)) }} />
-        ))}
-      </div>
-    </>
+    <div className={`${GLASS} absolute inset-x-6 top-[124px] flex items-baseline gap-2 rounded-[14px] px-3.5 py-2.5`}>
+      <span className="whitespace-nowrap text-[10.5px] font-medium uppercase leading-none tracking-[0.1em] text-[#FFF7EE]/70">Your set</span>
+      <span className="truncate text-[13px] leading-[1.3]" title={prompt.text}>
+        {prompt.text}
+      </span>
+    </div>
   );
 }
 
@@ -293,7 +295,7 @@ function Bow({ take, onScore, onAgain }: { take: Take; onScore: () => void; onAg
   }, [take, short]);
   return (
     <>
-      <div role="status" className="absolute inset-x-10 top-[150px] rounded-2xl bg-white/95 px-4 py-5 text-center">
+      <div role="status" className="absolute inset-x-10 top-[150px] rounded-2xl bg-white/95 px-4 py-5 text-center text-ink">
         <p className="font-voice text-[34px] italic leading-[1.05]">{short ? "Short set!" : "Encore!"}</p>
         <p className="pt-2 text-sm leading-[1.45] text-ink-2">
           {short

@@ -47,7 +47,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
       {shut > 0 && (
         <div aria-hidden="true" className="pointer-events-auto absolute inset-0 z-20">
           <div className="absolute inset-0" style={{ opacity: shut, background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
-          <ClosedCurtains share={shut} floor={26} />
+          <ClosedCurtains share={shut} />
           <Valance open={false} drop={shut} />
         </div>
       )}
