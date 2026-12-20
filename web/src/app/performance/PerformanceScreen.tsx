@@ -340,7 +340,8 @@ function Ovation({ take, preview, onAgain }: { take: Take; preview?: PerfPreview
       : submit.phase === "analysing"
         ? Math.min(4, Math.floor((waited * 1000) / SCORE_TICK_MS))
         : 0;
-  useAfter(scored && !preview ? "bravo" : null, BRAVO_HOLD_MS, () => router.push("/dashboard"));
+  // Replace, not push: Back from the Dashboard skips this week's spent Performance.
+  useAfter(scored && !preview ? "bravo" : null, BRAVO_HOLD_MS, () => router.replace("/dashboard"));
 
   if (submit.phase === "failed" && submit.failure) return <Failed failure={submit.failure} onRetry={submit.run} onRerecord={onAgain} />;
   if (submit.phase === "off" || submit.phase === "cancelled")

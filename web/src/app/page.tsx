@@ -5,6 +5,7 @@ import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
 import { type FocusWeek, localDate } from "@/lib/home/model";
 import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
+import { performedThisWeek } from "@/lib/stage/performed";
 import { createClient } from "@/lib/supabase/server";
 
 // Stage (design v2): today's line, this week's focus and today's exercise, the focus metric day
@@ -27,7 +28,7 @@ async function Today() {
   if (!userId) return <StageView data={data} />;
 
   const since = monday(today);
-  const [focusRes, attemptsRes, perfRes, offered] = await Promise.all([
+  const [focusRes, attemptsRes, performed, offered] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
@@ -43,18 +44,13 @@ async function Today() {
       .select("exercise_id, local_date, passed, result, created_at")
       .eq("user_id", userId)
       .gte("local_date", since),
-    // This week's Performance. Until the `performance` kind exists this finds nothing.
-    supabase
-      .from("recordings")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("kind", "performance")
-      .gte("created_at", `${since}T00:00:00`),
+    // This week's Performance (scored or being scored): the rope shows it's done.
+    performedThisWeek(supabase, userId, today),
     inAppExercises(supabase),
   ]);
 
   const week = (focusRes.data as FocusWeek | null) ?? null;
-  data.performanceDone = (perfRes.count ?? 0) > 0;
+  data.performanceDone = performed;
   if (!week) {
     // No take at all yet: onboarding first (5 words, mic check, the baseline).
     const { count } = await supabase

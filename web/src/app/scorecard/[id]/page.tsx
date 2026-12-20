@@ -66,7 +66,8 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       transcript={(analysis?.transcript ?? null) as Transcript | null}
       fixes={fixes}
       title={isSet ? `Week ${week} performance` : isBaseline ? "Your baseline" : "Your take"}
-      redoHref={isBaseline ? "/record" : "/performance"}
+      // A Performance is once a week: its scorecard has no "take it again".
+      redoHref={isBaseline ? "/record" : isSet ? null : "/performance"}
       first={isBaseline && previousOverall == null}
     />
   );
