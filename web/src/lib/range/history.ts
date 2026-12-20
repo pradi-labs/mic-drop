@@ -1,7 +1,6 @@
 // Emotion range history for the Dashboard (#70): one row per scored session. Pure functions.
 
-import type { Range } from "@/lib/dashboard/model";
-import { addDays, localDate } from "@/lib/home/model";
+import { localDate } from "@/lib/home/model";
 
 // T5-emotion-range's check_params.pass_range (the report, #75, uses the same goal).
 const PASS_RANGE = 6;
@@ -42,10 +41,8 @@ export function buildRangeSessions(rows: RangeSessionRow[], tz: string | null | 
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** The sessions inside the Dashboard's range, as for takes. */
-export function sessionsInRange(sessions: RangeSession[], range: Range, today: string): RangeSession[] {
-  if (range === "all") return sessions;
-  const from = addDays(today, -(range === "7d" ? 6 : 29));
+/** The sessions from `from` (a local day) on: the Dashboard's last 4 Monday weeks (design v2). */
+export function sessionsSince(sessions: RangeSession[], from: string): RangeSession[] {
   return sessions.filter((s) => s.date >= from);
 }
 

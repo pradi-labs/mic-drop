@@ -16,7 +16,7 @@ export type ExerciseRow = {
 };
 
 /** passed: true or false, or null when nothing could be measured ("try again", not "failed"). */
-export type Outcome = { passed: boolean | null; summary: string };
+export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null };
 
 export const PACE_WPM = 140; // R1: the bar shows where you should be at this pace
 
@@ -30,6 +30,7 @@ export function outcomeFrom(reply: Record<string, unknown>): Outcome {
   return {
     passed,
     summary: summary ?? (passed === null ? "Couldn't measure this one. Try it again a little louder." : ""),
+    figure: figureOf(resultFrom(reply)),
   };
 }
 
@@ -46,7 +47,40 @@ export function paceShare(script: string, elapsedS: number): number {
 
 // The line shown while recording, where there's nothing to read (M1, P1).
 export function cue(ex: ExerciseRow, promptText: string | null): string {
-  if (ex.check_type === "pitch_range") return "Glide on “ng”, lowest to highest and back, 5 times.";
+  if (ex.check_type === "pitch_range") return "Up on “ooo”, then back down.";
   if (promptText) return promptText;
   return ex.instruction;
+}
+
+// ---------- Design v2: the result's big number ----------
+
+/** "11.4" "semitones of range" "Goal 10 or more": what the pass and fail screens show. */
+export type Figure = { number: string; unit: string; goal: string };
+
+const one = (v: number) => (Math.round(v * 10) / 10).toString();
+
+/** The plain number from a check's result, or null when the result has none to show. */
+export function figureOf(result: Record<string, unknown> | null | undefined): Figure | null {
+  if (!result) return null;
+  const n = (k: string) => (typeof result[k] === "number" ? (result[k] as number) : null);
+  if (n("range_st") != null)
+    return { number: one(n("range_st")!), unit: "semitones of range", goal: `Goal ${one(n("min_semitones") ?? 10)} or more` };
+  if (n("fillers_per_min") != null) {
+    const target = n("baseline_target");
+    const limit = n("max_per_min") ?? 2;
+    const goal = target != null && target > limit ? `Goal ${one(target)} or fewer, half your usual` : `Goal ${one(limit)} or fewer`;
+    return { number: one(n("fillers_per_min")!), unit: "fillers a minute", goal };
+  }
+  if (n("wpm") != null)
+    return { number: String(Math.round(n("wpm")!)), unit: "words a minute", goal: `Goal ${n("min_wpm")} to ${n("max_wpm")}` };
+  if (n("end_drop_db") != null)
+    return { number: one(n("end_drop_db")!), unit: "dB drop at your endings", goal: `Goal ${one(n("max_db") ?? 2)} or less` };
+  if (n("range_score") != null) return { number: String(n("range_score")), unit: "out of 10 for range", goal: "Goal 6 or more" };
+  return null;
+}
+
+/** The check's result numbers from an /analyze reply, for figureOf. */
+export function resultFrom(reply: Record<string, unknown>): Record<string, unknown> | null {
+  const ex = reply.exercise as { result?: Record<string, unknown> } | undefined;
+  return ex?.result && typeof ex.result === "object" ? ex.result : null;
 }

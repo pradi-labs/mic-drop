@@ -27,6 +27,19 @@
   --color-warn-tint: var(--color-warn-tint);
   --color-warn-line: var(--color-warn-line);
   --color-on-ink: var(--color-on-ink);
+  /* Stage illustration (v2): the Stage screen and the Performance only. */
+  --color-stage-wall: var(--stage-wall);
+  --color-stage-wall-2: var(--stage-wall-2);
+  --color-velvet: var(--velvet);
+  --color-velvet-dark: var(--velvet-dark);
+  --color-velvet-light: var(--velvet-light);
+  --color-gold: var(--gold);
+  --color-gold-dark: var(--gold-dark);
+  --color-oak: var(--oak);
+  --color-oak-dark: var(--oak-dark);
+  --color-oak-light: var(--oak-light);
+  --color-footlight: var(--footlight);
+  --color-steel: var(--steel);
   --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
   --font-voice: var(--font-instrument-serif), Georgia, serif;

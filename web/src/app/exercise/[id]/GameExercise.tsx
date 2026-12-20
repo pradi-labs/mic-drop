@@ -10,7 +10,15 @@ import { type FlightOutcome, SpotlightFlight } from "./SpotlightFlight";
  * no recording, so the round is saved here as an exercise session. A pass counts for the streak
  * like any other.
  */
-export function GameExercise({ exerciseId, timezone }: { exerciseId: string; timezone: string | null }) {
+export function GameExercise({
+  exerciseId,
+  timezone,
+  triesUsed,
+}: {
+  exerciseId: string;
+  timezone: string | null;
+  triesUsed: number; // rounds saved today before this visit
+}) {
   const save = useCallback(
     async (o: FlightOutcome) => {
       const supabase = createClient();
@@ -27,5 +35,5 @@ export function GameExercise({ exerciseId, timezone }: { exerciseId: string; tim
     },
     [exerciseId, timezone],
   );
-  return <SpotlightFlight save={save} />;
+  return <SpotlightFlight save={save} triesUsed={triesUsed} />;
 }

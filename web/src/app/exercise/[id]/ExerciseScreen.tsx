@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MicIcon } from "@/components/MicIcon";
+import { PitchLine } from "@/components/PitchLine";
+import { Measured } from "@/components/ui/Badge";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { RecordButton } from "@/components/ui/RecordButton";
 import { BackLink, LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
 import { Failed } from "@/app/record/submit";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
@@ -11,99 +13,155 @@ import { saveOnDevice, deleteRecording, getDevice, saveRecording } from "@/lib/d
 import { type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
+import { LABEL } from "@/lib/scorecard/model";
+import { TRIES_PER_DAY } from "@/lib/stage/model";
 
 export type Prompt = { id: string; text: string };
 
-const MIN_TAKE_S = 3; // shorter than this is a mis-tap, not an attempt
+/** Where today stands: takes already used of this exercise, and the streak before today. */
+export type Today = { triesUsed: number; streak: number; doneToday: boolean };
 
-const button = "flex h-[52px] w-full items-center justify-center gap-2 rounded-full border px-[22px] text-[15px] font-medium";
-const primary = `${button} border-ink bg-ink text-on-ink`;
-const ghost = `${button} border-line-strong bg-card text-ink`;
+const MIN_TAKE_S = 3; // shorter than this is a mis-tap, not an attempt
+const SAMPLE_S = 0.07; // the recorder's pitch sample step
 
 // Design: Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail.
-export function ExerciseScreen({ exercise, prompt }: { exercise: ExerciseRow; prompt: Prompt | null }) {
-  const rec = useRecorder();
+export function ExerciseScreen({ exercise, prompt, today }: { exercise: ExerciseRow; prompt: Prompt | null; today: Today }) {
+  const sung = exercise.check_type === "pitch_range";
+  const rec = useRecorder({ pitch: sung });
   const recording = rec.status === "recording" || rec.status === "starting";
+  // Which take this is today, counting the ones redone on this screen.
+  const [used, setUsed] = useState(today.triesUsed);
 
   if (rec.status === "blocked") return <MicBlocked />;
   if (rec.status === "stopped" && rec.take)
-    return <Check key={rec.take.id} exercise={exercise} take={rec.take} onAgain={rec.reset} />;
+    return (
+      <Check
+        key={rec.take.id}
+        exercise={exercise}
+        take={rec.take}
+        track={sung ? rec.pitches : null}
+        tryNumber={used + 1}
+        today={today}
+        onAgain={() => {
+          setUsed((u) => u + 1);
+          rec.reset();
+        }}
+      />
+    );
 
   return (
-    <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
-      <Top />
+    <Screen exercise={exercise}>
       {recording ? (
-        <Recording exercise={exercise} prompt={prompt} elapsed={rec.elapsed} levels={rec.levels} live={rec.status === "recording"} />
+        <Recording
+          exercise={exercise}
+          prompt={prompt}
+          elapsed={rec.elapsed}
+          levels={rec.levels}
+          pitches={sung ? rec.pitches : null}
+          live={rec.status === "recording"}
+          tryNumber={Math.min(used + 1, TRIES_PER_DAY)}
+        />
       ) : (
         <Intro exercise={exercise} prompt={prompt} />
       )}
       <div className="flex-1" />
       <div className="flex flex-col items-center gap-3 pt-6">
-        <button
-          type="button"
+        <RecordButton
+          state={rec.status === "checking" || rec.status === "unsupported" || rec.status === "starting" ? "disabled" : recording ? "recording" : "idle"}
           onClick={() => (recording ? rec.elapsed >= MIN_TAKE_S && rec.stop() : rec.start(prompt?.id || null))}
-          disabled={rec.status === "checking" || rec.status === "unsupported" || rec.status === "starting"}
-          aria-label={recording ? "Stop recording" : "Start recording"}
-          className={`flex size-[88px] items-center justify-center rounded-full bg-spotlight disabled:opacity-50 ${
-            recording ? "motion-safe:animate-[record-pulse_1.6s_ease-out_infinite] shadow-[0_0_0_10px_rgba(255,200,61,0.28)]" : ""
-          }`}
-        >
-          {recording ? <span className="size-[26px] rounded-md bg-ink" aria-hidden="true" /> : <MicIcon size={30} />}
-        </button>
-        <p className={`text-center text-[13px] leading-[1.3] ${rec.status === "error" || rec.status === "unsupported" ? "text-error" : "text-ink-2"}`} aria-live="polite">
-          {rec.status === "unsupported"
-            ? "This browser can't record audio. Open Mic Drop in Safari or Chrome."
-            : rec.status === "error"
-              ? rec.error
-              : rec.status === "starting"
-                ? "Allow the microphone to start."
-                : recording
-                  ? rec.elapsed < MIN_TAKE_S
-                    ? "Recording…"
-                    : "Tap to stop when you're done."
+        />
+        {!recording && (
+          <p className={`text-center text-[13px] leading-[1.3] ${rec.status === "error" || rec.status === "unsupported" ? "text-error" : "text-ink-2"}`} aria-live="polite">
+            {rec.status === "unsupported"
+              ? "This browser can't record audio. Open Mic Drop in Safari or Chrome."
+              : rec.status === "error"
+                ? rec.error
+                : sung
+                  ? "Tap and start sirening"
                   : "Tap to start"}
-        </p>
+          </p>
+        )}
+        {recording && (
+          <p className="sr-only" aria-live="polite">
+            {rec.status === "starting" ? "Allow the microphone to start." : "Recording. Tap to stop when you're done."}
+          </p>
+        )}
       </div>
+    </Screen>
+  );
+}
+
+/** The frame every exercise screen shares: back on the left, the metric on the right. */
+function Screen({ exercise, children, busy }: { exercise: ExerciseRow; children: React.ReactNode; busy?: boolean }) {
+  return (
+    <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8" aria-busy={busy || undefined}>
+      <header className="-mx-2.5 flex items-center justify-between gap-2">
+        <BackLink />
+        <span className="rounded-full border border-coral px-[9px] py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">
+          {LABEL[exercise.metric]}
+        </span>
+      </header>
+      {children}
     </main>
   );
 }
 
-// Just the way back. A metric name up here ("Pause") read as a button that pauses the recording,
-// and the title below already says what the exercise is.
-function Top() {
+// The Siren's demo glide (Exercise-Intro): a picture of the shape, not your voice.
+function SirenDemo() {
   return (
-    <header className="-mx-2.5 flex items-center">
-      <BackLink />
-    </header>
+    <svg width="100%" height="48" viewBox="0 0 316 48" preserveAspectRatio="none" role="img" aria-label="Demo: the siren glides up and down">
+      <rect x="0" y="0" width="316" height="14" fill="var(--color-up-tint)" />
+      <rect x="0" y="34" width="316" height="14" fill="var(--color-up-tint)" />
+      <line x1="0" y1="24" x2="316" y2="24" stroke="var(--color-line-strong)" strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+      <path
+        d="M0 40 C 30 40, 50 6, 80 6 S 130 40, 160 40 S 210 4, 240 5 S 290 38, 316 36"
+        fill="none"
+        stroke="var(--color-ink-2)"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 
 export function Intro({ exercise, prompt }: { exercise: ExerciseRow; prompt: Prompt | null }) {
   return (
-    <section className="flex flex-col gap-4 pt-4">
-      <div className="flex flex-col gap-1.5">
+    <>
+      <section className="flex flex-col gap-2.5 pt-4">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
           Exercise · {durationText(exercise.duration_s)}
         </p>
-        <h1 className="font-display text-[30px] font-medium leading-[1.15] tracking-[-0.01em]">{exercise.title}</h1>
-      </div>
-      <ol className="flex flex-col gap-3">
+        <h1 className="font-display text-[34px] font-medium leading-[1.15] tracking-[-0.01em]">{exercise.title}</h1>
+      </section>
+      <ol className="mt-4 border-b border-line">
         {exercise.steps.map((step, i) => (
-          <li key={i} className="flex gap-3 text-[15px] leading-normal">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">{i + 1}</span>
-            <span>{step}</span>
+          <li key={i} className="flex gap-3.5 border-t border-line py-2.5">
+            <span className="tabular font-display text-sm font-medium leading-[1.4] text-ink-2">{i + 1}</span>
+            <span className="text-[15px] leading-[1.4]">{step}</span>
           </li>
         ))}
       </ol>
       {prompt && (
-        <div className="rounded-[14px] border border-line bg-card px-4 py-3.5">
+        <div className="mt-5 rounded-[14px] border border-line bg-card px-4 py-3.5">
           <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Your prompt</p>
           <p className="mt-2 font-display text-lg font-medium leading-[1.3]">{prompt.text}</p>
         </div>
       )}
-      <p className="text-[13px] font-medium leading-[1.35]">{exercise.goal}</p>
-    </section>
+      <div className="flex flex-col gap-3 pt-5">
+        <p className="text-sm font-medium leading-none">{exercise.goal.replace(/\.$/, "")}</p>
+        {exercise.check_type === "pitch_range" && <SirenDemo />}
+      </div>
+    </>
   );
+}
+
+// Semitones from the take's median, padded to the full minute so the line grows left to right.
+function liveTrack(pitches: (number | null)[], duration: number): (number | null)[] {
+  const voiced = pitches.filter((p): p is number => p != null).sort((a, b) => a - b);
+  const mid = voiced.length ? voiced[voiced.length >> 1] : 0;
+  const slots = Math.max(pitches.length, Math.round(duration / SAMPLE_S));
+  return Array.from({ length: slots }, (_, i) => (i < pitches.length && pitches[i] != null ? pitches[i]! - mid : null));
 }
 
 function Recording({
@@ -111,33 +169,58 @@ function Recording({
   prompt,
   elapsed,
   levels,
+  pitches,
   live,
+  tryNumber,
 }: {
   exercise: ExerciseRow;
   prompt: Prompt | null;
   elapsed: number;
   levels: number[];
+  pitches: (number | null)[] | null;
   live: boolean;
+  tryNumber: number;
 }) {
   const over = elapsed > exercise.duration_s;
+  const timer = (
+    <span className={`tabular ${over ? "text-warn" : ""}`} role="timer">
+      {formatShort(elapsed)} / {formatShort(exercise.duration_s)}
+    </span>
+  );
   return (
-    <section className="flex flex-1 flex-col gap-4 pt-4">
-      <div className="flex items-baseline justify-between">
-        <h1 className="font-display text-[22px] font-medium leading-[1.15]">{exercise.title}</h1>
-        <span className={`font-display text-base font-medium tabular-nums ${over ? "text-warn" : ""}`} role="timer">
-          {formatShort(elapsed)} <span className="text-ink-2">/ {formatShort(exercise.duration_s)}</span>
-        </span>
+    <section className="flex flex-1 flex-col pt-5">
+      <div className="flex flex-col gap-2.5">
+        <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
+          {exercise.title} · {tryNumber} of {TRIES_PER_DAY}
+        </p>
+        {exercise.script ? (
+          <>
+            {exercise.check_type === "wpm_band" && <PaceBar share={paceShare(exercise.script, elapsed)} />}
+            <div className="flex justify-end text-xs text-ink-2">{timer}</div>
+            <p className="whitespace-pre-line font-voice text-[21px] leading-[1.45]">{exercise.script}</p>
+          </>
+        ) : (
+          <h1 className="font-display text-[26px] font-medium leading-[1.2]">{cue(exercise, prompt?.text ?? null)}</h1>
+        )}
       </div>
-      {exercise.script ? (
+      {!exercise.script && (
         <>
-          {exercise.check_type === "wpm_band" && <PaceBar share={paceShare(exercise.script, elapsed)} />}
-          <p className="whitespace-pre-line font-voice text-[21px] leading-[1.45]">{exercise.script}</p>
-        </>
-      ) : (
-        <>
-          <p className="font-display text-[22px] font-medium leading-[1.3]">{cue(exercise, prompt?.text ?? null)}</p>
           <div className="flex-1" />
-          <LevelMeter levels={levels} live={live} />
+          {pitches ? (
+            <>
+              <div className="flex justify-between pb-2 text-xs leading-none text-ink-2">
+                <span>Higher</span>
+                {timer}
+              </div>
+              <PitchLine track={liveTrack(pitches, exercise.duration_s)} tone="ink" height={160} zones label="Live pitch line" />
+              <p className="pt-2 text-xs leading-none text-ink-2">Lower</p>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-end pb-2 text-xs leading-none text-ink-2">{timer}</div>
+              <LevelMeter levels={levels} live={live} />
+            </>
+          )}
         </>
       )}
     </section>
@@ -147,7 +230,7 @@ function Recording({
 // R1: where you should be in the passage at 140 words a minute (plan 1.5).
 function PaceBar({ share }: { share: number }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 pt-2">
       <div className="relative h-1.5 rounded-full bg-off" role="img" aria-label={`At 140 words a minute you'd be ${Math.round(share * 100)}% through`}>
         <div className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: `${share * 100}%` }} />
       </div>
@@ -159,7 +242,21 @@ function PaceBar({ share }: { share: number }) {
 type Phase = "sending" | "checking" | "result" | "failed";
 
 /** Save on the device, upload, check, then show pass or fail. */
-function Check({ exercise, take, onAgain }: { exercise: ExerciseRow; take: Take; onAgain: () => void }) {
+function Check({
+  exercise,
+  take,
+  track,
+  tryNumber,
+  today,
+  onAgain,
+}: {
+  exercise: ExerciseRow;
+  take: Take;
+  track: (number | null)[] | null;
+  tryNumber: number;
+  today: Today;
+  onAgain: () => void;
+}) {
   const [phase, setPhase] = useState<Phase>("sending");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -205,7 +302,8 @@ function Check({ exercise, take, onAgain }: { exercise: ExerciseRow; take: Take;
 
   if (phase === "failed" && failure)
     return <Failed failure={failure} onRetry={() => void run()} onRerecord={again} />;
-  if (phase === "result" && outcome) return <Result exercise={exercise} outcome={outcome} onAgain={again} />;
+  if (phase === "result" && outcome)
+    return <Result exercise={exercise} outcome={outcome} track={track} tryNumber={tryNumber} today={today} onAgain={again} />;
   return <Checking exercise={exercise} phase={phase} />;
 }
 
@@ -217,11 +315,10 @@ function Checking({ exercise, phase }: { exercise: ExerciseRow; phase: Phase }) 
     return () => clearInterval(id);
   }, []);
   return (
-    <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10" aria-busy="true">
-      <Top />
+    <Screen exercise={exercise} busy>
       <div className="flex-1" />
-      <div className="flex flex-col gap-3" aria-live="polite">
-        <span className="size-8 animate-spin rounded-full border-[3px] border-off border-t-ink" aria-hidden="true" />
+      <div className="flex flex-col items-start gap-3" aria-live="polite">
+        <RecordButton state="processing" />
         <h1 className="font-display text-[30px] font-medium leading-[1.15] tracking-[-0.01em]">
           {phase === "sending" ? "Sending your take…" : "Checking…"}
         </h1>
@@ -230,60 +327,91 @@ function Checking({ exercise, phase }: { exercise: ExerciseRow; phase: Phase }) 
         </p>
       </div>
       <div className="flex-1" />
-    </main>
+    </Screen>
   );
 }
 
-export function Result({ exercise, outcome, onAgain }: { exercise: ExerciseRow; outcome: Outcome; onAgain: () => void }) {
-  const { passed, summary } = outcome;
+const TRACK_TONE = { true: "up", false: "coral" } as const;
+
+export function Result({
+  exercise,
+  outcome,
+  track = null,
+  tryNumber = 1,
+  today = { triesUsed: 0, streak: 0, doneToday: false },
+  onAgain,
+}: {
+  exercise: ExerciseRow;
+  outcome: Outcome;
+  track?: (number | null)[] | null;
+  tryNumber?: number;
+  today?: Today;
+  onAgain: () => void;
+}) {
+  const { passed, summary, figure } = outcome;
+  const left = Math.max(0, TRIES_PER_DAY - tryNumber);
+  // The streak counts today once, however many passes.
+  const day = today.doneToday ? Math.max(1, today.streak) : today.streak + 1;
+  const voiced = track?.some((p) => p != null);
   return (
-    <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
-      <Top />
-      <div className="flex-1" />
-      <section className="flex flex-col gap-3.5" role="status">
+    <Screen exercise={exercise}>
+      <section className="flex flex-col items-start gap-3.5 pt-6" role="status">
         {passed === true ? (
-          <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-up-tint px-3 py-1.5 text-[13px] font-medium text-up">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-up-tint px-2.5 py-[7px] text-[13px] font-medium leading-none text-up">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
             Passed
           </span>
         ) : (
-          <span className="self-start rounded-full bg-muted px-3 py-1.5 text-[13px] font-medium">
-            {passed === false ? "Not yet" : "Not checked"}
+          <span className="rounded-full bg-muted px-2.5 py-[7px] text-[13px] font-medium leading-none">
+            {passed === false ? `Not yet · try ${Math.min(tryNumber, TRIES_PER_DAY)} of ${TRIES_PER_DAY}` : "Not checked"}
           </span>
         )}
-        <h1 className="font-voice text-[32px] italic leading-[1.15]">
-          {passed === true ? "Nailed it." : passed === false ? "So close. One more take?" : "Let’s try that again."}
+        <h1 className="font-voice text-[30px] italic leading-[1.25]">
+          {passed === true ? `Nailed it. Day ${day}.` : passed === false ? (left ? "So close. One more take?" : "So close. Tomorrow’s yours.") : "Let’s try that again."}
         </h1>
-        {summary && <p className="font-display text-xl font-medium leading-[1.3]">{summary}</p>}
-        <p className="text-[13px] leading-[1.35] text-ink-2">
-          {exercise.title} · <span className="uppercase tracking-[0.06em]">Measured</span>
-        </p>
       </section>
+      {figure ? (
+        <div className="flex flex-col gap-2.5 pt-7">
+          <p className="flex items-baseline gap-2.5">
+            <span className="tabular font-display text-[56px] font-medium leading-none tracking-[-0.02em]">{figure.number}</span>
+            <span className="text-[15px] leading-[1.3] text-ink-2">{figure.unit}</span>
+          </p>
+          <p className="tabular flex items-center gap-1 text-sm leading-none text-ink-2">
+            {figure.goal} · <Measured />
+          </p>
+        </div>
+      ) : (
+        summary && <p className="pt-7 font-display text-xl font-medium leading-[1.3]">{summary}</p>
+      )}
+      {voiced && passed !== null && (
+        <div className="pt-5">
+          <PitchLine track={track!} tone={TRACK_TONE[String(passed) as "true" | "false"]} height={64} zones label="Your siren pitch line" />
+        </div>
+      )}
       <div className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5 pt-6">
         {passed === true ? (
+          <ButtonLink href="/">Done for today, back to Stage</ButtonLink>
+        ) : passed === false && !left ? (
           <>
-            <Link href="/record" className={primary}>
-              Done, on to today’s take
-            </Link>
-            <Link href="/" className={ghost}>
-              Back to Home
-            </Link>
+            <ButtonLink href="/">Back to Stage</ButtonLink>
+            <p role="note" className="text-center text-[13px] leading-normal text-ink-2">
+              That’s {TRIES_PER_DAY} tries today. The streak picks up with tomorrow’s pass.
+            </p>
           </>
         ) : (
           <>
-            <button type="button" onClick={onAgain} className={primary}>
-              {passed === false ? "One more take" : "Try again"}
-            </button>
-            <Link href="/" className={ghost}>
-              Back to Home
-            </Link>
-            {passed === false && <p className="pt-1 text-center text-[13px] text-ink-2">The streak needs a pass.</p>}
+            <Button onClick={onAgain}>{passed === false ? "One more take" : "Try again"}</Button>
+            {passed === false && (
+              <p role="note" className="text-center text-[13px] leading-normal text-ink-2">
+                The streak needs a pass. You have {left} {left === 1 ? "try" : "tries"} left today.
+              </p>
+            )}
           </>
         )}
       </div>
-    </main>
+    </Screen>
   );
 }

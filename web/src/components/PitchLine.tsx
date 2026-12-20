@@ -22,16 +22,26 @@ export function PitchLine({
   tone = "coral",
   height = 44,
   label,
+  zones = false,
 }: {
   track: (number | null)[];
   tone?: Tone;
   height?: number;
   label: string;
+  /** Green target bands at the top and bottom (an exercise's goal, Exercise-Recording). */
+  zones?: boolean;
 }) {
   const d = pitchPath(track, WIDTH, height);
   const mid = height / 2;
+  const band = height * 0.3;
   return (
     <svg width="100%" height={height} viewBox={`0 0 ${WIDTH} ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
+      {zones && (
+        <>
+          <rect x="0" y="0" width={WIDTH} height={band} fill="var(--color-up-tint)" />
+          <rect x="0" y={height - band} width={WIDTH} height={band} fill="var(--color-up-tint)" />
+        </>
+      )}
       <line x1="0" y1={mid} x2={WIDTH} y2={mid} stroke="var(--color-line-strong)" strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
       {d && (
         <path d={d} fill="none" stroke={STROKE[tone]} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />

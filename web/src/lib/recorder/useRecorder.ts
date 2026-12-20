@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HARD_STOP_SECONDS, type Take } from "./take";
+import { pitchOf, semitones } from "./pitch";
 
 export type RecorderStatus =
   | "checking" // asking the browser whether the mic is allowed
@@ -47,13 +48,15 @@ function toMeter(dbfs: number): number {
 
 const noSubscribe = () => () => {};
 
-export function useRecorder() {
+export function useRecorder({ pitch = false }: { pitch?: boolean } = {}) {
   // Read on the client only; the server render assumes support so the HTML matches.
   const supported = useSyncExternalStore(noSubscribe, isSupported, () => true);
   const [rawStatus, setStatus] = useState<RecorderStatus>("checking");
   const status: RecorderStatus = supported ? rawStatus : "unsupported";
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array(METER_BARS).fill(0));
+  // Live pitch in semitones, one entry per sample, null when not a clear note (Siren only).
+  const [pitches, setPitches] = useState<(number | null)[]>([]);
   const [hint, setHint] = useState<LevelHint>("ok");
   const [take, setTake] = useState<Take | null>(null);
   const [error, setError] = useState("");
@@ -218,6 +221,7 @@ export function useRecorder() {
       startedAtRef.current = performance.now();
       startedIsoRef.current = new Date().toISOString();
       setElapsed(0);
+      setPitches([]);
       setLevels(Array(METER_BARS).fill(0));
       setHint("ok");
       setStatus("recording");
@@ -245,6 +249,10 @@ export function useRecorder() {
           if (peak >= CLIP_LEVEL) lastClip = now;
           if (dbfs > QUIET_DBFS) lastLoud = now;
           setLevels((prev) => [...prev.slice(1), toMeter(dbfs)]);
+          if (pitch) {
+            const hz = pitchOf(buf, ctx.sampleRate);
+            setPitches((prev) => [...prev, hz ? semitones(hz) : null]);
+          }
           setElapsed(secs);
           setHint(
             now - lastClip < 1500 ? "loud" : now - lastLoud > QUIET_AFTER_MS ? "quiet" : "ok",
@@ -254,7 +262,7 @@ export function useRecorder() {
       };
       rafRef.current = requestAnimationFrame(tick);
     },
-    [releaseMic],
+    [releaseMic, pitch],
   );
 
   /** Back to the ready state, dropping the last take (Re-record). */
@@ -266,5 +274,5 @@ export function useRecorder() {
     setStatus("ready");
   }, []);
 
-  return { status, elapsed, levels, hint, take, error, start, stop, reset };
+  return { status, elapsed, levels, pitches, hint, take, error, start, stop, reset };
 }

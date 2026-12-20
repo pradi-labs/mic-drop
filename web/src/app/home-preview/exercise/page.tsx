@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
 import { ResultPreview } from "./ResultPreview";
 
-// Development only: the exercise screen (#43) with example rows.
+// Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
 // /home-preview/exercise?ex=r1|p1|m1&state=intro (default; tap to record for real) | steps (the intro
-// without the recorder, for a browser with the mic blocked) | pass | fail | unmeasured
+// without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
 const ROWS: Record<string, ExerciseRow> = {
   r1: {
     id: "R1-pace-lock",
@@ -41,9 +42,10 @@ const ROWS: Record<string, ExerciseRow> = {
     title: "Siren",
     instruction: "Glide from your lowest note to your highest and back.",
     steps: [
-      "Make an “ng” sound (as in sing) or “oo”.",
-      "Slide from your lowest comfortable note up to your highest, then back down.",
-      "Do it 5 times, like a siren. Keep it smooth, no jumps.",
+      "Take a breath. Start on your lowest comfortable note.",
+      "Glide up to your highest note on “ooo”, smooth, no jumps.",
+      "Glide back down. That’s one siren.",
+      "Do three in a row.",
     ],
     duration_s: 60,
     script: null,
@@ -53,7 +55,7 @@ const ROWS: Record<string, ExerciseRow> = {
 };
 
 export default function Preview(props: PageProps<"/home-preview/exercise">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <Suspense fallback={<main className="min-h-dvh" />}>
       <WithState searchParams={props.searchParams} />
@@ -65,13 +67,13 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const q = await searchParams;
   const exercise = ROWS[String(q.ex ?? "m1")] ?? ROWS.m1;
   const state = String(q.state ?? "intro");
-  if (state === "pass" || state === "fail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
+  if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
   const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : null;
   if (state === "steps")
     return (
-      <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
+      <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
         <Intro exercise={exercise} prompt={prompt} />
       </main>
     );
-  return <ExerciseScreen exercise={exercise} prompt={prompt} />;
+  return <ExerciseScreen exercise={exercise} prompt={prompt} today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
 }

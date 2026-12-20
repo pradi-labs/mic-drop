@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import type { Features, ScoreRow } from "@/lib/scorecard/model";
 import { ScorecardView } from "../[id]/ScorecardView";
@@ -6,12 +7,13 @@ import { Failed, Waiting } from "@/app/record/submit";
 import { fromRowError, fromSubmit } from "@/lib/analysis/failure";
 import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice } from "./sample";
 
-// Development only: the scorecard with example rows, until a real take is saved (#22).
+// Development and Vercel previews only (lib/previews.ts): the scorecard with example rows, until a real take is saved (#22).
 // Measured numbers are the analyzer's on the #16 "monotone" clip; the tonality reason is the
 // design's example. Words and pitch are made up (./sample).
 // /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
 // Waiting and failure screens (#27): ?state=waiting | uploading | failed | limit | offline | unreadable
 // The shape the Tonality judge saves (#23); the words match the made-up transcript.
+// ?state=first (the first take, Scorecard-First)
 // ?state=tonality (Tonality weakest) | judge-failed | noscores (done, nothing saved)
 const TONALITY = {
   reasons: [
@@ -22,7 +24,7 @@ const TONALITY = {
 };
 
 export default function Preview(props: PageProps<"/scorecard/preview">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (previewsOff()) notFound();
   return (
     <Suspense fallback={<main className="min-h-dvh" />}>
       <WithState searchParams={props.searchParams} />
@@ -90,10 +92,11 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
       recordedAt="2026-12-14T09:30:00Z"
       rows={state === "short" || state === "noscores" ? [] : rows}
       features={features}
-      previousOverall={4.4}
+      previousOverall={state === "first" ? null : 4.4}
       pitchTrack={samplePitchTrack}
       transcript={sampleTranscript}
       readOnly
+      first={state === "first"}
     />
   );
 }
