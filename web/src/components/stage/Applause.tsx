@@ -81,7 +81,7 @@ export function Applause({
   const title = scored ? "Bravo." : calm ? "Nice set." : "What a set.";
   const line = scored
     ? overall != null
-      ? `Overall ${overall.toFixed(1)}. Your notes are on the Dashboard.`
+      ? `Overall ${overall.toFixed(1)} / 10. Your notes are on the Dashboard.`
       : "Your notes are on the Dashboard."
     : calm
       ? "Short and steady. The room liked it."
