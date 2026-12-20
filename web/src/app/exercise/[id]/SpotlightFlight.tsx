@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { StreakMoment } from "@/components/StreakMoment";
 import { MicIcon } from "@/components/MicIcon";
 import { BackLink, MicBlocked } from "@/app/record/RecordScreen";
 import {
@@ -67,11 +68,14 @@ export function SpotlightFlight({
   simulate = false,
   demo,
   save,
+  streakDays = null,
   triesUsed = 0,
 }: {
   simulate?: boolean;
   demo?: Demo; // dev preview: a demo player reads the script, right or with a mistake
   save?: (o: FlightOutcome) => Promise<boolean>;
+  // Today's first pass: the streak it makes. A saved pass then shows the streak moment (#79).
+  streakDays?: number | null;
   // Rounds saved today before this visit: like the recorded exercises, 3 tries a day and none
   // after a pass. Without `save` (the previews) there's no limit.
   triesUsed?: number;
@@ -300,6 +304,17 @@ export function SpotlightFlight({
       );
     case "result": {
       const { outcome } = phase;
+      const moment = outcome.passed && streakDays != null && !!save;
+      // Only a saved round counts, so the moment waits for the save. A failed save gets the result.
+      if (moment && saved === "saved") return <StreakMoment days={streakDays} />;
+      if (moment && saved === "saving")
+        return (
+          <Screen>
+            <p role="status" className="m-auto text-[15px] text-ink-2">
+              Saving your round…
+            </p>
+          </Screen>
+        );
       const triesLeft = save ? TRIES_PER_DAY - triesUsed - played : Infinity;
       const again = !(save && outcome.passed && saved !== "failed") && triesLeft > 0;
       return (

@@ -13,10 +13,12 @@ import { type FlightOutcome, SpotlightFlight } from "./SpotlightFlight";
 export function GameExercise({
   exerciseId,
   timezone,
+  streakDays,
   triesUsed,
 }: {
   exerciseId: string;
   timezone: string | null;
+  streakDays: number | null; // today's first pass makes this streak (#79); null once passed today
   triesUsed: number; // rounds saved today before this visit
 }) {
   const save = useCallback(
@@ -35,5 +37,5 @@ export function GameExercise({
     },
     [exerciseId, timezone],
   );
-  return <SpotlightFlight save={save} triesUsed={triesUsed} />;
+  return <SpotlightFlight save={save} streakDays={streakDays} triesUsed={triesUsed} />;
 }

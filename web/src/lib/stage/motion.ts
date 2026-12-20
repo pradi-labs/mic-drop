@@ -10,6 +10,10 @@ export const LEAVE_HOLD_MS = 600;
 export const OPENING_MS = 800;
 export const STAND_MS = 900;
 export const LIVE_UI_MS = 300;
+// The streak moment after today's first pass (#79): the tick draws (490 ms) and the streak rises
+// in (280 ms from 420 ms), in CSS (globals.css), then it holds and goes back to Stage. The hold
+// also applies under reduced motion.
+export const STREAK_HOLD_MS = 2200; // from the start until it goes back to Stage
 
 /** cubic-bezier(x1, y1, x2, y2) as a function of time 0..1. */
 export function bezier(x1: number, y1: number, x2: number, y2: number) {

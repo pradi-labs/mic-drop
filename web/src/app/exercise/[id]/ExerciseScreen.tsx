@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { StreakMoment } from "@/components/StreakMoment";
 import { PitchLine } from "@/components/PitchLine";
 import { Measured } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -302,6 +303,8 @@ function Check({
 
   if (phase === "failed" && failure)
     return <Failed failure={failure} onRetry={() => void run()} onRerecord={again} />;
+  // Today's first pass: the streak moment, then Stage (#79). A later pass shows the result.
+  if (phase === "result" && outcome?.passed === true && !today.doneToday) return <StreakMoment days={today.streak + 1} />;
   if (phase === "result" && outcome)
     return <Result exercise={exercise} outcome={outcome} track={track} tryNumber={tryNumber} today={today} onAgain={again} />;
   return <Checking exercise={exercise} phase={phase} />;

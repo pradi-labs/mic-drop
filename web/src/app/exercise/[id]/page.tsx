@@ -29,38 +29,48 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   if (!data) notFound();
   const exercise = data as ExerciseRow;
 
-  // Today so far: takes of this exercise, any pass, and the streak (for "Day 6" and "try 2 of 3").
+  // Today so far: takes of this exercise ("try 2 of 3"), whether any exercise passed today (the
+  // streak counts a day once, so only the first pass of the day gets the streak moment, #79) and
+  // the streak before today.
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub ?? "";
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   const day = localDate(profile?.timezone);
-  const [{ data: takes }, { data: streak }] = await Promise.all([
+  const [{ data: sessions }, { data: streak }] = await Promise.all([
     supabase
       .from("exercise_sessions")
-      .select("passed, result")
+      .select("exercise_id, passed, result")
       .eq("user_id", userId)
-      .eq("exercise_id", exercise.id)
       .eq("local_date", day)
       .order("created_at", { ascending: false }),
     supabase.from("streaks").select("current_streak").eq("user_id", userId).maybeSingle(),
   ]);
+  const takes = (sessions ?? []).filter((t) => t.exercise_id === exercise.id);
   const today: Today = {
-    triesUsed: takes?.length ?? 0,
+    triesUsed: takes.length,
     streak: streak?.current_streak ?? 0,
-    doneToday: (takes ?? []).some((t) => t.passed),
+    doneToday: (sessions ?? []).some((t) => t.passed),
   };
 
-  // Passed today, or out of tries: no more takes today, just how it went (also where Stage's
-  // "See today's result" lands).
-  if (today.doneToday || today.triesUsed >= TRIES_PER_DAY) {
-    const pass = (takes ?? []).find((t) => t.passed) ?? takes?.[0];
+  // This exercise passed today, or is out of tries: no more takes today, just how it went (also
+  // where Stage's "See today's result" lands).
+  const passedThis = takes.some((t) => t.passed);
+  if (passedThis || takes.length >= TRIES_PER_DAY) {
+    const pass = takes.find((t) => t.passed) ?? takes[0];
     const summary = (pass?.result as { summary?: unknown } | null)?.summary;
-    return <ExerciseDone exercise={exercise} passed={today.doneToday} summary={typeof summary === "string" ? summary : null} />;
+    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} />;
   }
 
   // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
   if (exercise.check_type === "game") {
-    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} triesUsed={today.triesUsed} />;
+    return (
+      <GameExercise
+        exerciseId={exercise.id}
+        timezone={profile?.timezone ?? null}
+        streakDays={today.doneToday ? null : today.streak + 1}
+        triesUsed={today.triesUsed}
+      />
+    );
   }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
