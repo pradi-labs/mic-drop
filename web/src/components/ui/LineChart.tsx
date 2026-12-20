@@ -39,12 +39,14 @@ export function WeeklyChart({
   label,
   showRange = true,
   compact = false,
+  caption = "weekly average",
 }: {
   points: WeekPoint[]; // oldest first
   tone?: Tone;
   label: string; // the chart's summary for screen readers
   showRange?: boolean;
   compact?: boolean;
+  caption?: string; // what a point is: "weekly average", "each performance" (#96)
 }) {
   const { H, BOTTOM } = SIZES[compact ? "compact" : "full"];
   const [tapped, setTapped] = useState<number | null>(null);
@@ -66,7 +68,7 @@ export function WeeklyChart({
           <span>
             Score {lo.toFixed(1)} to {hi.toFixed(1)}
           </span>
-          <span>weekly average</span>
+          <span>{caption}</span>
         </div>
       )}
       <div className="relative pt-1.5">

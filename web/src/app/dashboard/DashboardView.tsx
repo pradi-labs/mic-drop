@@ -10,17 +10,22 @@ import {
   type Ordered,
   type OverallWeek,
   overallLine,
+  sinceText,
   STRONG_LINE,
 } from "@/lib/dashboard/weekly";
 import type { RangeSession } from "@/lib/range/history";
 import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
 
-// Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, this week's focus, the
-// rest low to high, then Overall. Each card is that metric's weekly average over the last
-// 4 weeks on its own scale; tap a week for its score.
+// Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, the focus, the rest low
+// to high, then Overall. Once a Performance is in (#96), each card is the latest Performance's
+// score and its graph one point a Performance ("up 0.8 since last week"). Before that, each card
+// is the metric's weekly average over the last 4 weeks. Each graph is on its own scale; tap a
+// point for its score.
 
 export type DashboardData = {
   summary: string; // "4 weeks · 23 takes · 3 performances"
+  performances: number; // in the last 4 weeks; 0: weekly averages, as before #96
+  focusLabel: string; // the coral card's eyebrow: "Weakest · next week’s focus"
   early: boolean; // fewer than 2 weeks: one dot each and a note
   ordered: Ordered;
   overall: OverallWeek[];
@@ -32,6 +37,10 @@ export type DashboardData = {
 export function DashboardView({ data }: { data: DashboardData | null }) {
   if (!data || !data.ordered.focus) return <Empty />;
   const { ordered, early } = data;
+  const byPerf = data.performances > 0;
+  const card = (c: MetricCard, kind: Kind) => (
+    <Card key={c.metric} card={c} kind={kind} early={early} byPerf={byPerf} focusLabel={data.focusLabel} quote={data.tonalityQuote} />
+  );
   return (
     <>
       <p className="-mt-2.5 pb-[18px] text-[13px] leading-[1.3] text-ink-2">{data.summary}</p>
@@ -41,8 +50,13 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
             <p className="text-sm leading-[1.4]">Weekly graphs start filling in after your second week. One dot each for now.</p>
           </Banner>
         )}
-        {ordered.strongest && <Card card={ordered.strongest} kind="strongest" early={early} quote={data.tonalityQuote} />}
-        <Card card={ordered.focus!} kind={ordered.focusIsWeakest ? "weakest" : "focus"} early={early} quote={data.tonalityQuote} />
+        {data.performances === 1 && (
+          <Banner tone="info">
+            <p className="text-sm leading-[1.4]">Your first performance is in. Next week’s shows how far you’ve come.</p>
+          </Banner>
+        )}
+        {ordered.strongest && card(ordered.strongest, "strongest")}
+        {card(ordered.focus!, ordered.focusIsWeakest ? "weakest" : "focus")}
         {ordered.rest.length > 0 && (
           <h2 className="px-0.5 pt-2 font-display text-[17px] font-medium leading-[1.2]">
             {early ? (
@@ -56,10 +70,8 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
             )}
           </h2>
         )}
-        {ordered.rest.map((c) => (
-          <Card key={c.metric} card={c} kind="rest" early={early} quote={data.tonalityQuote} />
-        ))}
-        {!early && <Overall weeks={data.overall} />}
+        {ordered.rest.map((c) => card(c, "rest"))}
+        {!early && <Overall weeks={data.overall} byPerf={byPerf} />}
         {data.rangeSessions && data.rangeSessions.length > 0 && <EmotionRange sessions={data.rangeSessions} />}
       </div>
     </>
@@ -69,14 +81,28 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
 type Kind = "strongest" | "weakest" | "focus" | "rest";
 const fmt = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
-function Card({ card, kind, early, quote }: { card: MetricCard; kind: Kind; early: boolean; quote: string | null }) {
+function Card({
+  card,
+  kind,
+  early,
+  byPerf,
+  focusLabel,
+  quote,
+}: {
+  card: MetricCard;
+  kind: Kind;
+  early: boolean;
+  byPerf: boolean; // built from Performances (#96)
+  focusLabel: string;
+  quote: string | null;
+}) {
   const { metric } = card;
   const big = kind !== "rest";
   const focused = kind === "weakest" || kind === "focus";
   const judged = metric === "tonality";
   const tone: Tone = focused ? "coral" : judged ? "violet" : "ink";
   const value = judged ? (quote ? `“${quote}”` : null) : valueText(metric, card.latestValue);
-  const change = changeText(card.change, card.points.length);
+  const change = byPerf ? sinceText(card.change, card.since) : changeText(card.change, card.points.length);
   const line = kind === "strongest" ? STRONG_LINE[metric] : focused ? FOCUS_LINE[metric] : null;
   const said = card.points.map((p) => `${p.label} ${fmt(p.value)}`).join(", ");
   return (
@@ -87,8 +113,7 @@ function Card({ card, kind, early, quote }: { card: MetricCard; kind: Kind; earl
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           {kind === "strongest" && <Eyebrow tone="up">Strongest</Eyebrow>}
-          {kind === "weakest" && <Eyebrow tone="coral">Weakest · this week’s focus</Eyebrow>}
-          {kind === "focus" && <Eyebrow tone="coral">This week’s focus</Eyebrow>}
+          {focused && <Eyebrow tone="coral">{focusLabel}</Eyebrow>}
           <div className="flex items-center gap-2">
             <h2 className={`font-display font-medium leading-[1.1] ${big ? "text-xl" : "text-[17px]"}`}>{LABEL[metric]}</h2>
             {kind === "strongest" && <Star />}
@@ -99,7 +124,7 @@ function Card({ card, kind, early, quote }: { card: MetricCard; kind: Kind; earl
               {value}
               {!judged && (
                 <>
-                  {metric === "rate" && kind === "strongest" ? " average" : ""} · <Measured />
+                  {metric === "rate" && kind === "strongest" && !byPerf ? " average" : ""} · <Measured />
                 </>
               )}
             </p>
@@ -113,15 +138,18 @@ function Card({ card, kind, early, quote }: { card: MetricCard; kind: Kind; earl
           >
             {fmt(card.current!)}
           </span>
-          <span className="text-[11px] leading-none text-ink-2">{card.currentIsThisWeek ? "avg this week" : "avg last week"}</span>
+          <span className="text-[11px] leading-none text-ink-2">
+            {byPerf ? (card.points.length > 1 ? "latest performance" : "your performance") : card.currentIsThisWeek ? "avg this week" : "avg last week"}
+          </span>
         </div>
       </div>
       <WeeklyChart
         points={card.points}
         tone={tone}
         compact={!big}
-        showRange={!early}
-        label={`${LABEL[metric]} weekly average: ${said}`}
+        showRange={!early && card.points.length > 1}
+        caption={byPerf ? "each performance" : "weekly average"}
+        label={`${LABEL[metric]} ${byPerf ? "by performance" : "weekly average"}: ${said}`}
       />
       {!early && (line || change) && (
         <div className="flex items-baseline justify-between gap-3 pt-3">
@@ -142,19 +170,21 @@ function Card({ card, kind, early, quote }: { card: MetricCard; kind: Kind; earl
 
 const BAR_MAX = 109; // px for a 10 (Dash-Full: a 3.2 out of 5 is 70 px)
 
-function Overall({ weeks }: { weeks: OverallWeek[] }) {
+// Weekly: a bar a week (from the second week), that week's Performance under it. By Performance
+// (#96): a bar a Performance from the first one, each opening its scorecard.
+function Overall({ weeks, byPerf }: { weeks: OverallWeek[]; byPerf: boolean }) {
   const shown = weeks.filter((w) => w.value != null);
-  if (shown.length < 2) return null;
+  if (shown.length < (byPerf ? 1 : 2)) return null;
   const last = shown.at(-1)!;
-  const prev = shown.at(-2)!;
-  const change = Math.round((last.value! - prev.value!) * 10) / 10;
+  const prev = shown.at(-2);
+  const change = prev ? Math.round((last.value! - prev.value!) * 10) / 10 : 0;
   const line = overallLine(weeks);
   return (
     <section aria-label="Overall" className="rounded-2xl border border-line bg-card p-4">
       <div className="flex items-start justify-between">
         <div className="flex flex-col gap-1.5">
           <Eyebrow>Overall</Eyebrow>
-          <h2 className="font-display text-xl font-medium leading-[1.1]">All five, week by week</h2>
+          <h2 className="font-display text-xl font-medium leading-[1.1]">{byPerf ? "All five, each performance" : "All five, week by week"}</h2>
         </div>
         <div className="flex flex-col items-end gap-1.5">
           <span className="tabular font-display text-[28px] font-medium leading-none">{fmt(last.value!)}</span>
@@ -165,7 +195,7 @@ function Overall({ weeks }: { weeks: OverallWeek[] }) {
           )}
         </div>
       </div>
-      <div role="img" aria-label={`Overall score by week: ${shown.map((w) => fmt(w.value!)).join(", ")}`} className="flex h-[150px] items-end gap-3.5 pt-[18px]">
+      <div role="img" aria-label={`Overall score by ${byPerf ? "performance" : "week"}: ${shown.map((w) => fmt(w.value!)).join(", ")}`} className="flex h-[150px] items-end gap-3.5 pt-[18px]">
         {weeks.map((w) => {
           const newest = w === last;
           return (
@@ -187,10 +217,10 @@ function Overall({ weeks }: { weeks: OverallWeek[] }) {
             {w.perf ? (
               <Link
                 href={`/scorecard/${w.perf.id}`}
-                aria-label={`Week of ${w.label} performance, ${fmt(w.perf.overall)}. Open its scorecard`}
+                aria-label={`${byPerf ? w.label : `Week of ${w.label}`} performance, ${fmt(w.perf.overall)}. Open its scorecard`}
                 className="tabular flex min-h-11 items-center px-1 text-center text-[10.5px] leading-[1.2] text-ink-2 underline decoration-line-strong underline-offset-2"
               >
-                Perf {fmt(w.perf.overall)}
+                {byPerf ? "Scorecard" : `Perf ${fmt(w.perf.overall)}`}
               </Link>
             ) : (
               <span className="min-h-11" />

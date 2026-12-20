@@ -9,7 +9,8 @@ import type { ExerciseTake, ScoredTake } from "@/lib/dashboard/weekly";
 import { METRICS, type Metric } from "@/lib/scorecard/model";
 
 // Development and Vercel previews only (lib/previews.ts): Dashboard with sample data (Aditya, Melody focus week, Thu 17 Dec 2026).
-// /home-preview/dashboard?state=full (default) | early | empty
+// /home-preview/dashboard?state=full (default) | early | empty: weekly averages, before any Performance.
+// ?state=perf1 | perf3: built around the latest Performance (#96), after one and after three.
 export default function Preview(props: PageProps<"/home-preview/dashboard">) {
   if (previewsOff()) notFound();
   return (
@@ -39,10 +40,11 @@ const WEEK_SCORES: Record<Metric, number[]> = {
 const VALUES: Record<Metric, number | null> = { rate: 152, pause: 6, melody: 1.9, volume: 2.5, tonality: null };
 const DAYS = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
 
-function takes(weeks: number): ScoredTake[] {
+// `set`: what the takes after the baseline are, `daily` (before #96's Performances) or `performance`.
+function takes(weeks: number, set = "daily"): ScoredTake[] {
   return DAYS.slice(4 - weeks).map((d, i) => ({
     id: `00000000-0000-4000-8000-00000000000${i}`,
-    kind: i === 0 ? "baseline" : "daily",
+    kind: i === 0 ? "baseline" : set,
     createdAt: `${d}T13:30:00Z`,
     scores: METRICS.map((m) => ({ metric: m, score: WEEK_SCORES[m][4 - weeks + i], value: VALUES[m] })),
   }));
@@ -73,6 +75,23 @@ const RANGE_ROWS: RangeSessionRow[] = (
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = String((await searchParams).state ?? "full");
   if (state === "empty") return <DashboardView data={null} />;
+  const perf = state === "perf1" ? 2 : state === "perf3" ? 4 : 0; // weeks of takes: the baseline, then Performances
+  if (perf)
+    return (
+      <DashboardView
+        data={dashboardData({
+          today: TODAY,
+          tz: TZ,
+          joinedDay: DAYS[4 - perf],
+          focusMetric: "melody",
+          nextFocusMetric: "melody", // this week's Performance picked it again
+          takes: takes(perf, "performance"),
+          exercises: SIRENS,
+          tonalityDetail: { reasons: [{ quote: "Claims end on a rise", why: "Your voice went up at the end of a statement." }] },
+          rangeSessions: perf === 4 ? buildRangeSessions(RANGE_ROWS, TZ) : [],
+        })}
+      />
+    );
   const early = state === "early";
   return (
     <DashboardView

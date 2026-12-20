@@ -6,8 +6,12 @@ import type { DashboardData } from "@/app/dashboard/DashboardView";
 import {
   type ExerciseTake,
   metricCards,
+  orderByPerformance,
   orderCards,
+  overallPerformances,
   overallWeeks,
+  performanceCards,
+  performancesOf,
   type ScoredTake,
   summaryLine,
   weeksShown,
@@ -20,7 +24,8 @@ export function dashboardData(input: {
   today: string;
   tz: string | null | undefined;
   joinedDay: string;
-  focusMetric: Metric | null;
+  focusMetric: Metric | null; // this week's
+  nextFocusMetric?: Metric | null; // next week's, once this week's Performance has picked it (#83)
   takes: ScoredTake[];
   exercises: ExerciseTake[];
   tonalityDetail: Record<string, unknown> | null;
@@ -33,20 +38,37 @@ export function dashboardData(input: {
   const from = weeks[0].monday;
   const inWindow = takes.filter((t) => localDate(tz, new Date(t.createdAt)) >= from);
   const exInWindow = exercises.filter((e) => e.localDate >= from);
-  const cards = metricCards(inWindow, exInWindow, weeks, today, tz);
   const weeksWithData = new Set(
     [...inWindow.map((t) => monday(localDate(tz, new Date(t.createdAt)))), ...exInWindow.map((e) => monday(e.localDate))],
   ).size;
+  // Once a Performance is in (#96), the Dashboard is built around the latest one: each card
+  // is that Performance's score, its graph one point a Performance. Before that, weekly averages.
+  const perfs = performancesOf(inWindow, tz);
+  const byPerf = perfs.length > 0;
+  const cards = byPerf ? performanceCards(perfs) : metricCards(inWindow, exInWindow, weeks, today, tz);
+  const ordered = byPerf ? orderByPerformance(cards) : orderCards(cards, input.focusMetric);
+  const weakest = ordered.focus?.metric;
+  const focusLabel = !byPerf
+    ? ordered.focusIsWeakest
+      ? "Weakest · this week’s focus"
+      : "This week’s focus"
+    : weakest && weakest === input.nextFocusMetric
+      ? "Weakest · next week’s focus"
+      : weakest && weakest === input.focusMetric
+        ? "Weakest · this week’s focus"
+        : "Weakest";
   return {
+    performances: perfs.length,
+    focusLabel,
     summary: summaryLine(
       weeksWithData,
       weekNumber(input.joinedDay, today),
       inWindow.length + exInWindow.length,
       inWindow.filter((t) => t.kind !== "baseline").length,
     ),
-    early: weeksWithData < 2,
-    ordered: orderCards(cards, input.focusMetric),
-    overall: overallWeeks(cards, weeks, inWindow, tz),
+    early: !byPerf && weeksWithData < 2,
+    ordered,
+    overall: byPerf ? overallPerformances(perfs) : overallWeeks(cards, weeks, inWindow, tz),
     tonalityQuote: reasons(input.tonalityDetail)[0]?.quote ?? null,
     rangeSessions: sessionsSince(input.rangeSessions ?? [], from),
   };
