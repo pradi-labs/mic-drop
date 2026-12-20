@@ -68,6 +68,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
         exerciseId={exercise.id}
         timezone={profile?.timezone ?? null}
         streakDays={today.doneToday ? null : today.streak + 1}
+        triesUsed={today.triesUsed}
       />
     );
   }

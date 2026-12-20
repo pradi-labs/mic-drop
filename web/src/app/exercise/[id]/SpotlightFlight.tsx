@@ -28,6 +28,7 @@ import {
   summary,
 } from "@/lib/game/flight";
 import { useLiveLevel } from "@/lib/game/useLiveLevel";
+import { TRIES_PER_DAY } from "@/lib/stage/model";
 
 /** What the round sends home: saved as an exercise session (passed counts for the streak). */
 export type FlightOutcome = {
@@ -68,18 +69,23 @@ export function SpotlightFlight({
   demo,
   save,
   streakDays = null,
+  triesUsed = 0,
 }: {
   simulate?: boolean;
   demo?: Demo; // dev preview: a demo player reads the script, right or with a mistake
   save?: (o: FlightOutcome) => Promise<boolean>;
   // Today's first pass: the streak it makes. A saved pass then shows the streak moment (#79).
   streakDays?: number | null;
+  // Rounds saved today before this visit: like the recorded exercises, 3 tries a day and none
+  // after a pass. Without `save` (the previews) there's no limit.
+  triesUsed?: number;
 }) {
   const level = useLiveLevel({ simulate });
   const readLevel = level.read;
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
   const samples = useRef<{ soft: number[]; loud: number[] }>({ soft: [], loud: [] });
   const [saved, setSaved] = useState<"saving" | "saved" | "failed" | null>(null);
+  const [played, setPlayed] = useState(0); // rounds that count from this visit (saving or saved)
 
   const begin = useCallback(async () => {
     setSaved(null);
@@ -152,7 +158,10 @@ export function SpotlightFlight({
       setPhase({ name: "result", outcome });
       if (save) {
         setSaved("saving");
-        setSaved((await save(outcome)) ? "saved" : "failed");
+        setPlayed((n) => n + 1);
+        const ok = await save(outcome);
+        setSaved(ok ? "saved" : "failed");
+        if (!ok) setPlayed((n) => n - 1); // an unsaved round isn't a try
       }
     },
     [level, save],
@@ -306,6 +315,8 @@ export function SpotlightFlight({
             </p>
           </Screen>
         );
+      const triesLeft = save ? TRIES_PER_DAY - triesUsed - played : Infinity;
+      const again = !(save && outcome.passed && saved !== "failed") && triesLeft > 0;
       return (
         <Screen>
           <span
@@ -338,12 +349,19 @@ export function SpotlightFlight({
           )}
           <div className="flex-1" />
           <div className="flex flex-col gap-3">
-            <Link href="/" className={outcome.passed ? primary : ghost}>
+            <Link href="/" className={outcome.passed || !again ? primary : ghost}>
               Done
             </Link>
-            <button type="button" onClick={begin} className={outcome.passed ? ghost : primary}>
-              Fly again
-            </button>
+            {again && (
+              <button type="button" onClick={begin} className={outcome.passed ? ghost : primary}>
+                Fly again
+              </button>
+            )}
+            {!again && !outcome.passed && (
+              <p role="note" className="text-center text-[13px] leading-normal text-ink-2">
+                That’s {TRIES_PER_DAY} tries today. The streak picks up with tomorrow’s pass.
+              </p>
+            )}
           </div>
         </Screen>
       );

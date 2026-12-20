@@ -61,12 +61,13 @@ function fromRatio(ratio: number): number {
 export type ExerciseResult = Record<string, unknown> | null;
 
 /** The day score for one exercise take, or null when its result has nothing to compare. */
-export function exerciseScore(result: ExerciseResult): number | null {
+export function exerciseScore(result: ExerciseResult, passed: boolean | null = null): number | null {
   if (!result) return null;
   const score = rawScore(result);
+  const failed = (passed ?? result.passed) === false; // the session's `passed` column, else the result's
   // A pass is 8 or more, so a take that didn't pass stays under 8, whatever else it got right
   // (a Spotlight Flight round can clear 7 in 10 lines and still miss its loud lines).
-  return score != null && result.passed === false ? Math.min(score, AT_GOAL - 0.1) : score;
+  return score != null && failed ? Math.min(score, AT_GOAL - 0.1) : score;
 }
 
 function rawScore(result: Record<string, unknown>): number | null {
@@ -106,7 +107,7 @@ export type Attempt = { local_date: string; passed: boolean | null; result: Exer
 export function dayScores(attempts: Attempt[], today: string): (number | null | undefined)[] {
   return weekDates(today).map((date) => {
     if (date > today) return undefined;
-    const scores = attempts.filter((a) => a.local_date === date).map((a) => exerciseScore(a.result)).filter((s): s is number => s != null);
+    const scores = attempts.filter((a) => a.local_date === date).map((a) => exerciseScore(a.result, a.passed)).filter((s): s is number => s != null);
     return scores.length ? Math.max(...scores) : null;
   });
 }

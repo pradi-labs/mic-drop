@@ -53,7 +53,7 @@ async function Progress() {
       .gte("created_at", new Date(Date.parse(since) - 86_400_000).toISOString()),
     supabase
       .from("exercise_sessions")
-      .select("local_date, result, exercises(metric)")
+      .select("local_date, passed, result, exercises(metric)")
       .eq("user_id", userId)
       .gte("local_date", sinceDay),
     // Emotion range sessions (#70). Before #71's migration the table is missing: no card.
@@ -72,7 +72,7 @@ async function Progress() {
   const exercises: ExerciseTake[] = (exRes.data ?? []).flatMap((e) => {
     const ex = e.exercises as { metric: Metric } | { metric: Metric }[] | null;
     const metric = Array.isArray(ex) ? ex[0]?.metric : ex?.metric;
-    return metric ? [{ localDate: e.local_date as string, metric, result: e.result as Record<string, unknown> | null }] : [];
+    return metric ? [{ localDate: e.local_date as string, metric, result: e.result as Record<string, unknown> | null, passed: e.passed as boolean | null }] : [];
   });
   const tonality = rows
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
