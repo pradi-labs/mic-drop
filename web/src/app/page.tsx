@@ -73,20 +73,23 @@ async function Today() {
   const days = dayScores(attempts, today);
 
   // Where the week started: the focus metric's score on the take that picked it.
-  const start = week.baseline_recording_id
-    ? await supabase.from("scores").select("score").eq("recording_id", week.baseline_recording_id).eq("metric", week.metric).maybeSingle()
-    : { data: null };
   // "Now": the focus metric on the newest scored take since, the same 0-10 scale as "started".
-  // Exercise scores (the graph) are a different scale, where any pass is 8 or more.
-  const { data: latest } = await supabase
-    .from("recordings")
-    .select("id")
-    .eq("user_id", userId)
-    .in("kind", ["baseline", "daily", "performance"])
-    .eq("status", "done")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // Exercise scores (the graph) are a different scale, where any pass is 8 or more. Both reads
+  // go together, so Stage waits for one round trip, not two (#88).
+  const [start, { data: latest }] = await Promise.all([
+    week.baseline_recording_id
+      ? supabase.from("scores").select("score").eq("recording_id", week.baseline_recording_id).eq("metric", week.metric).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase
+      .from("recordings")
+      .select("id")
+      .eq("user_id", userId)
+      .in("kind", ["baseline", "daily", "performance"])
+      .eq("status", "done")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
   const now =
     latest && latest.id !== week.baseline_recording_id
       ? await supabase.from("scores").select("score").eq("recording_id", latest.id).eq("metric", week.metric).maybeSingle()
@@ -94,7 +97,7 @@ async function Today() {
 
   const passed = attempts
     .filter((a) => a.local_date === today && a.passed)
-    .sort((a, b) => (exerciseScore(b.result) ?? 0) - (exerciseScore(a.result) ?? 0))[0];
+    .sort((a, b) => (exerciseScore(b.result, b.passed) ?? 0) - (exerciseScore(a.result, a.passed) ?? 0))[0];
 
   data.exercise = exercise;
   data.passedToday = passed ? { figure: figureOf(passed.result) } : null;

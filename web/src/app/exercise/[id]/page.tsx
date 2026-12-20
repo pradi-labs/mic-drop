@@ -60,7 +60,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
 
   // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
   if (exercise.check_type === "game") {
-    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} />;
+    return <GameExercise exerciseId={exercise.id} timezone={profile?.timezone ?? null} triesUsed={today.triesUsed} />;
   }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.

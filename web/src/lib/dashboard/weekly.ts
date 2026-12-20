@@ -16,7 +16,7 @@ export type ScoredTake = {
   createdAt: string; // ISO
   scores: { metric: Metric; score: number | null; value: number | null }[];
 };
-export type ExerciseTake = { localDate: string; metric: Metric; result: ExerciseResult };
+export type ExerciseTake = { localDate: string; metric: Metric; result: ExerciseResult; passed?: boolean | null };
 
 export type Week = { monday: string; label: string };
 export type MetricCard = {
@@ -58,7 +58,7 @@ function pointsByWeek(takes: ScoredTake[], exercises: ExerciseTake[], tz: string
   // Exercises count once a day, by the day's best try, as on Stage: more practice never lowers it.
   const best = new Map<string, { day: string; metric: Metric; v: number }>();
   for (const e of exercises) {
-    const v = exerciseScore(e.result);
+    const v = exerciseScore(e.result, e.passed ?? null);
     const k = `${e.localDate}|${e.metric}`;
     if (v != null && v > (best.get(k)?.v ?? -1)) best.set(k, { day: e.localDate, metric: e.metric, v });
   }
