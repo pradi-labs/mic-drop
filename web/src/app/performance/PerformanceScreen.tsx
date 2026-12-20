@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import {
@@ -57,6 +57,15 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   const phase: Phase = step === "live" && rec.status === "stopped" && rec.take ? "bow" : step;
   const [promptAt, setPromptAt] = useState(0);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Each time the screen shows, start from closed curtains. Next keeps it alive (hidden) after you
+  // leave, and runs this again when it shows: without the reset it would come back "left" and
+  // send you straight back to Stage (#94).
+  useLayoutEffect(() => {
+    if (preview) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a reset as the screen shows
+    setPhase("closed");
+    setConfirmLeave(false);
+  }, [preview]);
   const prompt = prompts[promptAt % prompts.length];
 
   // The column's size, for curtain geometry in px.
@@ -87,7 +96,8 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
 
   function leave() {
     setConfirmLeave(false);
-    if (rec.status === "recording" || rec.status === "starting") rec.reset();
+    // A take you walk away from is dropped, so the next visit starts clean.
+    if (rec.status === "recording" || rec.status === "starting" || rec.take) rec.reset();
     setPhase("leaving");
   }
 
