@@ -40,12 +40,14 @@ class FakeStore:
                 "metric": "rate",
                 "check_type": "wpm_band",
                 "check_params": {"min_wpm": 125, "max_wpm": 155},
+                "in_app": True,
             },
             "P1-swap-the-um": {
                 "id": "P1-swap-the-um",
                 "metric": "pause",
                 "check_type": "filler_rate",
                 "check_params": {"max_per_min": 2, "or_below_baseline_ratio": 0.5},
+                "in_app": True,
             },
         }
         self.baseline_scores: dict[tuple[str, str], dict] = {}
@@ -479,6 +481,21 @@ def test_an_exercise_take_without_a_known_exercise_fails(run, tmp_path):
     store = FakeStore(exercise_row("nope"), {PATH: clip(tmp_path, 3.0)})
     r = run(store, analyzer=exercise_analyzer({}))
     assert r.status_code == 422
+    assert store.row["status"] == "failed" and store.sessions == {}
+
+
+@needs_ffmpeg
+def test_an_exercise_the_app_doesnt_offer_is_refused(run, tmp_path):
+    # An old link to a library exercise (#58): refused before any analysis, nothing saved.
+    store = FakeStore(exercise_row("V2-land-the-last-word"), {PATH: clip(tmp_path, 3.0)})
+    store.exercises["V2-land-the-last-word"] = {
+        "id": "V2-land-the-last-word", "metric": "volume", "check_type": "end_drop",
+        "check_params": {}, "in_app": False,
+    }  # fmt: skip
+    analyzer = exercise_analyzer({})
+    r = run(store, analyzer=analyzer)
+    assert r.status_code == 422
+    assert analyzer.calls == []
     assert store.row["status"] == "failed" and store.sessions == {}
 
 
