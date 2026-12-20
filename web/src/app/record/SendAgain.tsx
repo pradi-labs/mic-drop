@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SubmitMessage, useSubmit } from "@/app/record/submit";
+import { isUnreadable } from "@/lib/analysis/failure";
 import type { Kind } from "@/lib/analysis/submit";
 import { getLatestRecording, getRecording, type SavedRecording } from "@/lib/device/store";
 import { MIN_SECONDS } from "@/lib/recorder/take";
@@ -42,7 +43,7 @@ function SendButton({ rec, kind }: { rec: SavedRecording; kind: Kind }) {
   );
 }
 
-type Row = { status: string | null; kind: string | null } | null;
+type Row = { status: string | null; kind: string | null; error: string | null } | null;
 
 // Stage: the newest take on this phone, if it never got scored. Offline takes have no row yet,
 // so their kind comes from the rule the Record screen uses: the first scored take is the baseline.
@@ -55,10 +56,11 @@ export function PendingTake() {
       const rec = await getLatestRecording();
       if (!rec || rec.durationS < MIN_SECONDS) return;
       const supabase = createClient();
-      const { data: row, error } = await supabase.from("recordings").select("status, kind").eq("id", rec.id).maybeSingle();
+      const { data: row, error } = await supabase.from("recordings").select("status, kind, error").eq("id", rec.id).maybeSingle();
       if (error) return; // offline, or can't tell: say nothing
       const r = row as Row;
       if (r && (r.status === "done" || r.status === "processing")) return;
+      if (r?.status === "failed" && isUnreadable(r.error)) return; // can't be read: only a new take helps
       let kind = r?.kind as Kind | undefined;
       if (!kind) {
         const { count } = await supabase

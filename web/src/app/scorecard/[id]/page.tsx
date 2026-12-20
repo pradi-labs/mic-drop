@@ -9,7 +9,7 @@ import type { Transcript } from "@/lib/scorecard/words";
 import { ScorecardView } from "./ScorecardView";
 import { RefreshUntilDone } from "./RefreshUntilDone";
 import { Failed } from "@/app/record/submit";
-import { fromRowError } from "@/lib/analysis/failure";
+import { fromRowError, isUnreadable } from "@/lib/analysis/failure";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { localDate } from "@/lib/home/model";
 import { weekNumber } from "@/lib/stage/week";
@@ -94,7 +94,8 @@ async function previousTakeOverall(
 // opened from a link: still scoring (refreshes, gives up after two minutes), sent but never
 // analysed, or failed. None of them is a dead end: each says what to do and links back.
 function NotReady({ id, kind, status, error }: { id: string; kind: string | null; status: string | null; error: string | null }) {
-  const again = <SendAgain id={id} kind={(kind ?? "daily") as Kind} />;
+  // Audio the analysis couldn't read can't be sent again: only a new take helps.
+  const again = status === "failed" && isUnreadable(error) ? null : <SendAgain id={id} kind={(kind ?? "daily") as Kind} />;
   if (status === "processing") return <RefreshUntilDone again={again} />;
   const failure =
     status === "failed"

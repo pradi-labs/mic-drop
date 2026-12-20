@@ -96,6 +96,11 @@ export function fromSubmit(step: string, status: number | undefined, message: st
 
 // recordings.error, as analysis writes it: "transcript: <why>", "couldn't download the audio",
 // a decoder message, "analysis: <exception>", "couldn't save the result".
+/** A take the analysis couldn't read: it deleted the copy, and sending it again fails the same way. */
+export function isUnreadable(error: string | null | undefined): boolean {
+  return fromRowError(error) === UNREADABLE;
+}
+
 export function fromRowError(error: string | null | undefined): Failure {
   const e = (error ?? "").toLowerCase();
   if (e.includes("transcription limit")) return LIMIT;
