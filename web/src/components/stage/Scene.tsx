@@ -33,15 +33,15 @@ export function Curtain({ width, height, tie, flip = false, z = 3 }: { width: nu
           {/* Folds: dark, base, highlight, base, every ~21 px. */}
           <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="21.67" y1="0" y2="0" spreadMethod="repeat">
             <stop offset="0" stopColor="var(--velvet-dark)" />
-            <stop offset="0.25" stopColor="var(--velvet)" />
-            <stop offset="0.5" stopColor="var(--velvet-light)" />
-            <stop offset="0.75" stopColor="var(--velvet)" />
+            <stop offset="0.35" stopColor="var(--velvet)" />
+            <stop offset="0.55" stopColor="var(--velvet-light)" />
+            <stop offset="0.8" stopColor="var(--velvet)" />
             <stop offset="1" stopColor="var(--velvet-dark)" />
           </linearGradient>
           <linearGradient id={`${id}s`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#000" stopOpacity="0.2" />
-            <stop offset="0.22" stopColor="#000" stopOpacity="0" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.13" />
+            <stop offset="0" stopColor="#000" stopOpacity="0.18" />
+            <stop offset="0.25" stopColor="#000" stopOpacity="0" />
+            <stop offset="1" stopColor="#000" stopOpacity="0.12" />
           </linearGradient>
         </defs>
         <path d={edge} fill={`url(#${id}f)`} />
@@ -68,50 +68,39 @@ function Hem({ width, y }: { width: number; y: number }) {
   return <path d={`${d} L${width} ${y + 6} L0 ${y + 6} Z`} fill="var(--velvet-dark)" opacity="0.5" />;
 }
 
-/** The scalloped valance with gold fringe across the top. `drop` 0..1 slides it down into place. */
+/**
+ * The valance across the top: a 46 px velvet band with a gold line under it and a soft shadow.
+ * `drop` 0..1 slides it down into place. Lit (`open`) it has a little sheen.
+ */
 export function Valance({ open, drop = 1 }: { open: boolean; drop?: number }) {
   const id = useId();
-  const base = open ? 56 : 50;
-  const h = base + 22;
-  const wave = (yy: number) => {
-    let d = `M0 ${yy}`;
-    for (let i = 0; i < 9; i++) d += ` Q ${(i * 43.33 + 21.67).toFixed(1)} ${yy + 18} ${((i + 1) * 43.33).toFixed(1)} ${yy}`;
-    return d;
-  };
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[4]" style={{ transform: `translateY(${(drop - 1) * h}px)` }}>
-      <svg width="100%" height={h} viewBox={`0 0 390 ${h}`} preserveAspectRatio="none" className="block">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[6]" style={{ transform: `translateY(${(drop - 1) * 61}px)` }}>
+      <svg width="100%" height="61" viewBox="0 0 390 61" preserveAspectRatio="none" className="block">
         <defs>
-          <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="15" y1="0" y2="0" spreadMethod="repeat">
+          <linearGradient id={`${id}v`} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="var(--velvet-dark)" />
-            <stop offset="0.25" stopColor="var(--velvet)" />
-            <stop offset="0.5" stopColor="var(--velvet-light)" />
-            <stop offset="0.75" stopColor="var(--velvet)" />
+            <stop offset="0.7" stopColor={open ? "var(--velvet)" : "var(--velvet-dark)"} />
             <stop offset="1" stopColor="var(--velvet-dark)" />
           </linearGradient>
           <linearGradient id={`${id}s`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#000" stopOpacity="0.25" />
-            <stop offset="0.6" stopColor="#000" stopOpacity="0" />
+            <stop offset="0" stopColor="#000" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={`${wave(base)} V0 H0 Z`} fill={`url(#${id}f)`} />
-        <path d={`${wave(base)} V0 H0 Z`} fill={`url(#${id}s)`} />
-        <path d={wave(base + 2)} fill="none" stroke="var(--gold)" strokeWidth="2.5" />
-        {Array.from({ length: 8 }, (_, i) => (
-          <path key={i} d={`M${((i + 1) * 43.33).toFixed(1)} ${base} l-3 12 h6 z`} fill="var(--gold-dark)" />
-        ))}
+        <rect width="390" height="46" fill={`url(#${id}v)`} />
+        <rect y="45" width="390" height="1.5" fill="var(--gold-line)" />
+        <rect y="46.5" width="390" height="14" fill={`url(#${id}s)`} />
       </svg>
     </div>
   );
 }
 
-/** Closed curtains: two panels meeting in the middle above the floor strip (Perf-2). */
-export function ClosedCurtains({ share = 1, floor = 110 }: { share?: number; floor?: number }) {
+/** Closed curtains: two panels meeting in the middle, top to bottom (Perf-2; no floor). */
+export function ClosedCurtains({ share = 1 }: { share?: number }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3]">
-      <div className="absolute inset-x-0 top-0" style={{ bottom: floor }}>
-        <PanelPair share={share} />
-      </div>
+      <PanelPair share={share} />
     </div>
   );
 }
@@ -137,7 +126,7 @@ function StraightPanel() {
       className="absolute inset-0"
       style={{
         background:
-          "linear-gradient(180deg, rgba(0,0,0,0.2), rgba(0,0,0,0) 22%, rgba(0,0,0,0.13)), repeating-linear-gradient(90deg, var(--velvet-dark) 0, var(--velvet) 5.4px, var(--velvet-light) 10.8px, var(--velvet) 16.3px, var(--velvet-dark) 21.7px)",
+          "linear-gradient(180deg, rgba(0,0,0,0.2), rgba(0,0,0,0) 20%, rgba(0,0,0,0.14)), repeating-linear-gradient(90deg, var(--velvet-dark) 0, var(--velvet) 7.6px, var(--velvet-light) 11.9px, var(--velvet) 17.4px, var(--velvet-dark) 21.7px)",
       }}
     />
   );
@@ -158,121 +147,127 @@ export function TitleCard({ name, week }: { name: string; week: number }) {
   );
 }
 
-// ---------- The lit stage ----------
+// ---------- The speaker's view (#97, design Perf-3 to Perf-5) ----------
+// Curtains open on what the speaker sees from the stage: the house in the dark with the audience
+// facing you under a spotlight, the stage's edge in gold, the dark boards at your feet, and your
+// mic right in front of you, seen from behind. Laid out from the bottom of the screen, as the
+// design is (844 px tall): on a shorter screen the house loses some of its top, behind the valance.
 
-/** Wall, spotlight cone and its lamp. `light` 0..1 fades the cone in. */
-export function Backstage({ light }: { light: number }) {
+/** The stage's edge, px from the top of a screen `h` px tall (604 on 844). */
+export function stageEdge(h: number) {
+  return h - 240;
+}
+
+/** The house, the spotlight's glow, its lamp and its beam. `light` 0..1 fades it in. */
+export function House({ height, light = 1 }: { height: number; light?: number }) {
+  const top = stageEdge(height) + 10 - 614;
   return (
-    <>
-      <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
+    <div aria-hidden="true" className="absolute inset-0" style={{ opacity: light }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static drawing, no optimising to do */}
+      <img src="/stage/house.svg" alt="" width={390} height={614} className="absolute inset-x-0 block h-[614px] w-full" style={{ top }} />
       <div
-        aria-hidden="true"
-        className="absolute top-10 left-1/2 h-[720px] w-[300px] -translate-x-1/2"
+        className="absolute top-[22px] left-1/2 z-[1] h-[260px] w-[340px] -translate-x-1/2"
+        style={{ background: "radial-gradient(ellipse at 50% 30%, rgba(255,228,180,0.55), rgba(255,200,140,0) 62%)" }}
+      />
+      <div
+        className="absolute top-[52px] left-1/2 z-[2] size-[26px] -translate-x-1/2 rounded-full"
+        style={{ background: "radial-gradient(circle, #FFFDF6 0, rgba(255,240,210,0.9) 35%, rgba(255,220,160,0) 72%)" }}
+      />
+      <div
+        className="absolute -inset-x-[30px] top-[60px] z-[2] h-[784px]"
         style={{
-          opacity: light,
-          background: "linear-gradient(180deg, rgba(255,243,210,0), rgba(255,243,210,0.65))",
-          clipPath: "polygon(44% 0, 56% 0, 90% 100%, 10% 100%)",
+          background: "linear-gradient(180deg, rgba(255,232,190,0.2), rgba(255,232,190,0.07) 70%, rgba(255,232,190,0))",
+          clipPath: "polygon(48% 0, 52% 0, 82% 100%, 18% 100%)",
         }}
       />
-      <div aria-hidden="true" className="absolute top-14 left-1/2 z-[4] h-3.5 w-[34px] -translate-x-1/2 rounded-t-md rounded-b-[14px] bg-steel" />
-    </>
-  );
-}
-
-/** The perspective oak floor with footlights at the front (Perf-4), 204 px from the bottom. */
-export function StageFloor({ light = 1 }: { light?: number }) {
-  const id = useId();
-  return (
-    <svg aria-hidden="true" width="100%" height="204" viewBox="0 0 390 204" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 block" style={{ opacity: light }}>
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--oak-dark)" />
-          <stop offset="1" stopColor="var(--oak)" />
-        </linearGradient>
-      </defs>
-      <rect width="390" height="204" fill={`url(#${id})`} />
-      {Array.from({ length: 17 }, (_, i) => (
-        <line key={i} x1={19.5 + 21.6 * i} y1="0" x2={-195 + 48 * i} y2="204" stroke="var(--oak-dark)" strokeWidth="1" opacity="0.6" />
-      ))}
-      <ellipse cx="195" cy="120" rx="120" ry="26" fill="#FFF3D2" opacity="0.55" />
-      <rect y="190" width="390" height="14" fill="var(--oak-dark)" />
-      {[30, 85, 140, 195, 250, 305, 360].map((cx) => (
-        <ellipse key={cx} cx={cx} cy="197" rx="9" ry="3" fill="var(--footlight)" />
-      ))}
-    </svg>
-  );
-}
-
-/** The floor seen with the curtains closed (Perf-2): flat oak strip, 110 px. */
-export function ClosedFloor() {
-  const id = useId();
-  return (
-    <svg aria-hidden="true" width="100%" height="110" viewBox="0 0 390 110" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 block">
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--oak-light)" />
-          <stop offset="1" stopColor="var(--oak)" />
-        </linearGradient>
-      </defs>
-      <rect width="390" height="110" fill={`url(#${id})`} />
-      {Array.from({ length: 11 }, (_, i) => (
-        <line key={i} x1={i * 39} y1="10" x2={195 + (i * 39 - 195) * 1.25} y2="110" stroke="var(--oak-dark)" strokeWidth="1" opacity="0.5" />
-      ))}
-      <rect width="390" height="10" fill="var(--oak-dark)" />
-      {[30, 85, 140, 195, 250, 305, 360].map((cx) => (
-        <g key={cx}>
-          <ellipse cx={cx} cy="6" rx="9" ry="3" fill="var(--footlight)" />
-          <ellipse cx={cx} cy="6" rx="3.5" ry="1.6" fill="#FFF7DE" />
-        </g>
-      ))}
-    </svg>
+    </div>
   );
 }
 
 /**
- * The tall stand-up mic, 164 px above the bottom. `rise` 0..1 brings it up out of the floor.
- * `height` is 380 on a 844 px screen; on shorter screens the pole shortens so the mic head stays
- * below the prompt card.
+ * The stage from its edge to your feet: dark boards, the edge lit gold, a warm pool where you
+ * stand. While live, `levels` (0..1, newest last) run along the edge as a gold line (Perf-5).
  */
-export function MicStand({ rise = 1, height = 380 }: { rise?: number; height?: number }) {
+export function StageFront({ height, light = 1, levels }: { height: number; light?: number; levels?: number[] }) {
   const id = useId();
-  const H = Math.round(Math.max(260, Math.min(380, height)));
-  const d = H - 380; // the base and pole bottom move up by this much
+  const top = stageEdge(height);
   return (
-    <div className="absolute bottom-[164px] left-1/2 z-[2] w-[120px] -translate-x-1/2 overflow-hidden" style={{ height: H }}>
+    <div className="absolute inset-x-0 bottom-0 z-[3]" style={{ top, opacity: light, background: "linear-gradient(180deg, #2E1820 0%, #1A0E13 45%, #0E0709 100%)" }}>
+      <div aria-hidden="true" className="absolute inset-x-0 -top-px h-0.5 bg-[#FFCF8A] shadow-[0_0_18px_4px_rgba(255,190,110,0.55)]" />
+      <div
+        aria-hidden="true"
+        className="absolute top-1.5 left-1/2 h-[220px] w-[200px] -translate-x-1/2"
+        style={{ background: "radial-gradient(ellipse at 50% 0%, rgba(255,226,180,0.35), rgba(255,226,180,0) 70%)" }}
+      />
+      {levels && levels.length > 1 && (
+        <svg role="img" aria-label="Live level meter" width="100%" height="40" viewBox="0 0 390 40" preserveAspectRatio="none" className="absolute inset-x-0 -top-5 block">
+          <defs>
+            {/* Quiet at the edges, so the line runs into the stage's edge. */}
+            <linearGradient id={`${id}w`} x1="0" x2="1">
+              <stop offset="0" stopColor="#FFC83D" stopOpacity="0" />
+              <stop offset="0.12" stopColor="#FFC83D" />
+              <stop offset="0.88" stopColor="#FFC83D" />
+              <stop offset="1" stopColor="#FFC83D" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={wave(levels)} fill="none" stroke={`url(#${id}w)`} strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+// The level line: each reading a peak, alternately up and down from the middle.
+function wave(levels: number[]) {
+  const n = levels.length;
+  return levels
+    .map((v, i) => {
+      const x = (i / (n - 1)) * 390;
+      const amp = Math.min(1, v) * 16 * (i % 2 ? 1 : -1);
+      return `${i ? "L" : "M"}${x.toFixed(1)} ${(20 + amp).toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+/**
+ * Your mic, right in front of you and seen from behind: the dark grille with a warm rim of
+ * light, its gold band and clip, and the stand going down out of the frame. `rise` 0..1 brings it
+ * up from below.
+ */
+export function MicFromBehind({ height, rise = 1 }: { height: number; rise?: number }) {
+  const id = useId();
+  return (
+    <div className="pointer-events-none absolute left-1/2 z-[4] h-[396px] w-[120px] -translate-x-1/2 overflow-hidden" style={{ top: height - 396 }}>
       <svg
-        width="120"
-        height={H}
-        viewBox={`0 0 120 ${H}`}
         role="img"
-        aria-label="Stand-up microphone on a tall stand"
+        aria-label="Your microphone, seen from behind"
+        width="120"
+        height="396"
+        viewBox="0 0 120 396"
         className="block"
-        style={{ transform: `translateY(${(1 - rise) * H}px)` }}
+        style={{ transform: `translateY(${(1 - rise) * 396}px)` }}
       >
         <defs>
-          <linearGradient id={`${id}p`} x1="0" x2="1">
-            <stop offset="0" stopColor="var(--steel)" />
-            <stop offset="0.45" stopColor="#7C7782" />
-            <stop offset="1" stopColor="var(--steel)" />
-          </linearGradient>
-          <linearGradient id={`${id}g`} x1="0" x2="1">
-            <stop offset="0" stopColor="#4A4650" />
-            <stop offset="0.4" stopColor="#B9B4BE" />
-            <stop offset="1" stopColor="#4A4650" />
+          <radialGradient id={`${id}g`} cx="0.35" cy="0.3" r="0.8">
+            <stop offset="0" stopColor="#4A4148" />
+            <stop offset="0.6" stopColor="#1A1418" />
+            <stop offset="1" stopColor="#0B080A" />
+          </radialGradient>
+          <pattern id={`${id}m`} width="4" height="4" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.7" fill="#5A5058" opacity="0.6" />
+          </pattern>
+          <linearGradient id={`${id}b`} x1="0" x2="1">
+            <stop offset="0" stopColor="#0B080A" />
+            <stop offset="0.5" stopColor="#2A2228" />
+            <stop offset="1" stopColor="#0B080A" />
           </linearGradient>
         </defs>
-        <ellipse cx="60" cy={370 + d} rx="46" ry="9" fill="#000" opacity="0.18" />
-        <path d={`M22 ${368 + d} Q 60 ${346 + d} 98 ${368 + d} Q 60 ${376 + d} 22 ${368 + d} Z`} fill="var(--steel)" />
-        <rect x="56.5" y="94" width="7" height={266 + d} rx="3" fill={`url(#${id}p)`} />
-        <rect x="54" y="180" width="12" height="10" rx="2" fill="var(--steel)" />
-        <path d="M60 94 l0 -10" stroke="var(--steel)" strokeWidth="6" />
-        <rect x="51" y="70" width="18" height="20" rx="4" fill="var(--steel)" />
-        <rect x="49" y="30" width="22" height="46" rx="11" fill="var(--steel)" />
-        <rect x="47" y="4" width="26" height="34" rx="13" fill={`url(#${id}g)`} />
-        {[10, 15, 20, 25, 30].map((yy) => (
-          <line key={yy} x1="48" y1={yy} x2="72" y2={yy} stroke="#3A3640" strokeWidth="0.8" opacity="0.6" />
-        ))}
-        <rect x="48" y="34" width="24" height="3" fill="var(--gold)" />
+        <rect x="57" y="120" width="6" height="276" fill={`url(#${id}b)`} />
+        <path d="M44 66 L76 66 L68 118 Q 60 124 52 118 Z" fill={`url(#${id}b)`} />
+        <ellipse cx="60" cy="38" rx="30" ry="36" fill={`url(#${id}g)`} />
+        <ellipse cx="60" cy="38" rx="30" ry="36" fill={`url(#${id}m)`} />
+        <path d="M34 22 A 30 36 0 0 1 86 22" fill="none" stroke="#F4B97C" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+        <rect x="44" y="64" width="32" height="3" rx="1.5" fill="var(--gold-line)" />
       </svg>
     </div>
   );

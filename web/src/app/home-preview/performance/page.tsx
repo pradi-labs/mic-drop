@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { PerformanceScreen, type PerfPreview } from "@/app/performance/PerformanceScreen";
 
 // Development and Vercel previews only (lib/previews.ts): the Performance with sample data (Aditya, week 3).
-// /home-preview/performance?phase=play (default: the whole sequence) | closed | ready | live | bow | short
+// /home-preview/performance?phase=play (default: the whole sequence) | closed | opening (&at=0..1, default 0.5) | ready | live | bow | short
 export default function Preview(props: PageProps<"/home-preview/performance">) {
   if (previewsOff()) notFound();
   return (
@@ -21,9 +21,13 @@ const PROMPTS = [
 ];
 
 async function WithPhase({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const q = String((await searchParams).phase ?? "play");
+  const params = await searchParams;
+  const q = String(params.phase ?? "play");
+  const at = Math.min(1, Math.max(0, Number(params.at ?? 0.5) || 0));
   const preview: PerfPreview | undefined =
-    q === "closed" || q === "ready" || q === "live" || q === "bow"
+    q === "opening"
+      ? { phase: "opening", at }
+      : q === "closed" || q === "ready" || q === "live" || q === "bow"
       ? { phase: q }
       : q === "short"
         ? { phase: "bow", durationS: 22 }

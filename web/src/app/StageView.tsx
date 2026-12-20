@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { PendingTake } from "@/app/record/SendAgain";
 import { Backdrop } from "@/components/stage/Backdrop";
-import { FloorStrip } from "@/components/stage/FloorStrip";
 import { PerformanceRope } from "@/components/stage/PerformanceRope";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -52,9 +51,6 @@ export function StageView({ data }: { data: StageData }) {
           <NoFocus />
         )}
         <PendingTake />
-      </div>
-      <div className="relative">
-        <FloorStrip />
       </div>
     </main>
   );
