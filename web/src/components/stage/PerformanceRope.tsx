@@ -14,15 +14,18 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "closing" | "reopening">("idle");
 
-  // Back from the Performance: start closed, then open. Before paint, so there's no flash.
+  // Each time Stage shows: back from the Performance, start closed, then open; otherwise idle.
+  // Before paint, so there's no flash. Next keeps Stage alive (hidden) while the Performance is
+  // open and runs this again when it shows: without the reset, the last pull's "closing" would
+  // replay and send you straight back to the Performance (#94).
   useLayoutEffect(() => {
+    let back = false;
     try {
-      if (sessionStorage.getItem(CURTAIN_KEY)) {
-        sessionStorage.removeItem(CURTAIN_KEY);
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off read of the hand-off
-        setMode("reopening");
-      }
+      back = !!sessionStorage.getItem(CURTAIN_KEY);
+      sessionStorage.removeItem(CURTAIN_KEY);
     } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a read of the hand-off as Stage shows
+    setMode(back ? "reopening" : "idle");
   }, []);
 
   const t = useProgress(mode === "idle" ? null : mode, CLOSING_MS, () => {
