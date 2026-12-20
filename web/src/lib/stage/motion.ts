@@ -15,6 +15,12 @@ export const LIVE_UI_MS = 300;
 // also applies under reduced motion.
 export const STREAK_HOLD_MS = 2200; // from the start until it goes back to Stage
 
+// The applause while a Performance is scored (#95). Scoring is one request, so the checklist is
+// paced: a step ticks off every SCORE_TICK_MS and the last waits for the answer. "Bravo." holds
+// for BRAVO_HOLD_MS, then the Dashboard.
+export const SCORE_TICK_MS = 3000;
+export const BRAVO_HOLD_MS = 2400;
+
 /** cubic-bezier(x1, y1, x2, y2) as a function of time 0..1. */
 export function bezier(x1: number, y1: number, x2: number, y2: number) {
   const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;

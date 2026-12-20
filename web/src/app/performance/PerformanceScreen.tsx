@@ -1,20 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
+import { Applause } from "@/components/stage/Applause";
 import { ClosedCurtains, Curtain, House, MicFromBehind, StageFront, TitleCard, Valance } from "@/components/stage/Scene";
 import { MicBlocked } from "@/app/record/RecordScreen";
-import { Failed, Waiting, useSubmit } from "@/app/record/submit";
+import { Failed, SLOW_S, useSubmit } from "@/app/record/submit";
+import type { AnalyzeResult } from "@/lib/analysis/submit";
 import { saveOnDevice, saveRecording } from "@/lib/device/store";
 import { MIN_SECONDS, formatShort, formatTimer, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import {
+  BRAVO_HOLD_MS,
   CLOSED_HOLD_MS,
   LEAVE_HOLD_MS,
   LIVE_UI_MS,
   OPENING_MS,
+  SCORE_TICK_MS,
   STAND_MS,
   easeInOut,
   easeOut,
@@ -24,8 +28,9 @@ import {
 } from "@/lib/stage/motion";
 import { CURTAIN_KEY } from "@/lib/stage/curtainHandoff";
 
-// The weekly Performance (design v2, Perf-2 to Perf-6): closed curtains with the title card,
-// curtains up on a lit stage, then the set: 3 to 5 minutes on a prompt, "Encore!", and scoring.
+// The weekly Performance (design v2, Perf-2 to Perf-7): closed curtains with the title card,
+// curtains up on a lit stage, then the set: 3 to 5 minutes on a prompt. Then the house applauds
+// while it's scored, "Bravo.", and on to the Dashboard (#95). Under 30 seconds: take it again.
 // Stage plays the closing (Perf-1) before it opens this, and the opening back after leaving.
 
 export type Prompt = { id: string; text: string };
@@ -33,10 +38,18 @@ export type Prompt = { id: string; text: string };
 const TARGET_S = 180; // "In range at 3:00"
 const NEAR_END_S = 270; // the recorder stops itself at 5:00
 
-type Phase = "closed" | "opening" | "ready" | "live" | "bow" | "scoring" | "leaving" | "left";
+type Phase = "closed" | "opening" | "ready" | "live" | "bow" | "leaving" | "left";
 
-/** Development preview only: hold one phase with sample recorder values; `at` holds the opening 0..1. */
-export type PerfPreview = { phase: Phase; elapsed?: number; durationS?: number; levels?: number[]; at?: number };
+/** Development preview only: hold one phase with sample recorder values; `at` holds the opening
+ * 0..1; `scoring` holds the applause (steps done, scored or not) instead of sending the take. */
+export type PerfPreview = {
+  phase: Phase;
+  elapsed?: number;
+  durationS?: number;
+  levels?: number[];
+  at?: number;
+  scoring?: { done: number; scored: boolean; overall: number | null };
+};
 
 export function PerformanceScreen({ name, week, prompts, preview }: { name: string; week: number; prompts: Prompt[]; preview?: PerfPreview }) {
   const router = useRouter();
@@ -59,19 +72,7 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   }, [preview]);
   const prompt = prompts[promptAt % prompts.length];
 
-  // The column's size, for curtain geometry in px.
-  const box = useRef<HTMLElement>(null);
-  const [size, setSize] = useState({ w: 390, h: 844 });
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    // A hidden or leaving page can report 0 by 0 for a frame: keep the last real size.
-    const ro = new ResizeObserver(([e]) => {
-      if (e.contentRect.width > 0 && e.contentRect.height > 0) setSize({ w: e.contentRect.width, h: e.contentRect.height });
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [box, size] = useBoxSize();
 
   useAfter(phase === "closed" && !preview ? "closed" : null, CLOSED_HOLD_MS, () => setPhase("opening"));
   const held01 = preview?.phase === "opening" ? (preview.at ?? 0.5) : null;
@@ -110,7 +111,18 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   const closedLook = open <= 0;
   const uiShown = phase === "ready" || phase === "live" || phase === "bow";
 
-  if (phase === "scoring" && rec.take) return <Scoring take={rec.take} onAgain={() => { rec.reset(); setPhase("ready"); }} />;
+  // A set of 30 seconds or more: the house applauds while it's scored, then the Dashboard (#95).
+  if (phase === "bow" && rec.take && rec.take.durationS >= MIN_SECONDS)
+    return (
+      <Ovation
+        take={rec.take}
+        preview={preview?.scoring}
+        onAgain={() => {
+          rec.reset();
+          setPhase("ready");
+        }}
+      />
+    );
 
   return (
     <main ref={box} className="relative h-dvh overflow-hidden bg-[#120A0E]" aria-label={`Week ${week} performance`}>
@@ -166,9 +178,8 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
         )}
         {phase === "live" && prompt && <PromptLine prompt={prompt} />}
         {phase === "bow" && rec.take && (
-          <Bow
+          <ShortSet
             take={rec.take}
-            onScore={() => setPhase("scoring")}
             onAgain={() => {
               rec.reset();
               setPhase("ready");
@@ -286,53 +297,118 @@ function PromptLine({ prompt }: { prompt: Prompt }) {
   );
 }
 
-// Perf-6: "Encore!", then score it or take it again. The take is saved on the phone here.
-function Bow({ take, onScore, onAgain }: { take: Take; onScore: () => void; onAgain: () => void }) {
-  const short = take.durationS < MIN_SECONDS;
-  const time = formatShort(take.durationS);
-  useEffect(() => {
-    if (!short && saveOnDevice()) void saveRecording(take).catch(() => {});
-  }, [take, short]);
+// Under 30 seconds there's nothing to score: say so, and take it again.
+function ShortSet({ take, onAgain }: { take: Take; onAgain: () => void }) {
   return (
     <>
       <div role="status" className="absolute inset-x-10 top-[150px] rounded-2xl bg-white/95 px-4 py-5 text-center text-ink">
-        <p className="font-voice text-[34px] italic leading-[1.05]">{short ? "Short set!" : "Encore!"}</p>
+        <p className="font-voice text-[34px] italic leading-[1.05]">Short set!</p>
         <p className="pt-2 text-sm leading-[1.45] text-ink-2">
-          {short
-            ? `${time} on stage. Scores need at least 30 seconds, so take it again.`
-            : take.durationS < TARGET_S
-              ? `${time} on stage. A little under 3 minutes, and it still counts.`
-              : `${time} on stage. That’s this week’s performance in the bag.`}
+          {formatShort(take.durationS)} on stage. Scores need at least 30 seconds, so take it again.
         </p>
       </div>
       <div className="absolute inset-x-6 bottom-8 flex flex-col gap-2.5">
-        {!short && <Button onClick={onScore}>Score my performance</Button>}
-        <Button variant={short ? "primary" : "ghost"} onClick={onAgain}>
-          Take it again
-        </Button>
+        <Button onClick={onAgain}>Take it again</Button>
       </div>
     </>
   );
 }
 
-// Upload, analyse, open the Scorecard (the waiting screen from onboarding).
-function Scoring({ take, onAgain }: { take: Take; onAgain: () => void }) {
-  const submit = useSubmit(take, saveOnDevice(), "performance");
+// Perf-6 and Perf-7 (#95): the house on its feet while the take uploads and is scored, the
+// checklist ticking off, then "Bravo." and the Dashboard. The take is saved on the phone here.
+// If scoring fails, is switched off or you stop waiting, the usual screens take over: no
+// applause and then an error.
+function Ovation({ take, preview, onAgain }: { take: Take; preview?: PerfPreview["scoring"]; onAgain: () => void }) {
+  const router = useRouter();
+  const [box, size] = useBoxSize();
+  const [result, setResult] = useState<{ overall: number | null } | null>(null);
+  const submit = useSubmit(take, saveOnDevice(), "performance", (r) => setResult({ overall: overallOf(r) }));
   const started = useRef(false);
   useEffect(() => {
-    if (started.current) return;
+    if (preview || started.current) return;
     started.current = true;
+    if (saveOnDevice()) void saveRecording(take).catch(() => {});
     submit.run();
-  }, [submit]);
+  }, [preview, submit, take]);
+
+  const waited = useSecondsWhile(!preview && submit.phase === "analysing");
+  const scored = preview ? preview.scored : result !== null;
+  const done = preview
+    ? preview.done
+    : scored
+      ? 5
+      : submit.phase === "analysing"
+        ? Math.min(4, Math.floor((waited * 1000) / SCORE_TICK_MS))
+        : 0;
+  useAfter(scored && !preview ? "bravo" : null, BRAVO_HOLD_MS, () => router.push("/dashboard"));
+
   if (submit.phase === "failed" && submit.failure) return <Failed failure={submit.failure} onRetry={submit.run} onRerecord={onAgain} />;
-  if (submit.phase === "uploading" || submit.phase === "analysing" || submit.phase === "done" || submit.phase === "idle")
-    return <Waiting phase={submit.phase === "idle" ? "uploading" : submit.phase} onCancel={submit.cancel} />;
+  if (submit.phase === "off" || submit.phase === "cancelled")
+    return (
+      <main className="flex min-h-dvh flex-col justify-center gap-4 px-6">
+        <p role="status" className="text-[15px] leading-normal">{submit.message}</p>
+        <ButtonLink href="/">Back to Stage</ButtonLink>
+      </main>
+    );
+
+  const drapeW = (92 / 390) * size.w;
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-4 px-6">
-      <p role="status" className="text-[15px] leading-normal">{submit.message}</p>
-      <ButtonLink href="/">Back to Stage</ButtonLink>
+    <main ref={box} className="relative h-dvh overflow-hidden bg-[#120A0E]" aria-label="Applause" aria-busy={!scored}>
+      <House height={size.h} cheer />
+      <StageFront height={size.h} />
+      <MicFromBehind height={size.h} rise={1} />
+      <Curtain width={drapeW} height={size.h} tie={1} z={5} />
+      <Curtain width={drapeW} height={size.h} tie={1} flip z={5} />
+      <Valance open />
+      <Applause
+        height={size.h}
+        width={size.w}
+        seconds={take.durationS}
+        done={done}
+        scored={scored}
+        overall={preview ? preview.overall : (result?.overall ?? null)}
+        slow={!preview && submit.phase === "analysing" && waited >= SLOW_S}
+        onStopWaiting={submit.cancel}
+      />
     </main>
   );
+}
+
+// Overall = the mean of the scored metrics, as on the scorecard.
+function overallOf(result: AnalyzeResult): number | null {
+  const rows = Array.isArray(result.scores) ? (result.scores as { score?: unknown }[]) : [];
+  const scores = rows.map((r) => r?.score).filter((v): v is number => typeof v === "number");
+  if (scores.length === 0) return null;
+  return Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
+}
+
+// Seconds since `on` became true, every half second.
+function useSecondsWhile(on: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const started = Date.now();
+    const id = setInterval(() => setSeconds((Date.now() - started) / 1000), 500);
+    return () => clearInterval(id);
+  }, [on]);
+  return seconds;
+}
+
+// A screen's size, for curtain geometry in px. A hidden or leaving page can report 0 by 0 for a
+// frame: keep the last real size.
+function useBoxSize(): [RefObject<HTMLElement | null>, { w: number; h: number }] {
+  const box = useRef<HTMLElement>(null);
+  const [size, setSize] = useState({ w: 390, h: 844 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      if (e.contentRect.width > 0 && e.contentRect.height > 0) setSize({ w: e.contentRect.width, h: e.contentRect.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [box, size];
 }
 
 // Sample recorder values for the preview: a set 2:41 in, or a finished 4:12 take.

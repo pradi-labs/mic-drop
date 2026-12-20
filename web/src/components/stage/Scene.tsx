@@ -159,15 +159,15 @@ export function stageEdge(h: number) {
 }
 
 /** The house, the spotlight's glow, its lamp and its beam. `light` 0..1 fades it in. */
-export function House({ height, light = 1 }: { height: number; light?: number }) {
+export function House({ height, light = 1, cheer = false }: { height: number; light?: number; cheer?: boolean }) {
   const top = stageEdge(height) + 10 - 614;
   return (
     <div aria-hidden="true" className="absolute inset-0" style={{ opacity: light }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a static drawing, no optimising to do */}
-      <img src="/stage/house.svg" alt="" width={390} height={614} className="absolute inset-x-0 block h-[614px] w-full" style={{ top }} />
+      <img src={cheer ? "/stage/house-cheer.svg" : "/stage/house.svg"} alt="" width={390} height={614} className="absolute inset-x-0 block h-[614px] w-full" style={{ top }} />
       <div
         className="absolute top-[22px] left-1/2 z-[1] h-[260px] w-[340px] -translate-x-1/2"
-        style={{ background: "radial-gradient(ellipse at 50% 30%, rgba(255,228,180,0.55), rgba(255,200,140,0) 62%)" }}
+        style={{ background: `radial-gradient(ellipse at 50% 30%, rgba(255,228,180,${cheer ? 0.69 : 0.55}), rgba(255,200,140,0) 62%)` }}
       />
       <div
         className="absolute top-[52px] left-1/2 z-[2] size-[26px] -translate-x-1/2 rounded-full"
@@ -176,7 +176,9 @@ export function House({ height, light = 1 }: { height: number; light?: number })
       <div
         className="absolute -inset-x-[30px] top-[60px] z-[2] h-[784px]"
         style={{
-          background: "linear-gradient(180deg, rgba(255,232,190,0.2), rgba(255,232,190,0.07) 70%, rgba(255,232,190,0))",
+          background: cheer
+            ? "linear-gradient(180deg, rgba(255,232,190,0.25), rgba(255,232,190,0.09) 70%, rgba(255,232,190,0))"
+            : "linear-gradient(180deg, rgba(255,232,190,0.2), rgba(255,232,190,0.07) 70%, rgba(255,232,190,0))",
           clipPath: "polygon(48% 0, 52% 0, 82% 100%, 18% 100%)",
         }}
       />
