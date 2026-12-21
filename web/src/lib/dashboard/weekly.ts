@@ -4,7 +4,7 @@
 // Pure functions, so the page, the dev preview and checks share them.
 
 import { addDays, localDate } from "@/lib/home/model";
-import { METRICS, type Metric, SCORE_MAX } from "@/lib/scorecard/model";
+import { METRICS, type Metric, SCORE_MAX, TIE_ORDER } from "@/lib/scorecard/model";
 import { type ExerciseResult, exerciseScore, monday } from "@/lib/stage/model";
 import { shortDate } from "./model";
 
@@ -176,13 +176,21 @@ export function performanceCards(perfs: (ScoredTake & { day: string })[]): Metri
   });
 }
 
-/** Strongest (highest) first, then Weakest (lowest), then the rest low to high. */
-export function orderByPerformance(cards: MetricCard[]): Ordered {
+/**
+ * Strongest (highest) first, then Weakest (lowest), then the rest low to high. Scores are whole
+ * numbers, so ties for lowest are common: the focus the Performance picked wins, else the order
+ * the analysis breaks ties in, so the coral card is always the real focus.
+ */
+export function orderByPerformance(cards: MetricCard[], focusMetric: Metric | null): Ordered {
   const scored = cards.filter((c) => c.current != null).sort((a, b) => a.current! - b.current!);
   if (!scored.length) return { strongest: null, focus: null, focusIsWeakest: false, rest: [] };
-  const weakest = scored[0];
-  const strongest = scored.length > 1 ? scored.at(-1)! : null;
-  return { strongest, focus: weakest, focusIsWeakest: true, rest: scored.slice(1, strongest ? -1 : undefined) };
+  const lowest = scored
+    .filter((c) => c.current === scored[0].current)
+    .sort((a, b) => TIE_ORDER.indexOf(a.metric) - TIE_ORDER.indexOf(b.metric));
+  const weakest = lowest.find((c) => c.metric === focusMetric) ?? lowest[0];
+  const others = scored.filter((c) => c !== weakest);
+  const strongest = others.at(-1) ?? null;
+  return { strongest, focus: weakest, focusIsWeakest: true, rest: others.slice(0, -1) };
 }
 
 /** Overall from each Performance (the mean of its scores), with its scorecard. */

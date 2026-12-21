@@ -46,7 +46,7 @@ export function dashboardData(input: {
   const perfs = performancesOf(inWindow, tz);
   const byPerf = perfs.length > 0;
   const cards = byPerf ? performanceCards(perfs) : metricCards(inWindow, exInWindow, weeks, today, tz);
-  const ordered = byPerf ? orderByPerformance(cards) : orderCards(cards, input.focusMetric);
+  const ordered = byPerf ? orderByPerformance(cards, input.nextFocusMetric ?? input.focusMetric) : orderCards(cards, input.focusMetric);
   const weakest = ordered.focus?.metric;
   const focusLabel = !byPerf
     ? ordered.focusIsWeakest

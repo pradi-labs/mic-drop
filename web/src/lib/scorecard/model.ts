@@ -9,7 +9,7 @@ export type Metric = (typeof METRICS)[number];
 export const SCORE_MAX = 10;
 
 // Plan 1.4 "Picking the weakest metric": on a tie, measured metrics first, in this order.
-const TIE_ORDER: Metric[] = ["pause", "rate", "melody", "volume", "tonality"];
+export const TIE_ORDER: Metric[] = ["pause", "rate", "melody", "volume", "tonality"];
 
 export type ScoreRow = {
   id: string;

@@ -11,6 +11,7 @@ import { METRICS, type Metric } from "@/lib/scorecard/model";
 // Development and Vercel previews only (lib/previews.ts): Dashboard with sample data (Aditya, Melody focus week, Thu 17 Dec 2026).
 // /home-preview/dashboard?state=full (default) | early | empty: weekly averages, before any Performance.
 // ?state=perf1 | perf3: built around the latest Performance (#96), after one and after three.
+// ?state=tie: whole-number scores, as real ones are, with Rate and Pause tied for lowest (Pause is the focus).
 export default function Preview(props: PageProps<"/home-preview/dashboard">) {
   if (previewsOff()) notFound();
   return (
@@ -41,12 +42,20 @@ const VALUES: Record<Metric, number | null> = { rate: 152, pause: 6, melody: 1.9
 const DAYS = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
 
 // `set`: what the takes after the baseline are, `daily` (before #96's Performances) or `performance`.
-function takes(weeks: number, set = "daily"): ScoredTake[] {
+const TIE_SCORES: Record<Metric, number[]> = {
+  rate: [3, 4, 4, 4],
+  pause: [3, 3, 3, 4],
+  melody: [5, 5, 6, 6],
+  volume: [6, 6, 7, 8],
+  tonality: [5, 6, 6, 5],
+};
+
+function takes(weeks: number, set = "daily", scores = WEEK_SCORES): ScoredTake[] {
   return DAYS.slice(4 - weeks).map((d, i) => ({
     id: `00000000-0000-4000-8000-00000000000${i}`,
     kind: i === 0 ? "baseline" : set,
     createdAt: `${d}T13:30:00Z`,
-    scores: METRICS.map((m) => ({ metric: m, score: WEEK_SCORES[m][4 - weeks + i], value: VALUES[m] })),
+    scores: METRICS.map((m) => ({ metric: m, score: scores[m][4 - weeks + i], value: VALUES[m] })),
   }));
 }
 // Siren takes this week, around the goal.
@@ -75,7 +84,7 @@ const RANGE_ROWS: RangeSessionRow[] = (
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = String((await searchParams).state ?? "full");
   if (state === "empty") return <DashboardView data={null} />;
-  const perf = state === "perf1" ? 2 : state === "perf3" ? 4 : 0; // weeks of takes: the baseline, then Performances
+  const perf = state === "perf1" ? 2 : state === "perf3" || state === "tie" ? 4 : 0; // weeks of takes: the baseline, then Performances
   if (perf)
     return (
       <DashboardView
@@ -84,8 +93,8 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
           tz: TZ,
           joinedDay: DAYS[4 - perf],
           focusMetric: "melody",
-          nextFocusMetric: "melody", // this week's Performance picked it again
-          takes: takes(perf, "performance"),
+          nextFocusMetric: state === "tie" ? "pause" : "melody", // this week's Performance picked it again
+          takes: takes(perf, "performance", state === "tie" ? TIE_SCORES : WEEK_SCORES),
           exercises: SIRENS,
           tonalityDetail: { reasons: [{ quote: "Claims end on a rise", why: "Your voice went up at the end of a statement." }] },
           rangeSessions: perf === 4 ? buildRangeSessions(RANGE_ROWS, TZ) : [],

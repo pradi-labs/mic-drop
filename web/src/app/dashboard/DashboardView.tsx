@@ -113,7 +113,12 @@ function Card({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           {kind === "strongest" && <Eyebrow tone="up">Strongest</Eyebrow>}
-          {focused && <Eyebrow tone="coral">{focusLabel}</Eyebrow>}
+          {/* One line on narrow phones: it runs into the free space beside the number. */}
+          {focused && (
+            <Eyebrow tone="coral" nowrap>
+              {focusLabel}
+            </Eyebrow>
+          )}
           <div className="flex items-center gap-2">
             <h2 className={`font-display font-medium leading-[1.1] ${big ? "text-xl" : "text-[17px]"}`}>{LABEL[metric]}</h2>
             {kind === "strongest" && <Star />}

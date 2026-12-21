@@ -94,11 +94,11 @@ Performance recording: 3 to 5 min, "LIVE" chip, level meter under the prompt, ti
 Once there is a Performance in the last 4 weeks, the Dashboard is built around the latest one. Before that, it stays as above (weekly averages).
 
 - **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first).
-- **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. The Weakest card's eyebrow reads "Weakest · next week's focus" when that Performance picked it as next week's focus, "Weakest · this week's focus" when it's this week's, else "Weakest". It keeps "Practise in the Green Room".
+- **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · next week's focus" when that Performance picked it as next week's focus, "Weakest · this week's focus" when it's this week's, else "Weakest". It keeps "Practise in the Green Room".
 - **Each card's graph:** one point per Performance (newest per week), the latest one filled. "Score x to y" and "each performance" sit above it from the second Performance on, and the change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
 - **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.
 - **After the first Performance:** an info banner, "Your first performance is in. Next week's shows how far you've come.", one dot per card, and the Strongest and Weakest lines.
-- Previews: `/home-preview/dashboard?state=perf1` and `?state=perf3`.
+- Previews: `/home-preview/dashboard?state=perf1`, `?state=perf3` and `?state=tie`.
 
 ## Shared components
 
