@@ -18,6 +18,11 @@ export async function takeFromVideo(file: File): Promise<Take> {
   if (!Ctx || typeof OfflineAudioContext === "undefined")
     throw new VideoError("This browser can't read a video's sound. Open Mic Drop in Safari or Chrome.");
 
+  // Read the length first: decoding a long video's sound needs about 23 MB a minute (a
+  // 1-hour screen recording, about 1.4 GB), enough to crash a phone's tab before the check.
+  const length = await lengthOf(file);
+  if (length != null && length > HARD_STOP_SECONDS + 1) throw tooLong(length);
+
   const data = await file.arrayBuffer();
   const ctx = new Ctx();
   let decoded: AudioBuffer;
@@ -28,8 +33,7 @@ export async function takeFromVideo(file: File): Promise<Take> {
   } finally {
     void ctx.close();
   }
-  if (decoded.duration > HARD_STOP_SECONDS + 1)
-    throw new VideoError(`That video is ${minutes(decoded.duration)}. Takes go up to ${HARD_STOP_SECONDS / 60} minutes, so trim it to the part you want scored.`);
+  if (decoded.duration > HARD_STOP_SECONDS + 1) throw tooLong(decoded.duration); // no length up front
 
   // One channel at 16 kHz: the offline context resamples and mixes the channels down.
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * RATE)), RATE);
@@ -47,6 +51,33 @@ export async function takeFromVideo(file: File): Promise<Take> {
     promptId: null, // a video isn't an answer to one of our prompts
     recordedAt: new Date().toISOString(),
   };
+}
+
+/** The length in seconds from the file's metadata, without decoding it. null when the
+ *  browser can't tell (no metadata, or no answer within 10 s): then the decode checks it. */
+export function lengthOf(file: File, waitMs = 10_000): Promise<number | null> {
+  const url = URL.createObjectURL(file);
+  const el = document.createElement(file.type.startsWith("audio/") ? "audio" : "video");
+  el.preload = "metadata";
+  el.muted = true;
+  return new Promise<number | null>((resolve) => {
+    const timer = setTimeout(() => done(null), waitMs);
+    function done(s: number | null) {
+      clearTimeout(timer);
+      el.onloadedmetadata = el.onerror = null;
+      el.removeAttribute("src");
+      el.load();
+      URL.revokeObjectURL(url);
+      resolve(s);
+    }
+    el.onloadedmetadata = () => done(Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null);
+    el.onerror = () => done(null);
+    el.src = url;
+  });
+}
+
+function tooLong(s: number): VideoError {
+  return new VideoError(`That video is ${minutes(s)}. Takes go up to ${HARD_STOP_SECONDS / 60} minutes, so trim it to the part you want scored.`);
 }
 
 function minutes(s: number): string {
