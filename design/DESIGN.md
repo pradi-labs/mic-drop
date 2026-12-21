@@ -25,7 +25,7 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 | Route | Screens | Notes |
 | --- | --- | --- |
 | `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
-| `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Bow | One route with phases; see animation spec. Perf-4b-Dim is an alternative lighting, not needed for v1 |
+| `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Applause → Perf-7-Bravo | One route with phases; see animation spec and the applause moment. Then the Dashboard. Perf-4b-Dim is an alternative lighting, not needed for v1 |
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
 | `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Weekly averages, last 4 weeks |
@@ -81,7 +81,22 @@ After today's first passing exercise (any exercise; the streak counts a day once
 
 `prefers-reduced-motion`: the tick and the streak are simply there, with the same 2200 ms hold.
 
-Performance recording: 3 to 5 min, "LIVE" chip, level meter under the prompt, timer turns to "In range at 3:00". Finish → Perf-6-Bow ("Encore!", Score my performance / Take it again) → waiting state → Scorecard.
+Performance recording: 3 to 5 min, a red dot in the timer, the level along the stage's edge, timer hint turns to "In range at 3:00". Finish → the applause moment while it's scored → the Dashboard. Under 30 seconds: "Short set!" and Take it again.
+
+## Applause moment (#95, frames Perf-6 and Perf-7)
+
+When you finish a set of 30 seconds or more, the house gets to its feet while the take is sent and scored. There's no "Score my performance" step: scoring starts at once.
+
+- **the house on its feet:** the audience clapping and bobbing (`public/stage/house-cheer.svg`, from the design), the spotlight a little brighter, the drapes and your mic as on Perf-5
+- **gold ripples and confetti:** three gold rings spreading from behind the line (2.8 s, a third apart), confetti rising off the stage's edge (2.8 to 4.5 s each)
+- **the line:** "4:12 on stage", "What a set.", "The room is on its feet." Under 3 minutes it's calmer: "Nice set.", "Short and steady. The room liked it.", half the confetti. On short phones the line moves up to stay clear of the mic
+- **the checklist** in a glass card: "Scoring your set", "2 of 5", a gold bar, and Rate, Pause, Melody, Volume, Tonality. Scoring is one request, so the steps are paced: one ticks off every 3 s and the last waits for the answer. The applause keeps going for as long as scoring takes. After 30 s: "Taking longer than usual. Still on it." and Stop waiting
+- **scored (Perf-7):** "Standing ovation", "Bravo.", "Overall 3.4 / 10. Your notes are on the Dashboard." (scores are out of 10, as on the scorecard), the card reads "Scored. Your notes are ready." and 5 of 5. It holds 2400 ms, then the Dashboard. The design's "up 0.2 on last week" and its two buttons are left out: the Dashboard shows the comparison (#96)
+- **if it goes wrong:** a failed upload or analysis shows the usual failed screen (Retry, Re-record), scoring switched off or Stop waiting shows the usual note and Back to Stage. Never "Bravo." and then an error
+
+`prefers-reduced-motion`: the audience stands still, no ripples or confetti; the line, the checklist and the 2400 ms hold stay.
+
+Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set's seconds, under 180 for the calmer line), `?phase=bravo`, `?phase=short`.
 
 ## Dashboard details
 
