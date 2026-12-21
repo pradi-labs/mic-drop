@@ -7,9 +7,12 @@ import { useRef, useState } from "react";
 // label "Pull · performance". A real button: tap it, press Enter or Space, or drag it down.
 // Once this week's performance is done it turns grey, reads "Done this week" and is disabled
 // until Monday. The rope follows your finger while dragging; under reduced motion it doesn't.
+// Its top stays fixed at the screen's edge: pulling lengthens the cord, as a real rope comes
+// down from above, so no gap ever opens over it.
 
 const PULL_PX = 40; // a drag this far down starts the Performance
 const MAX_PX = 70;
+const CORD_PX = 150; // the cord at rest, from the screen's top edge to the tassel
 
 export function RopeLever({
   done,
@@ -69,21 +72,22 @@ export function RopeLever({
         drag.current = null;
         setPull(0);
       }}
-      className="absolute top-0 right-1.5 z-30 flex h-[280px] w-11 touch-none flex-col items-center disabled:cursor-default"
-      style={{
-        transform: `translateY(${pull}px)`,
-        transition: pull ? "none" : "transform var(--dur) var(--ease)",
-        opacity: stretch > 0.7 ? 1 - (stretch - 0.7) / 0.3 : 1,
-      }}
+      className="absolute top-0 right-1.5 z-30 flex w-11 touch-none flex-col items-center disabled:cursor-default"
+      style={{ opacity: stretch > 0.7 ? 1 - (stretch - 0.7) / 0.3 : 1 }}
     >
       <span
         aria-hidden="true"
-        className="w-[3px] rounded-[2px]"
-        style={{ height: 220 + stretch * 190, background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)` }}
+        className="w-[3px] shrink-0 rounded-[2px]"
+        style={{
+          height: CORD_PX + pull + stretch * 190,
+          // Springs back when let go; follows the finger exactly while dragging.
+          transition: pull ? "none" : "height var(--dur) var(--ease)",
+          background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)`,
+        }}
       />
       <span
         aria-hidden="true"
-        className="-mt-0.5 flex h-[30px] w-[22px] items-end justify-center rounded-t-[11px] rounded-b-md"
+        className="-mt-0.5 flex h-[30px] w-[22px] shrink-0 items-end justify-center rounded-t-[11px] rounded-b-md"
         style={{ background: `linear-gradient(180deg, ${light}, ${dark})` }}
       >
         <span className="-mb-2.5 h-3 w-3.5" style={{ background: `repeating-linear-gradient(90deg, ${light} 0 2px, transparent 2px 3px)` }} />
