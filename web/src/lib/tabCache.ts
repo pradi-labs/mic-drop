@@ -5,6 +5,13 @@
 
 export const TAB_CACHE_SECONDS = 300;
 
+/**
+ * cacheLife for a tab's data under "use cache: private" (#88): kept in this person's browser only,
+ * never on the server. A stale time of 5 minutes or more puts the data in the tab's prefetch, so
+ * the tab bar loads every tab before it's tapped. Saves clear it like the rest (dataChanged).
+ */
+export const TAB_DATA_LIFE = { stale: TAB_CACHE_SECONDS, revalidate: TAB_CACHE_SECONDS, expire: 3600 };
+
 let changed = false;
 
 /** Something was saved: tabs shown from the cache may be out of date. */

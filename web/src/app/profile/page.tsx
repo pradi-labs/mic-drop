@@ -1,7 +1,9 @@
+import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { StreakCard } from "@/components/StreakCard";
 import { DEFAULT_TZ } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
+import { TAB_DATA_LIFE } from "@/lib/tabCache";
 import { cleanWords, currentZone } from "./model";
 import { ProfileView } from "./ProfileView";
 
@@ -20,6 +22,9 @@ export default function Profile() {
 }
 
 async function WithProfile() {
+  // In the tab's prefetch, so Profile opens with its data (#88; lib/tabCache.ts).
+  "use cache: private";
+  cacheLife(TAB_DATA_LIFE);
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
