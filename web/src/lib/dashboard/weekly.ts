@@ -4,7 +4,7 @@
 // Pure functions, so the page, the dev preview and checks share them.
 
 import { addDays, localDate } from "@/lib/home/model";
-import { METRICS, type Metric, SCORE_MAX } from "@/lib/scorecard/model";
+import { METRICS, type Metric, SCORE_MAX, TIE_ORDER } from "@/lib/scorecard/model";
 import { type ExerciseResult, exerciseScore, monday } from "@/lib/stage/model";
 import { shortDate } from "./model";
 
@@ -24,8 +24,10 @@ export type MetricCard = {
   points: { label: string; value: number }[]; // weeks with data, oldest first
   current: number | null; // the newest week's average
   currentIsThisWeek: boolean;
-  change: number | null; // newest minus oldest weekly average
+  change: number | null; // newest minus oldest weekly average (by Performance: latest minus the one before)
   latestValue: number | null; // the newest take's measured value
+  // Built from Performances (#96): the points are Performances, not weekly averages.
+  since?: string | null; // what `change` compares with: "last week", "30 Nov"
 };
 export type OverallWeek = { label: string; value: number | null; perf: { id: string; overall: number } | null };
 
@@ -132,6 +134,79 @@ export function overallWeeks(cards: MetricCard[], weeks: Week[], takes: ScoredTa
       perf: perf && perfScores.length ? { id: perf.id, overall: round1(mean(perfScores)!) } : null,
     };
   });
+}
+
+// ---------- Built around the latest Performance (#96) ----------
+
+/** The Performances among these takes, oldest first, newest kept when a week has two. */
+export function performancesOf(takes: ScoredTake[], tz: string | null | undefined): (ScoredTake & { day: string })[] {
+  const byWeek = new Map<string, ScoredTake & { day: string }>();
+  for (const t of [...takes].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (t.kind !== "performance" || !t.scores.some((s) => s.score != null)) continue;
+    const day = localDate(tz, new Date(t.createdAt));
+    byWeek.set(monday(day), { ...t, day });
+  }
+  return [...byWeek.values()];
+}
+
+/** "last week" when the one before was the week before, else its date. */
+function sinceLabel(prevDay: string, day: string): string {
+  return addDays(monday(day), -7) === monday(prevDay) ? "last week" : shortDate(prevDay);
+}
+
+/** Each metric from the Performances: one point each, the latest as the headline. */
+export function performanceCards(perfs: (ScoredTake & { day: string })[]): MetricCard[] {
+  const latest = perfs.at(-1);
+  return METRICS.map((metric) => {
+    const points = perfs.flatMap((p) => {
+      const v = p.scores.find((s) => s.metric === metric)?.score;
+      return v == null ? [] : [{ label: shortDate(p.day), value: round1(v), day: p.day }];
+    });
+    const last = points.at(-1);
+    const prev = points.at(-2);
+    return {
+      metric,
+      points: points.map(({ label, value }) => ({ label, value })),
+      current: last?.value ?? null,
+      currentIsThisWeek: false,
+      change: last && prev ? round1(last.value - prev.value) : null,
+      since: last && prev ? sinceLabel(prev.day, last.day) : null,
+      latestValue: latest?.scores.find((s) => s.metric === metric)?.value ?? null,
+    };
+  });
+}
+
+/**
+ * Strongest (highest) first, then Weakest (lowest), then the rest low to high. Scores are whole
+ * numbers, so ties for lowest are common: the focus the Performance picked wins, else the order
+ * the analysis breaks ties in, so the coral card is always the real focus.
+ */
+export function orderByPerformance(cards: MetricCard[], focusMetric: Metric | null): Ordered {
+  const scored = cards.filter((c) => c.current != null).sort((a, b) => a.current! - b.current!);
+  if (!scored.length) return { strongest: null, focus: null, focusIsWeakest: false, rest: [] };
+  const lowest = scored
+    .filter((c) => c.current === scored[0].current)
+    .sort((a, b) => TIE_ORDER.indexOf(a.metric) - TIE_ORDER.indexOf(b.metric));
+  const weakest = lowest.find((c) => c.metric === focusMetric) ?? lowest[0];
+  const others = scored.filter((c) => c !== weakest);
+  const strongest = others.at(-1) ?? null;
+  return { strongest, focus: weakest, focusIsWeakest: true, rest: others.slice(0, -1) };
+}
+
+/** Overall from each Performance (the mean of its scores), with its scorecard. */
+export function overallPerformances(perfs: (ScoredTake & { day: string })[]): OverallWeek[] {
+  return perfs.flatMap((p) => {
+    const xs = p.scores.map((s) => s.score).filter((v): v is number => v != null);
+    const overall = mean(xs);
+    return overall == null ? [] : [{ label: shortDate(p.day), value: round1(overall), perf: { id: p.id, overall: round1(overall) } }];
+  });
+}
+
+/** "up 0.8 since last week", "down 0.2 since 30 Nov", "same as last week". */
+export function sinceText(change: number | null, since: string | null | undefined): string | null {
+  if (change == null || !since) return null;
+  if (change === 0) return `same as ${since}`;
+  return `${change > 0 ? "up" : "down"} ${Math.abs(change)} since ${since}`;
 }
 
 const WORDS = ["", "One", "Two", "Three", "Four"];

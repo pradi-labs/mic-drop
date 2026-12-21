@@ -28,7 +28,7 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 | `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Applause → Perf-7-Bravo | One route with phases; see animation spec and the applause moment. Then the Dashboard. Perf-4b-Dim is an alternative lighting, not needed for v1 |
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
-| `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Weekly averages, last 4 weeks |
+| `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Built around the latest Performance (#96); before the first one, weekly averages over the last 4 weeks |
 | `/signin`, `/onboarding/*` | Onb-1 … Onb-6b, Edge-LinkExpired | Baseline take still uses the record layout (Onb-5) |
 | `/green-room` | placeholder | List of exercises later (Siren for Melody, etc.) |
 | `/profile` | placeholder + Settings | Streak lives here only. Settings content as in `Settings.html` |
@@ -104,6 +104,17 @@ Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set
 - Cards in this order: **Strongest** (green eyebrow, star), **Weakest** (coral border, "Weakest · this week's focus", button "Practise in the Green Room"), **The rest, low to high** (one compact card each; Tonality keeps the violet Judgement badge), **Overall** (bar per week with that week's performance score under it).
 - Every metric card: weekly-average line chart for the last 4 weeks, y-axis auto-scaled to the card's own range with a small "Score x to y" label, latest point filled, "up 0.9 in 4 weeks" delta, one serif line on Strongest and Weakest.
 - Tap a point: dark tooltip "30 Nov · 3.6" (Dash-Tapped). First week: one dot per card plus an info banner (Dash-Early).
+
+### Built around the latest Performance (#96)
+
+Once there is a Performance in the last 4 weeks, the Dashboard is built around the latest one. Before that, it stays as above (weekly averages).
+
+- **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first).
+- **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · next week's focus" when that Performance picked it as next week's focus, "Weakest · this week's focus" when it's this week's, else "Weakest". It keeps "Practise in the Green Room".
+- **Each card's graph:** one point per Performance (newest per week), the latest one filled. "Score x to y" and "each performance" sit above it from the second Performance on, and the change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
+- **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.
+- **After the first Performance:** an info banner, "Your first performance is in. Next week's shows how far you've come.", one dot per card, and the Strongest and Weakest lines.
+- Previews: `/home-preview/dashboard?state=perf1`, `?state=perf3` and `?state=tie`.
 
 ## Shared components
 
