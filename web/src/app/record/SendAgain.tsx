@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SubmitMessage, useSubmit } from "@/app/record/submit";
-import { isUnreadable } from "@/lib/analysis/failure";
+import { wontScore } from "@/lib/analysis/failure";
 import type { Kind } from "@/lib/analysis/submit";
 import { getLatestRecording, getRecording, type SavedRecording } from "@/lib/device/store";
 import { MIN_SECONDS } from "@/lib/recorder/take";
@@ -62,7 +62,7 @@ export function PendingTake() {
       if (error) return; // offline, or can't tell: say nothing
       const r = row as Row;
       if (r && (r.status === "done" || r.status === "processing")) return;
-      if (r?.status === "failed" && isUnreadable(r.error)) return; // can't be read: only a new take helps
+      if (r?.status === "failed" && wontScore(r.error)) return; // sending it again would fail the same way
       let kind = r?.kind as Kind | undefined;
       if (!kind) {
         const { count } = await supabase
