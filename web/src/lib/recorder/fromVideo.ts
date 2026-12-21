@@ -13,7 +13,9 @@ export class VideoError extends Error {}
 
 export async function takeFromVideo(file: File): Promise<Take> {
   if (file.size > MAX_VIDEO_MB * 1024 * 1024)
-    throw new VideoError(`That video is over ${MAX_VIDEO_MB} MB. Trim it to the talk and try again.`);
+    throw new VideoError(
+      `That video is ${Math.round(file.size / 1024 / 1024)} MB, over the ${MAX_VIDEO_MB} MB limit. Trim it to the talk, or record in 1080p instead of 4K: 5 minutes in 1080p is about 300 MB.`,
+    );
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx || typeof OfflineAudioContext === "undefined")
     throw new VideoError("This browser can't read a video's sound. Open Mic Drop in Safari or Chrome.");
