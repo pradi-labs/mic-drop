@@ -46,7 +46,9 @@ function SendButton({ rec, kind }: { rec: SavedRecording; kind: Kind }) {
 type Row = { status: string | null; kind: string | null; error: string | null } | null;
 
 // Stage: the newest take on this phone, if it never got scored. Offline takes have no row yet,
-// so their kind comes from the rule the Record screen uses: the first scored take is the baseline.
+// so their kind comes from the copy on the phone. The first scored take is always the baseline;
+// after it, a take of unknown kind (saved before kinds were) is practice, so it can't use up the
+// week's one Performance.
 export function PendingTake() {
   const [pending, setPending] = useState<{ rec: SavedRecording; kind: Kind } | null>(null);
 
@@ -68,7 +70,7 @@ export function PendingTake() {
           .select("id", { count: "exact", head: true })
           .in("kind", ["baseline", "daily", "performance"])
           .eq("status", "done");
-        kind = count ? "performance" : "baseline"; // after the first take, takes are Performances
+        kind = !count ? "baseline" : rec.kind === "performance" ? "performance" : "daily";
       }
       if (!cancelled) setPending({ rec, kind });
     })();

@@ -31,6 +31,8 @@ export function setSaveOnDevice(on: boolean): void {
   }
 }
 
+export type SavedKind = "baseline" | "daily" | "performance" | "exercise" | "emotion";
+
 export type SavedRecording = {
   id: string; // recording_id, the same id as the `recordings` row
   blob: Blob;
@@ -39,7 +41,9 @@ export type SavedRecording = {
   promptId: string | null;
   recordedAt: string;
   savedAt: string;
-  kind?: "exercise" | "emotion"; // exercise (#43) and Emotion range (#70) takes: kept, but not Home's last take
+  // What the take is, so "Send it again" sends it as the same thing. Exercise (#43) and Emotion
+  // range (#70) takes are kept, but aren't Stage's last take. Missing on takes saved before this.
+  kind?: SavedKind;
 };
 
 /** What the Scorecard gets back: the audio, or a clear "not on this device". */
@@ -123,7 +127,7 @@ export function requestPersistence(): Promise<boolean> {
 }
 
 /** Save a take under its recording_id. Throws if this browser can't store it. */
-export async function saveRecording(take: Take, kind?: "exercise" | "emotion"): Promise<SavedRecording> {
+export async function saveRecording(take: Take, kind: SavedKind): Promise<SavedRecording> {
   const rec: SavedRecording = {
     id: take.id,
     blob: take.blob,
@@ -132,7 +136,7 @@ export async function saveRecording(take: Take, kind?: "exercise" | "emotion"): 
     promptId: take.promptId,
     recordedAt: take.recordedAt,
     savedAt: new Date().toISOString(),
-    ...(kind ? { kind } : {}),
+    kind,
   };
   await run(RECORDINGS, "readwrite", (s) => s.put(rec));
   void requestPersistence();
@@ -160,7 +164,7 @@ export async function getLatestRecording(): Promise<SavedRecording | null> {
         const cursor = req.result;
         if (!cursor) return;
         const rec = cursor.value as SavedRecording;
-        if (rec.kind) cursor.continue();
+        if (rec.kind === "exercise" || rec.kind === "emotion") cursor.continue();
         else found = rec;
       };
       tx.oncomplete = () => resolve(found);
