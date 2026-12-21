@@ -174,7 +174,8 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
 
 // "Upload a video instead" (#93): the video's sound becomes the take, and only that sound is
 // sent. The take then goes the same way as a recorded one: saved here, played back, Analyse.
-function UploadVideo({ onTake }: { onTake: (take: Take) => void }) {
+// `onStage`: on the Performance's dark stage (#93), light text instead of ink.
+export function UploadVideo({ onTake, onStage = false }: { onTake: (take: Take) => void; onStage?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
@@ -213,11 +214,11 @@ function UploadVideo({ onTake }: { onTake: (take: Take) => void }) {
         {reading ? "Reading the video\u2019s sound\u2026" : "Or upload a video"}
       </button>
       {error ? (
-        <p role="alert" className="text-center text-[13px] leading-[1.3] text-error">
+        <p role="alert" className={`max-w-[320px] text-center text-[13px] leading-[1.3] ${onStage ? "text-[#FFC2B8]" : "text-error"}`}>
           {error}
         </p>
       ) : (
-        <p className="text-center text-xs leading-[1.3] text-ink-2">Up to 5 minutes. Only its sound is sent.</p>
+        <p className={`text-center text-xs leading-[1.3] ${onStage ? "text-[#FFF7EE]/70" : "text-ink-2"}`}>Up to 5 minutes. Only its sound is sent.</p>
       )}
     </div>
   );
