@@ -338,7 +338,7 @@ function Stopped({
       : d > TARGET_MAX_SECONDS
         ? "over 2 min"
         : "in range";
-  const saved = useSavedOnDevice(take);
+  const saved = useSavedOnDevice(take, baseline ? "baseline" : "daily");
   const submit = useSubmit(take, saved.state === "saved", baseline ? "baseline" : undefined);
 
   if (submit.phase === "uploading" || submit.phase === "analysing" || submit.phase === "done") {
@@ -416,7 +416,7 @@ type SaveState = "saving" | "saved" | "failed" | "off";
  * Save the take on this device as soon as it stops, then play it back from there, so what you
  * hear is what's kept (#4). If saving fails, playback falls back to the take in memory.
  */
-function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecording | null } {
+function useSavedOnDevice(take: Take, kind: "baseline" | "daily"): { state: SaveState; recording: SavedRecording | null } {
   const [result, setResult] = useState<{ state: SaveState; recording: SavedRecording | null }>({
     state: saveOnDevice() ? "saving" : "off",
     recording: null,
@@ -424,7 +424,7 @@ function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecor
   useEffect(() => {
     if (!saveOnDevice()) return;
     let cancelled = false;
-    saveRecording(take)
+    saveRecording(take, kind)
       .then(() => getRecording(take.id))
       .then((found) => {
         if (cancelled) return;
@@ -438,7 +438,7 @@ function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecor
     return () => {
       cancelled = true;
     };
-  }, [take]);
+  }, [take, kind]);
   return result;
 }
 
