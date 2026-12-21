@@ -500,6 +500,24 @@ def test_an_exercise_the_app_doesnt_offer_is_refused(run, tmp_path):
 
 
 @needs_ffmpeg
+def test_a_green_room_exercise_is_checked_like_the_apps_own(run, tmp_path):
+    # Land the last word isn't one of the 5 (#58), but the Green Room offers it (#81).
+    store = FakeStore(exercise_row("V2-land-the-last-word"), {PATH: clip(tmp_path, 3.0)})
+    store.exercises["V2-land-the-last-word"] = {
+        "id": "V2-land-the-last-word", "metric": "volume", "check_type": "end_drop",
+        "check_params": {"max_db": 3}, "in_app": False, "green_room": True,
+    }  # fmt: skip
+    analyzer = exercise_analyzer({"end_drop_db": 2.5, "phrases": 6})
+    r = run(store, analyzer=analyzer)
+    assert r.status_code == 200, r.text
+    assert analyzer.calls == ["end_drop"]
+    assert r.json()["exercise"]["passed"] is True
+    s = store.sessions[RID]
+    assert (s["exercise_id"], s["passed"]) == ("V2-land-the-last-word", True)
+    assert store.row["status"] == "done"
+
+
+@needs_ffmpeg
 def test_an_exercise_that_cant_be_saved_isnt_done(run, tmp_path):
     class NoSessions(FakeStore):
         def save_exercise_session(self, row):
