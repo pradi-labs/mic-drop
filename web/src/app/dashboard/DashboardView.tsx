@@ -166,7 +166,7 @@ function Card({
       )}
       {focused && (
         <div className="pt-3.5">
-          <ButtonLink href="/green-room">Practise in the Green Room</ButtonLink>
+          <ButtonLink href={`/green-room#${metric}`}>Practise in the Green Room</ButtonLink>
         </div>
       )}
     </section>
