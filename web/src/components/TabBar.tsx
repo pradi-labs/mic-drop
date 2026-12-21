@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { TAB_CACHE_SECONDS } from "@/lib/tabCache";
+import { takeChanged } from "@/lib/tabCache";
 
 // The four main screens (design v2). The exercise, the Performance and the scorecard open
 // full screen over Stage, so the bar shows on these four paths only.
@@ -27,22 +27,15 @@ export function TabBar() {
   return <TabBarView current={path} />;
 }
 
-// When each tab was last shown, in this page's memory.
-const shownAt = new Map<string, number>();
-
 /**
- * A tab opened again within TAB_CACHE_SECONDS comes from the browser's memory, so it shows at
- * once (#88). Its data may be out of date (a take or an exercise since), so fetch it again in
- * the background: the screen updates in place, without the blank wait. A first visit is
- * already fresh.
+ * A tab opened again within TAB_CACHE_SECONDS comes from the browser's cache, so it shows at once
+ * (#88). If anything was saved since (lib/tabCache.ts), fetch it again: the screen updates in
+ * place, and the refresh clears the cache, so the other tabs load fresh too.
  */
 function useFreshOnReturn(path: string | null) {
   const router = useRouter();
   useEffect(() => {
-    if (!path) return;
-    const last = shownAt.get(path);
-    shownAt.set(path, Date.now());
-    if (last != null && Date.now() - last < TAB_CACHE_SECONDS * 1000) router.refresh();
+    if (path && takeChanged()) router.refresh();
   }, [path, router]);
 }
 

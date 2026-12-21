@@ -17,6 +17,7 @@ import {
   zoneGroups,
   zoneLabel,
 } from "./model";
+import { dataChanged } from "@/lib/tabCache";
 
 type Initial = { name: string; words: string[]; timezone: string };
 type Status = "idle" | "saving" | "saved" | "failed";
@@ -50,7 +51,9 @@ function useSave(userId: string, preview?: boolean) {
       .update({ [field]: value })
       .eq("id", userId)
       .select("id");
-    return !error && (data?.length ?? 0) > 0;
+    const ok = !error && (data?.length ?? 0) > 0;
+    if (ok) dataChanged();
+    return ok;
   }
   return { status, save };
 }

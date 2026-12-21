@@ -5,6 +5,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { Device } from "@/lib/device/store";
 import { extensionFor, type Take } from "@/lib/recorder/take";
+import { dataChanged } from "@/lib/tabCache";
 
 const BUCKET = "recordings";
 
@@ -66,6 +67,7 @@ export async function uploadTake(
     ...(opts.emotion ? { emotion_session_id: opts.emotion.sessionId, emotion: opts.emotion.emotion } : {}),
   });
   if (row.error) throw new SubmitError(row.error.message, "row");
+  dataChanged(); // a new take: Stage, the Dashboard and Profile count it
 }
 
 function alreadyUploaded(err: { message: string; statusCode?: string; status?: number }): boolean {
@@ -88,6 +90,7 @@ export async function requestEmotionScore(sessionId: string): Promise<AnalyzeRes
   }
   const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
   if (!res.ok) throw new SubmitError(body.error ?? body.detail ?? `Scoring failed (${res.status})`, "analyze", res.status);
+  dataChanged();
   return body as AnalyzeResult;
 }
 
@@ -110,5 +113,6 @@ export async function requestAnalysis(recordingId: string, signal?: AbortSignal)
   if (!res.ok) {
     throw new SubmitError(body.error ?? body.detail ?? `Analysis failed (${res.status})`, "analyze", res.status);
   }
+  dataChanged(); // its scores, an exercise's result, next week's focus
   return body as AnalyzeResult;
 }
