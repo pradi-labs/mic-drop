@@ -6,7 +6,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import { Applause } from "@/components/stage/Applause";
 import { ClosedCurtains, Curtain, House, MicFromBehind, StageFront, TitleCard, Valance } from "@/components/stage/Scene";
-import { MicBlocked } from "@/app/record/RecordScreen";
+import { MicBlocked, UploadVideo } from "@/app/record/RecordScreen";
 import { Failed, SLOW_S, useSubmit } from "@/app/record/submit";
 import type { AnalyzeResult } from "@/lib/analysis/submit";
 import { saveOnDevice, saveRecording } from "@/lib/device/store";
@@ -57,8 +57,11 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   const rec = preview ? previewRecorder(realRec, preview) : realRec;
   const [held, setPhase] = useState<Phase>(preview?.phase ?? "closed");
   const step = preview && held === preview.phase ? preview.phase : held;
+  // A video's sound can be the set (#93): picking one goes straight to the bow.
+  const [video, setVideo] = useState<Take | null>(null);
   // The recorder decides when a set ends (stop, or the 5:00 hard stop): then it's the bow.
-  const phase: Phase = step === "live" && rec.status === "stopped" && rec.take ? "bow" : step;
+  const phase: Phase = video ? "bow" : step === "live" && rec.status === "stopped" && rec.take ? "bow" : step;
+  const set = video ?? rec.take; // the set being bowed for: a video's sound or the live take
   const [promptAt, setPromptAt] = useState(0);
   const [confirmLeave, setConfirmLeave] = useState(false);
   // Each time the screen shows, start from closed curtains. Next keeps it alive (hidden) after you
@@ -69,6 +72,7 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a reset as the screen shows
     setPhase("closed");
     setConfirmLeave(false);
+    setVideo(null);
   }, [preview]);
   const prompt = prompts[promptAt % prompts.length];
 
@@ -93,12 +97,14 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
     setConfirmLeave(false);
     // A take you walk away from is dropped, so the next visit starts clean.
     if (rec.status === "recording" || rec.status === "starting" || rec.take) rec.reset();
+    setVideo(null);
     setPhase("leaving");
   }
 
 
   // A blocked mic shows once the stage is lit, so the curtains still play.
-  if (rec.status === "blocked" && (phase === "ready" || phase === "live")) return <MicBlocked />;
+  // With the mic blocked, a video can still be the set.
+  if (rec.status === "blocked" && (phase === "ready" || phase === "live")) return <MicBlocked onVideo={setVideo} />;
 
   // Curtain geometry: closed panels (half the width each) open into tied-back drapes, top to
   // bottom both ways (#97). No floor under them.
@@ -111,21 +117,18 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
   const closedLook = open <= 0;
   const uiShown = phase === "ready" || phase === "live" || phase === "bow";
 
+  function again() {
+    rec.reset();
+    setVideo(null);
+    setPhase("ready");
+  }
+
   // A set of 30 seconds or more: the house applauds while it's scored, then the Dashboard (#95).
-  if (phase === "bow" && rec.take && rec.take.durationS >= MIN_SECONDS)
-    return (
-      <Ovation
-        take={rec.take}
-        preview={preview?.scoring}
-        onAgain={() => {
-          rec.reset();
-          setPhase("ready");
-        }}
-      />
-    );
+  if (phase === "bow" && set && set.durationS >= MIN_SECONDS)
+    return <Ovation key={set.id} take={set} preview={preview?.scoring} onAgain={again} />;
 
   return (
-    <main ref={box} className="relative h-dvh overflow-hidden bg-[#120A0E]" aria-label={`Week ${week} performance`}>
+    <main ref={box} className="relative h-dvh overflow-clip bg-[#120A0E]" aria-label={`Week ${week} performance`}>
       {/* What you see from the stage (#97): the house ahead, the stage's edge, your mic in front. */}
       {closedLook ? (
         <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
@@ -171,21 +174,13 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <Timer phase={phase} elapsed={rec.elapsed} take={rec.take} />
+        <Timer phase={phase} elapsed={rec.elapsed} take={set} />
 
         {phase === "ready" && prompt && (
           <PromptCard week={week} prompt={prompt} canShuffle={prompts.length > 1} onShuffle={() => setPromptAt((i) => i + 1)} />
         )}
         {phase === "live" && prompt && <PromptLine prompt={prompt} />}
-        {phase === "bow" && rec.take && (
-          <ShortSet
-            take={rec.take}
-            onAgain={() => {
-              rec.reset();
-              setPhase("ready");
-            }}
-          />
-        )}
+        {phase === "bow" && set && <ShortSet take={set} onAgain={again} />}
 
         {(phase === "ready" || phase === "live") && (
           <div className="absolute inset-x-0 bottom-[30px] flex flex-col items-center gap-2.5">
@@ -215,6 +210,7 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
                       : "Tap to finish your set"
                     : "Tap to go live"}
             </span>
+            {phase === "ready" && <UploadVideo onTake={setVideo} onStage />}
           </div>
         )}
       </div>
@@ -353,7 +349,7 @@ function Ovation({ take, preview, onAgain }: { take: Take; preview?: PerfPreview
 
   const drapeW = (92 / 390) * size.w;
   return (
-    <main ref={box} className="relative h-dvh overflow-hidden bg-[#120A0E]" aria-label="Applause" aria-busy={!scored}>
+    <main ref={box} className="relative h-dvh overflow-clip bg-[#120A0E]" aria-label="Applause" aria-busy={!scored}>
       <House height={size.h} cheer />
       <StageFront height={size.h} />
       <MicFromBehind height={size.h} rise={1} />

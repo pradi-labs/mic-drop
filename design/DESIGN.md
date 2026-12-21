@@ -62,6 +62,7 @@ Reference: the clickable prototype on the design canvas, and frames Perf-1 to Pe
 - **full-length drapes on both sides, and no floor:** closed, while opening and tied back, they run from the top to the bottom of the screen. The wooden floor is gone from Stage and the Performance, closing curtains included
 - **the valance:** a flat 46 px velvet band with a gold line (`--gold-line`), on Stage's closing too
 - **the controls on dark glass** (white at 10%, a white border at 18%, a 16 px blur): close, the timer pill (a red dot while live), the prompt card (one line while live), and "Tap to go live" under the record button
+- **or a video (#93):** before going live, "Or upload a video" sits under "Tap to go live", in light text. A video's sound (up to 5 minutes, 400 MB) becomes the set and goes straight to the bow: the applause and "Bravo." if it's 30 s or more, the short-set note if not. It counts as the week's Performance. "Mic's switched off" offers it too
 - **velvet:** deeper reds, `--velvet` #6E1626, `--velvet-dark` #3E0A15, `--velvet-light` #9C2B3A
 - **opening:** "Curtains up." and "Lights on you. One breath, then go." while the curtains part
 
