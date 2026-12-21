@@ -7,6 +7,8 @@ import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { localDate } from "@/lib/home/model";
 import { GameExercise } from "./GameExercise";
+import { Failed } from "@/app/record/submit";
+import { NOT_IN_APP } from "@/lib/analysis/failure";
 
 // An exercise (#43): steps, record, check, pass or fail. Plan 1.5, 2.2 Exercise.
 export default function ExercisePage(props: PageProps<"/exercise/[id]">) {
@@ -23,7 +25,8 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("exercises")
-    .select("id, metric, title, instruction, steps, duration_s, script, goal, check_type")
+    // Every column: `green_room` (#81) isn't in the database until #108.
+    .select("*")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -60,6 +63,11 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     const summary = (pass?.result as { summary?: unknown } | null)?.summary;
     return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} />;
   }
+
+  // An old link to a library exercise (#58): the analysis would refuse the take, so say so before
+  // anyone records one. The Green Room's (#81) can be practised too.
+  const { in_app, green_room } = data as { in_app?: boolean; green_room?: boolean };
+  if (in_app === false && !green_room) return <Failed failure={NOT_IN_APP} />;
 
   // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
   if (exercise.check_type === "game") {
