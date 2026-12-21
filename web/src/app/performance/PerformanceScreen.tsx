@@ -323,7 +323,7 @@ function Ovation({ take, preview, onAgain }: { take: Take; preview?: PerfPreview
   useEffect(() => {
     if (preview || started.current) return;
     started.current = true;
-    if (saveOnDevice()) void saveRecording(take).catch(() => {});
+    if (saveOnDevice()) void saveRecording(take, "performance").catch(() => {});
     submit.run();
   }, [preview, submit, take]);
 
