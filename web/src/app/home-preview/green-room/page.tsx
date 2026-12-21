@@ -8,9 +8,8 @@ import { METRICS, type Metric } from "@/lib/scorecard/model";
 
 // Development and Vercel previews only (lib/previews.ts): the Green Room (#82) with the seeded
 // library and the tab bar. ?focus=rate|pause|melody|volume|tonality puts that metric first
-// (default pause); ?focus=none has none; &flag=off is the database before #81's `green_room`;
-// ?state=empty is a list that didn't load.
-const ROWS: RoomRow[] = [
+// (default pause); ?focus=none has none; ?state=empty is a list that didn't load.
+const ROWS: Omit<RoomRow, "in_app" | "green_room">[] = [
   { id: "R1-pace-lock", metric: "rate", title: "Pace lock", instruction: "Read the passage at a steady 140 words a minute.", duration_s: 120, check_type: "wpm_band" },
   { id: "R2-three-gears", metric: "rate", title: "Three gears", instruction: "Say the same lines slow, normal, then fast.", duration_s: 120, check_type: "three_gears" },
   { id: "R3-slow-key-line", metric: "rate", title: "Slow the key line", instruction: "Answer a prompt, and say your most important sentence slower.", duration_s: 120, check_type: "key_line_slower" },
@@ -35,15 +34,9 @@ const ROWS: RoomRow[] = [
   { id: "V5-spotlight-flight", metric: "volume", title: "Spotlight Flight", instruction: "Fly the spotlight with your voice: soft lines low, loud lines high.", duration_s: 90, check_type: "game" },
 ];
 
-const OFFERED: Record<Metric, { id: string }> = {
-  rate: { id: "R1-pace-lock" },
-  pause: { id: "P1-swap-the-um" },
-  melody: { id: "M1-siren" },
-  volume: { id: "V5-spotlight-flight" },
-  tonality: { id: "T5-emotion-range" },
-};
+const IN_APP = ["R1-pace-lock", "P1-swap-the-um", "M1-siren", "V5-spotlight-flight", "T5-emotion-range"];
 // #81: the app's five and the two extras the analysis can check.
-const FLAGGED = new Set([...Object.values(OFFERED).map((o) => o.id), "V2-land-the-last-word", "T2-land-it-down"]);
+const GREEN_ROOM = [...IN_APP, "V2-land-the-last-word", "T2-land-it-down"];
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
@@ -63,8 +56,8 @@ export default function Preview(props: { searchParams: Query }) {
 }
 
 async function WithFocus({ searchParams }: { searchParams: Query }) {
-  const { focus: f, flag, state } = await searchParams;
+  const { focus: f, state } = await searchParams;
   const focus = f === "none" ? null : METRICS.includes(f as Metric) ? (f as Metric) : "pause";
-  const rows = state === "empty" ? [] : flag === "off" ? ROWS : ROWS.map((r) => ({ ...r, green_room: FLAGGED.has(r.id) }));
-  return <GreenRoomView sections={greenRoom(rows, focus, OFFERED)} />;
+  const rows = state === "empty" ? [] : ROWS.map((r) => ({ ...r, in_app: IN_APP.includes(r.id), green_room: GREEN_ROOM.includes(r.id) }));
+  return <GreenRoomView sections={greenRoom(rows, focus)} />;
 }

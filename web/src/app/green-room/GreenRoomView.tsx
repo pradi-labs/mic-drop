@@ -4,6 +4,7 @@ import { durationText } from "@/lib/exercise/model";
 import type { RoomExercise, RoomSection } from "@/lib/greenroom/lineup";
 import { LABEL } from "@/lib/scorecard/model";
 import { ScrollToHash } from "./ScrollToHash";
+import { TryAgain } from "./TryAgain";
 
 // Green Room (#82): every exercise, by metric, for extra practice. This week's focus comes first;
 // today's exercise for it still lives on Stage. Each section has the metric as its id, so the
@@ -11,9 +12,12 @@ import { ScrollToHash } from "./ScrollToHash";
 export function GreenRoomView({ sections }: { sections: RoomSection[] }) {
   if (!sections.some((s) => s.open.length || s.soon.length))
     return (
-      <p role="alert" className="text-[15px] leading-normal text-ink-2">
-        Couldn&rsquo;t load the exercises. Check your connection, then open this tab again.
-      </p>
+      <div className="flex flex-col gap-4">
+        <p role="alert" className="text-[15px] leading-normal text-ink-2">
+          Couldn&rsquo;t load the exercises. Check your connection, then try again.
+        </p>
+        <TryAgain />
+      </div>
     );
   return (
     <div className="flex flex-col gap-3.5">

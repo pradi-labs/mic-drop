@@ -25,8 +25,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("exercises")
-    // Every column: `green_room` (#81) isn't in the database until #108.
-    .select("*")
+    .select("id, metric, title, instruction, steps, duration_s, script, goal, check_type, in_app, green_room")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -66,8 +65,8 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
 
   // An old link to a library exercise (#58): the analysis would refuse the take, so say so before
   // anyone records one. The Green Room's (#81) can be practised too.
-  const { in_app, green_room } = data as { in_app?: boolean; green_room?: boolean };
-  if (in_app === false && !green_room) return <Failed failure={NOT_IN_APP} />;
+  const { in_app, green_room } = data as { in_app: boolean; green_room: boolean };
+  if (!in_app && !green_room) return <Failed failure={NOT_IN_APP} />;
 
   // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
   if (exercise.check_type === "game") {
