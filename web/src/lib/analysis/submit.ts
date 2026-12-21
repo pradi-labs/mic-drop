@@ -5,7 +5,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { Device } from "@/lib/device/store";
 import { extensionFor, type Take } from "@/lib/recorder/take";
-import { dataChanged } from "@/lib/tabCache";
+import { dataChanged, dataUnsettled } from "@/lib/tabCache";
 
 const BUCKET = "recordings";
 
@@ -86,10 +86,14 @@ export async function requestEmotionScore(sessionId: string): Promise<AnalyzeRes
       body: JSON.stringify({ session_id: sessionId }),
     });
   } catch {
+    dataUnsettled(); // the server may still score it
     throw new SubmitError("No connection. Your takes are saved.", "analyze");
   }
   const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
-  if (!res.ok) throw new SubmitError(body.error ?? body.detail ?? `Scoring failed (${res.status})`, "analyze", res.status);
+  if (!res.ok) {
+    dataUnsettled();
+    throw new SubmitError(body.error ?? body.detail ?? `Scoring failed (${res.status})`, "analyze", res.status);
+  }
   dataChanged();
   return body as AnalyzeResult;
 }
@@ -105,12 +109,15 @@ export async function requestAnalysis(recordingId: string, signal?: AbortSignal)
       signal,
     });
   } catch (e) {
-    // "Cancel, keep the recording": the app stops waiting; the server may still finish.
+    // "Cancel, keep the recording": the app stops waiting; the server may still finish, so the
+    // tabs keep refreshing for a while (lib/tabCache.ts). The same for a dropped connection.
+    dataUnsettled();
     if ((e as Error)?.name === "AbortError") throw new SubmitError("Stopped waiting.", "cancel");
     throw new SubmitError("No connection. Your take is still on this device.", "analyze");
   }
   const body = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
   if (!res.ok) {
+    dataUnsettled(); // a timeout or an error here may still end with a scored take
     throw new SubmitError(body.error ?? body.detail ?? `Analysis failed (${res.status})`, "analyze", res.status);
   }
   dataChanged(); // its scores, an exercise's result, next week's focus
