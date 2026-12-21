@@ -226,6 +226,7 @@
   },
   {
     "id": "V2-land-the-last-word",
+    "green_room": true,
     "metric": "volume",
     "title": "Land the last word",
     "source": "Voice-coaching practice",
@@ -295,6 +296,7 @@
   },
   {
     "id": "T2-land-it-down",
+    "green_room": true,
     "metric": "tonality",
     "title": "Land it down",
     "source": "Voice-coaching practice for upspeak",

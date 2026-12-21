@@ -196,7 +196,7 @@ class SupabaseStore:
             "/rest/v1/exercises",
             params={
                 "id": f"eq.{exercise_id}",
-                "select": "id,metric,check_type,check_params,in_app",
+                "select": "id,metric,check_type,check_params,in_app,green_room",
             },
         )
         rows = self._check(r, "reading the exercise").json()

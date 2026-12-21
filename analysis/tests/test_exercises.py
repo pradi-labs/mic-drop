@@ -151,3 +151,20 @@ def test_an_exercise_take_skips_the_judge_and_the_too_short_rule(tmp_path, monke
     m = r["exercise"]["measures"]
     assert 145 <= m["wpm"] <= 155 and check(R1, m)["passed"] is True
     assert len(m["endings"]) == 5
+
+
+def test_every_green_room_exercise_has_a_check():
+    # #81: the Green Room lists an exercise only when a take of it can pass or fail. The Emotion
+    # range is scored on its own path (range_score.py); Spotlight Flight is a game, not in the seed.
+    import json
+
+    from app.exercises import CHECKS
+
+    seed = Path(__file__).resolve().parents[2] / "supabase" / "seed" / "exercises.json"
+    listed = [e for e in json.loads(seed.read_text()) if e.get("in_app") or e.get("green_room")]
+    assert {e["id"] for e in listed} == {
+        "R1-pace-lock", "P1-swap-the-um", "M1-siren", "V2-land-the-last-word",
+        "T2-land-it-down", "T5-emotion-range",
+    }  # fmt: skip
+    for e in listed:
+        assert e["check_type"] in CHECKS or e["check_type"] == "emotion_range", e["id"]
