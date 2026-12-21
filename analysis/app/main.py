@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from app import range_score
 from app.audio import AudioError, to_wav, wav_duration
 from app.exercises import NEEDS_BASELINE, check
-from app.focus import SCORED_KINDS, local_today, next_week, this_week
+from app.focus import SCORED_KINDS, first_focus, from_set, local_today
 from app.metrics import emotion as em
 from app.metrics import emotion_ml
 from app.pipeline import ANALYZER_VERSION, analyze_wav
@@ -209,7 +209,7 @@ def analyze(
         **_result(rid, round(duration, 2)),
         "analysis": analysis_row,
         "scores": score_rows,
-        "focus_week": focus,  # set only when this take started a new week (#41)
+        "focus_week": focus,  # set only when this take started a focus (#41, #116)
         **({"exercise": _reply(session)} if session else {}),
     }
 
@@ -387,10 +387,10 @@ def _reply(session: dict) -> dict:
 
 
 def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
-    """This week's focus if the user has none yet, and next week's from a weekly set (#83).
-    Returns the row this take started for this week, else None. Never fails the take: the
-    scores are saved, the audio is deleted, and the next scored take tries again. So anything
-    that goes wrong here (the database, the network, a bug) is logged, not raised."""
+    """The focus this take starts, from today (#83, #116): a Performance's weakest metric, or
+    the first focus when the user has none yet. Returns the row it started, else None. Never
+    fails the take: the scores are saved, the audio is deleted, and the next scored take tries
+    again. So anything that goes wrong here (the database, the network, a bug) is logged."""
     if rec.get("kind") not in SCORED_KINDS or not weakest:
         return None
     try:
@@ -398,24 +398,17 @@ def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
     except Exception:
         log.exception("focus week %s: the user's day", rec["id"])
         return None
-    started = None
     try:
-        row = this_week(rec, weakest, store.latest_focus_week(rec["user_id"], on=today), today)
+        row = from_set(rec, weakest, today)
         if row:
-            started = store.start_focus_week(row)
+            return store.set_focus_week(row)
+        row = first_focus(rec, weakest, store.latest_focus_week(rec["user_id"], on=today), today)
+        return store.start_focus_week(row) if row else None
     except StoreError as e:
         log.error("focus week %s: %s", rec["id"], e)
     except Exception:
         log.exception("focus week %s", rec["id"])
-    try:
-        row = next_week(rec, weakest, today)
-        if row:
-            store.set_focus_week(row)
-    except StoreError as e:
-        log.error("next focus week %s: %s", rec["id"], e)
-    except Exception:
-        log.exception("next focus week %s", rec["id"])
-    return started
+    return None
 
 
 def _context(store: Store, rec: dict) -> dict:

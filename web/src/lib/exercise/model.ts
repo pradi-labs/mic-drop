@@ -79,6 +79,32 @@ export function figureOf(result: Record<string, unknown> | null | undefined): Fi
   return null;
 }
 
+/**
+ * The exercise's own number for a take (#116), for Stage's graph: what the check measures, in
+ * its own unit, with the goal it checks against. Not the Dashboard's 0 to 10 score: Siren wants
+ * your pitch pushed to the extremes, which isn't what the Melody score rewards in speech.
+ */
+export type Measure = { value: number; unit: string; goal: { min?: number; max?: number }; better: "higher" | "lower" | "band" };
+
+export function measureOf(result: Record<string, unknown> | null | undefined): Measure | null {
+  if (!result) return null;
+  const n = (k: string) => (typeof result[k] === "number" ? (result[k] as number) : null);
+  if (n("range_st") != null) return { value: n("range_st")!, unit: "semitones", goal: { min: n("min_semitones") ?? 10 }, better: "higher" };
+  if (n("fillers_per_min") != null) {
+    const limit = n("max_per_min") ?? 2;
+    const target = n("baseline_target");
+    return { value: n("fillers_per_min")!, unit: "fillers a minute", goal: { max: target != null && target > limit ? target : limit }, better: "lower" };
+  }
+  if (n("wpm") != null) {
+    const goal = { min: n("min_wpm") ?? undefined, max: n("max_wpm") ?? undefined };
+    return { value: n("wpm")!, unit: "words a minute", goal, better: "band" };
+  }
+  if (n("end_drop_db") != null) return { value: n("end_drop_db")!, unit: "dB drop", goal: { max: n("max_db") ?? 2 }, better: "lower" };
+  if (n("range_score") != null) return { value: n("range_score")!, unit: "out of 10", goal: { min: 6 }, better: "higher" };
+  if (n("cleared") != null && n("gates")) return { value: n("cleared")!, unit: "lines cleared", goal: { min: Math.ceil(n("gates")! * 0.7) }, better: "higher" };
+  return null;
+}
+
 /** The check's result numbers from an /analyze reply, for figureOf. */
 export function resultFrom(reply: Record<string, unknown>): Record<string, unknown> | null {
   const ex = reply.exercise as { result?: Record<string, unknown> } | undefined;

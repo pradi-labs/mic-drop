@@ -10,7 +10,7 @@ import { CLOSING_MS, easeInOut, useProgress } from "@/lib/stage/motion";
 // Stage's half of the Performance sequence. Pulling the rope plays the closing (Perf-1): the rope
 // stretches, curtains slide in from the sides to meet, the valance drops, Stage fades. Then the
 // Performance opens on closed curtains. Back from it, the same plays in reverse.
-export function PerformanceRope({ done, href = "/performance" }: { done: boolean; href?: string }) {
+export function PerformanceRope({ next, href = "/performance" }: { next: string | null; href?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "closing" | "reopening">("idle");
 
@@ -37,7 +37,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
   return (
     <>
       <RopeLever
-        done={done}
+        next={next}
         stretch={mode === "closing" ? shut : 0}
         onPull={() => {
           router.prefetch(href);

@@ -1,12 +1,13 @@
-"""Focus week (#83, design v2): one metric to work on, for a Monday-to-Sunday week.
+"""Focus (#83, #116): one metric to work on, for 7 days from the take that picked it.
 
-- Week 1: the first scored take (the baseline) picks this week's focus, from this Monday.
-- After that, each week's Performance picks next week's: its weakest metric, from next Monday.
-  The newest set of the week wins. With no set in a week, the focus carries on.
-- A week that has started never changes.
+- The first scored take (the baseline) picks the first focus, from that day.
+- Each Performance picks the next one at once: its weakest metric, from the day it was taken.
+  The web app opens the next Performance 7 days after the last, so a focus runs at least 7
+  days. With no Performance since, the focus carries on.
+- Practice takes, exercises and mic checks never change it.
 
-So a row can start in the future (next Monday). Every read of "this week's focus" takes the
-newest row that has started: start_date on or before today.
+Every read of "the focus" takes the newest row that has started: start_date on or before today.
+Rows saved before #116 can start on a later Monday; those still wait for their day.
 """
 
 from datetime import date, datetime, timedelta
@@ -40,16 +41,16 @@ def _row(rec: dict, metric: str, start: date) -> dict:
     }
 
 
-def this_week(rec: dict, weakest: str | None, current: dict | None, today: date) -> dict | None:
-    """This week's row, when the user has no focus at all yet (the baseline, or a first take
-    that came in as another scored kind). `current` is the newest week that has started."""
+def first_focus(rec: dict, weakest: str | None, current: dict | None, today: date) -> dict | None:
+    """The first focus, from today, when the user has none yet (the baseline, or a first take
+    that came in as another scored kind). `current` is the newest focus that has started."""
     if rec.get("kind") not in SCORED_KINDS or not weakest or current:
         return None
-    return _row(rec, weakest, monday(today))
+    return _row(rec, weakest, today)
 
 
-def next_week(rec: dict, weakest: str | None, today: date) -> dict | None:
-    """Next week's row, from a weekly set. Saved over any earlier set's for the same Monday."""
+def from_set(rec: dict, weakest: str | None, today: date) -> dict | None:
+    """The focus a Performance picks, from today (#116). Saved over any row for the same day."""
     if rec.get("kind") not in SET_KINDS or not weakest:
         return None
-    return _row(rec, weakest, monday(today) + timedelta(days=7))
+    return _row(rec, weakest, today)

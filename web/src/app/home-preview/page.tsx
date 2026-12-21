@@ -5,7 +5,7 @@ import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
 import { quoteFor } from "@/lib/stage/model";
 
-// Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus week, day 3).
+// Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus, day 3 of 7).
 // /home-preview?state=today (default) | quote | done | perfdone | new
 export default function Preview(props: PageProps<"/">) {
   if (previewsOff()) notFound();
@@ -43,11 +43,21 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
             day: 3,
             startScore: 4,
             nowScore: done ? 9.1 : 6,
-            days: [4, 4.8, done ? 9.1 : 6, undefined, undefined, undefined, undefined],
+            // The focus started on Saturday 19 Dec (#116): Siren's semitones on each day.
+            chart: {
+              unit: "semitones",
+              goal: { min: 10 },
+              better: "higher",
+              days: ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].map((label, i) => ({
+                date: `2026-12-${19 + i}`,
+                label,
+                value: i === 0 ? 6.2 : i === 1 ? 8.5 : i === 2 ? (done ? 11.4 : 9.1) : undefined,
+              })),
+            },
           },
     exercise: SIREN,
     passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 10 or more" } } : null,
-    performanceDone: state === "perfdone",
+    nextPerformance: state === "perfdone" ? "2026-12-26" : null,
   };
   if (state === "new") data.quote = quoteFor("2026-12-16");
   return <StageView data={data} />;
