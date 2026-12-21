@@ -44,12 +44,15 @@ def test_a_performance_picks_next_weeks_focus():
     # Monday's and Sunday's sets both pick the following Monday.
     assert next_week(SET, "volume", date(2026, 12, 14))["start_date"] == "2026-12-21"
     assert next_week(SET, "volume", date(2026, 12, 20))["start_date"] == "2026-12-21"
-    # `daily` counts as a set until the app saves Performances as `performance` (#78).
-    assert next_week({**SET, "kind": "daily"}, "volume", FRI)["start_date"] == "2026-12-21"
 
 
 def test_the_baseline_never_picks_next_week():
     assert next_week(BASELINE, "pause", FRI) is None
+
+
+def test_a_practice_take_from_record_never_picks_next_week():
+    # After the baseline, Record saves takes as `daily`, a video's sound too (#93).
+    assert next_week({**SET, "kind": "daily"}, "volume", FRI) is None
 
 
 def test_nothing_from_exercises_mic_checks_or_unscored_takes():

@@ -415,6 +415,25 @@ def test_the_newest_performance_of_the_week_picks_next_weeks_focus(run, tmp_path
     )  # not yet
 
 
+@needs_ffmpeg
+def test_a_practice_take_after_the_performance_keeps_next_weeks_focus(run, tmp_path):
+    # #101 review: a take from Record (a video's sound too) is `daily`, and isn't a set.
+    store = FakeStore(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
+    this = monday(local_today(store.timezone)).isoformat()
+    nxt = (monday(local_today(store.timezone)) + timedelta(days=7)).isoformat()
+    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": this, "id": "w0"}]
+    run(store)
+    picked = [w for w in store.weeks if w["start_date"] == nxt]
+
+    practice = "6f3b2b0e-0000-4000-8000-000000000003"
+    path = f"tmp/{USER}/{practice}.wav"
+    store.row = row(id=practice, kind="daily", tmp_audio_path=path)
+    store.files[path] = clip(tmp_path, 3.0)
+    r = run(store, recording_id=practice)
+    assert r.status_code == 200 and r.json()["focus_week"] is None
+    assert [w for w in store.weeks if w["start_date"] == nxt] == picked
+
+
 def exercise_analyzer(measures: dict):
     calls = []
 
