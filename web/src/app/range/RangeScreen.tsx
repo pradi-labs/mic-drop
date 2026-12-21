@@ -30,6 +30,7 @@ import {
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import { createClient } from "@/lib/supabase/client";
+import { dataChanged } from "@/lib/tabCache";
 
 const button = "flex h-[52px] w-full items-center justify-center gap-2 rounded-full border px-[22px] text-[15px] font-medium";
 const primary = `${button} border-ink bg-ink text-on-ink`;
@@ -105,6 +106,7 @@ export function RangeScreen({
           local_date: localDate(timeZone),
         });
         if (error && error.code !== "23505") throw new SubmitError(error.message, "row");
+        dataChanged();
         sessionId.current = id;
         return id;
       })();

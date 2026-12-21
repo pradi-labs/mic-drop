@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { dataChanged } from "@/lib/tabCache";
 
 // Agree / disagree taps (ui-spec: "Does this match how it sounded?"). They feed calibration,
 // so they stay quiet. Writes only scores.user_agrees, the one column the table lets us change.
@@ -33,7 +34,7 @@ export function Votes({
     if (error || count === 0) {
       setAgrees(before);
       setFailed(true);
-    }
+    } else dataChanged();
   }
 
   return (
