@@ -156,12 +156,12 @@ function TriesCard({ exercise, chart }: { exercise: Exercise; chart: MeasureChar
     : "";
   return (
     <section className={CARD} aria-label={`${exercise.title}, day by day`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-[15px] font-medium leading-[1.2]">
-          {exercise.title}
-          {chart && <span className="font-sans text-[13px] font-normal text-ink-2"> · {chart.unit}</span>}
-        </h2>
-        {delta && <p className={`tabular shrink-0 text-[13px] font-medium leading-none ${delta.good ? "text-up" : "text-ink-2"}`}>{delta.text}</p>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="font-display text-[15px] font-medium leading-[1.2]">{exercise.title}</h2>
+          {chart && <span className="text-xs leading-none text-ink-2">Best try each day, {chart.unit}</span>}
+        </div>
+        {delta && <p className={`tabular shrink-0 pt-0.5 text-[13px] font-medium leading-none ${delta.good ? "text-up" : "text-ink-2"}`}>{delta.text}</p>}
       </div>
       {chart ? (
         <div className="pt-3">
