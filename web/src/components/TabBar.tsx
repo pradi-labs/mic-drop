@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useLayoutEffect, useTransition } from "react";
 import { takeChanged } from "@/lib/tabCache";
 
 // The four main screens (design v2). The exercise, the Performance and the scorecard open
@@ -29,14 +29,25 @@ export function TabBar() {
 
 /**
  * A tab opened again within TAB_CACHE_SECONDS comes from the browser's cache, so it shows at once
- * (#88). If anything was saved since (lib/tabCache.ts), fetch it again: the screen updates in
- * place, and the refresh clears the cache, so the other tabs load fresh too.
+ * (#88). If anything was saved since (lib/tabCache.ts), the cached copy is out of date: fetch it
+ * again, and keep the screen hidden until the fresh one is in, so an old score or an exercise
+ * not yet done never shows. The refresh empties the cache, so the other tabs load fresh too.
  */
 function useFreshOnReturn(path: string | null) {
   const router = useRouter();
-  useEffect(() => {
-    if (path && takeChanged()) router.refresh();
+  const [refreshing, startRefresh] = useTransition();
+  // Before paint, so the cached copy isn't shown for a frame.
+  useLayoutEffect(() => {
+    if (path && takeChanged()) startRefresh(() => router.refresh());
   }, [path, router]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!refreshing) return void delete root.dataset.refreshing;
+    root.dataset.refreshing = "";
+    // Never stuck hidden: offline, or a refresh that doesn't come back.
+    const id = setTimeout(() => delete root.dataset.refreshing, 5000);
+    return () => clearTimeout(id);
+  }, [refreshing]);
 }
 
 /** The bar itself, with `current` marked. The dev preview of Stage shows it too. */
