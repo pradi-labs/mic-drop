@@ -36,7 +36,7 @@ export function MetricChip({ children }: { children: React.ReactNode }) {
 }
 
 /** Small uppercase label above a section or card ("This week's focus", "Strongest"). */
-export function Eyebrow({ tone = "ink-2", children }: { tone?: "ink-2" | "coral" | "up"; children: React.ReactNode }) {
+export function Eyebrow({ tone = "ink-2", nowrap = false, children }: { tone?: "ink-2" | "coral" | "up"; nowrap?: boolean; children: React.ReactNode }) {
   const color = { "ink-2": "text-ink-2", coral: "text-coral-text", up: "text-up" }[tone];
-  return <p className={`text-[11px] font-medium uppercase leading-none tracking-[0.08em] ${color}`}>{children}</p>;
+  return <p className={`text-[11px] font-medium uppercase leading-none tracking-[0.08em] ${nowrap ? "whitespace-nowrap" : ""} ${color}`}>{children}</p>;
 }

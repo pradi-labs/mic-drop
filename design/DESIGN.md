@@ -5,7 +5,7 @@
 ## What changed since the spec
 
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
-2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on a lit stage with a tall stand-up mic, and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
+2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
 3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (list of all exercises) and Profile (streak, settings) are **not designed yet**: build them as simple placeholder screens.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and streak flame.
 
@@ -24,11 +24,11 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 
 | Route | Screens | Notes |
 | --- | --- | --- |
-| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, short floor strip |
-| `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Bow | One route with phases; see animation spec. Perf-4b-Dim is an alternative lighting, not needed for v1 |
+| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
+| `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Applause → Perf-7-Bravo | One route with phases; see animation spec and the applause moment. Then the Dashboard. Perf-4b-Dim is an alternative lighting, not needed for v1 |
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
-| `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Weekly averages, last 4 weeks |
+| `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Built around the latest Performance (#96); before the first one, weekly averages over the last 4 weeks |
 | `/signin`, `/onboarding/*` | Onb-1 … Onb-6b, Edge-LinkExpired | Baseline take still uses the record layout (Onb-5) |
 | `/green-room` | placeholder | List of exercises later (Siren for Melody, etc.) |
 | `/profile` | placeholder + Settings | Streak lives here only. Settings content as in `Settings.html` |
@@ -52,8 +52,21 @@ Reference: the clickable prototype on the design canvas, and frames Perf-1 to Pe
 | --- | --- | --- |
 | closing | Rope extends; two velvet curtain panels slide in from the sides to meet in the middle; top valance drops in from above; Stage content fades out | 550 ms, ease `cubic-bezier(0.4,0,0.2,1)` |
 | closed | Gold-framed title card: "Tonight / Aditya, live / Week 3 performance · 3 to 5 min" | hold ~600 to 1100 ms |
-| opening | Curtains slide back to the sides and become tied-back drapes with gold tie-backs; perspective wooden floor and spotlight cone fade in; mic stand rises from below | 800 ms curtains, 900 ms stand `cubic-bezier(0.2,0.8,0.2,1)` |
+| opening | "Curtains up."; the curtains slide back to the sides and become tied-back drapes with gold tie-backs, still reaching the bottom; the house is there behind them; the mic rises from below | 800 ms curtains, 900 ms mic `cubic-bezier(0.2,0.8,0.2,1)` |
 | live UI | Close button, timer ("Aim for 3 to 5 min"), prompt card, yellow record button fade in | 300 ms |
+
+**The speaker's view (#97, frames Perf-1 to Perf-5).** The Performance is seen from the stage, not from the audience:
+- **the house ahead:** rows of the audience in the dark, rim-lit in gold, under a spotlight with its lamp and beam (`public/stage/house.svg`, from the design)
+- **the stage at your feet:** dark boards from the stage's edge (240 px above the bottom), the edge lit gold with a glow, and a warm pool where you stand. While live, your level runs along the edge as a gold line
+- **your mic, right in front of you, seen from behind:** a dark grille with a warm rim of light and a gold band, the stand going down out of the frame behind the record button
+- **full-length drapes on both sides, and no floor:** closed, while opening and tied back, they run from the top to the bottom of the screen. The wooden floor is gone from Stage and the Performance, closing curtains included
+- **the valance:** a flat 46 px velvet band with a gold line (`--gold-line`), on Stage's closing too
+- **the controls on dark glass** (white at 10%, a white border at 18%, a 16 px blur): close, the timer pill (a red dot while live), the prompt card (one line while live), and "Tap to go live" under the record button
+- **or a video (#93):** before going live, "Or upload a video" sits under "Tap to go live", in light text. A video's sound (up to 5 minutes, 400 MB) becomes the set and goes straight to the bow: the applause and "Bravo." if it's 30 s or more, the short-set note if not. It counts as the week's Performance. "Mic's switched off" offers it too
+- **velvet:** deeper reds, `--velvet` #6E1626, `--velvet-dark` #3E0A15, `--velvet-light` #9C2B3A
+- **opening:** "Curtains up." and "Lights on you. One breath, then go." while the curtains part
+
+Perf-4b (house lights up) stays an alternative, not built.
 
 Leaving (close button): reverse via closed, then back to Stage. `prefers-reduced-motion`: skip straight to the end state, no movement. The record button pulse while live is the only looping animation.
 
@@ -69,7 +82,22 @@ After today's first passing exercise (any exercise; the streak counts a day once
 
 `prefers-reduced-motion`: the tick and the streak are simply there, with the same 2200 ms hold.
 
-Performance recording: 3 to 5 min, "LIVE" chip, level meter under the prompt, timer turns to "In range at 3:00". Finish → Perf-6-Bow ("Encore!", Score my performance / Take it again) → waiting state → Scorecard.
+Performance recording: 3 to 5 min, a red dot in the timer, the level along the stage's edge, timer hint turns to "In range at 3:00". Finish → the applause moment while it's scored → the Dashboard. Under 30 seconds: "Short set!" and Take it again.
+
+## Applause moment (#95, frames Perf-6 and Perf-7)
+
+When you finish a set of 30 seconds or more, the house gets to its feet while the take is sent and scored. There's no "Score my performance" step: scoring starts at once.
+
+- **the house on its feet:** the audience clapping and bobbing (`public/stage/house-cheer.svg`, from the design), the spotlight a little brighter, the drapes and your mic as on Perf-5
+- **gold ripples and confetti:** three gold rings spreading from behind the line (2.8 s, a third apart), confetti rising off the stage's edge (2.8 to 4.5 s each)
+- **the line:** "4:12 on stage", "What a set.", "The room is on its feet." Under 3 minutes it's calmer: "Nice set.", "Short and steady. The room liked it.", half the confetti. On short phones the line moves up to stay clear of the mic
+- **the checklist** in a glass card: "Scoring your set", "2 of 5", a gold bar, and Rate, Pause, Melody, Volume, Tonality. Scoring is one request, so the steps are paced: one ticks off every 3 s and the last waits for the answer. The applause keeps going for as long as scoring takes. After 30 s: "Taking longer than usual. Still on it." and Stop waiting
+- **scored (Perf-7):** "Standing ovation", "Bravo.", "Overall 3.4 / 10. Your notes are on the Dashboard." (scores are out of 10, as on the scorecard), the card reads "Scored. Your notes are ready." and 5 of 5. It holds 2400 ms, then the Dashboard. The design's "up 0.2 on last week" and its two buttons are left out: the Dashboard shows the comparison (#96)
+- **if it goes wrong:** a failed upload or analysis shows the usual failed screen (Retry, Re-record), scoring switched off or Stop waiting shows the usual note and Back to Stage. Never "Bravo." and then an error
+
+`prefers-reduced-motion`: the audience stands still, no ripples or confetti; the line, the checklist and the 2400 ms hold stay.
+
+Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set's seconds, under 180 for the calmer line), `?phase=bravo`, `?phase=short`.
 
 ## Dashboard details
 
@@ -77,16 +105,27 @@ Performance recording: 3 to 5 min, "LIVE" chip, level meter under the prompt, ti
 - Every metric card: weekly-average line chart for the last 4 weeks, y-axis auto-scaled to the card's own range with a small "Score x to y" label, latest point filled, "up 0.9 in 4 weeks" delta, one serif line on Strongest and Weakest.
 - Tap a point: dark tooltip "30 Nov · 3.6" (Dash-Tapped). First week: one dot per card plus an info banner (Dash-Early).
 
+### Built around the latest Performance (#96)
+
+Once there is a Performance in the last 4 weeks, the Dashboard is built around the latest one. Before that, it stays as above (weekly averages).
+
+- **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first).
+- **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · next week's focus" when that Performance picked it as next week's focus, "Weakest · this week's focus" when it's this week's, else "Weakest". It keeps "Practise in the Green Room".
+- **Each card's graph:** one point per Performance (newest per week), the latest one filled. "Score x to y" and "each performance" sit above it from the second Performance on, and the change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
+- **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.
+- **After the first Performance:** an info banner, "Your first performance is in. Next week's shows how far you've come.", one dot per card, and the Strongest and Weakest lines.
+- Previews: `/home-preview/dashboard?state=perf1`, `?state=perf3` and `?state=tie`.
+
 ## Shared components
 
-Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgement badges, Tonality row, agree / disagree thumbs, word choice card (dashed, "Not scored"), transcript, audio player, pitch line, record button (idle, recording, disabled, processing), level meter, banners, buttons (ink primary, ghost, text), bottom nav (4 tabs), weekly line chart, stage pieces (valance, curtain panel, tied-back curtain, floor strip, perspective floor, mic stand, rope lever, title card). See v1 notes in each screen; states are drawn on the canvas.
+Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgement badges, Tonality row, agree / disagree thumbs, word choice card (dashed, "Not scored"), transcript, audio player, pitch line, record button (idle, recording, disabled, processing), level meter, banners, buttons (ink primary, ghost, text), bottom nav (4 tabs), weekly line chart, stage pieces (valance, curtain panel, tied-back curtain, mic stand, rope lever, title card). See v1 notes in each screen; states are drawn on the canvas.
 
 ## Decisions and assumptions (confirm with Aditya if unsure)
 
 1. Light theme only; ink primary buttons; yellow only for record/mic and streak.
 2. Score bars, not dots. Weakest metric expands in place on the Scorecard.
 3. The exercise gives a pass/fail result screen, not a Scorecard. The Performance gives the full Scorecard. *(Assumption: not yet confirmed.)*
-4. Performance: once a week, 3 to 5 min, prompt from the workbook list, shuffle allowed before going live.
+4. Performance: once a week, 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Once this week's is scored or being scored, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
 5. Streak shows only on Profile.
 6. Green Room and Profile are placeholders in v1.
 

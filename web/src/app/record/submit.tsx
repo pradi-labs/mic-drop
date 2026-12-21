@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getDevice } from "@/lib/device/store";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
-import { type Kind, SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
+import { type AnalyzeResult, type Kind, SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
 import type { Take } from "@/lib/recorder/take";
 
 // Analyse, shared by the Record screen and the Performance.
@@ -24,9 +24,10 @@ export type Submit = {
  * then open the scorecard. "off" means scoring isn't switched on (no analysis service
  * configured): the take is uploaded and kept, nothing failed. Retry repeats only what's left.
  * Cancel stops waiting; the take stays on the phone and the server may still finish, in which
- * case Home links to the scorecard.
+ * case Home links to the scorecard. With `onScored` the caller decides where to go next (the
+ * Performance's applause goes on to the Dashboard, #95).
  */
-export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind): Submit {
+export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind, onScored?: (result: AnalyzeResult) => void): Submit {
   const router = useRouter();
   const [phase, setPhase] = useState<SubmitPhase>("idle");
   const [message, setMessage] = useState("");
@@ -47,10 +48,11 @@ export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind): Subm
         uploaded.current = true;
       }
       setPhase("analysing");
-      await requestAnalysis(take.id, controller.signal);
+      const result = await requestAnalysis(take.id, controller.signal);
       setPhase("done");
       // Too-short takes land there too: the scorecard shows "Warm-up done".
-      router.push(`/scorecard/${take.id}`);
+      if (onScored) onScored(result);
+      else router.push(`/scorecard/${take.id}`);
     } catch (e) {
       const err = e instanceof SubmitError ? e : new SubmitError("Something went wrong.", "analyze");
       if (err.step === "cancel") {
@@ -81,7 +83,7 @@ export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind): Subm
 // for the real answer.
 const METRIC_NAMES = ["Rate of speech", "Pause", "Melody", "Volume", "Tonality"];
 const TICK_S = 3;
-const SLOW_S = 30;
+export const SLOW_S = 30;
 
 export function Waiting({ phase, onCancel }: { phase: "uploading" | "analysing" | "done"; onCancel?: () => void }) {
   const [seconds, setSeconds] = useState(0);
@@ -209,6 +211,11 @@ export function Failed({
             Sign in
           </Link>
         )}
+        {failure.toStage && (
+          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
+            Back to Stage
+          </Link>
+        )}
         {failure.retry && onRetry && (
           <button type="button" onClick={onRetry} className="flex h-[52px] items-center justify-center gap-2 rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -217,7 +224,7 @@ export function Failed({
             Retry
           </button>
         )}
-        {(failure.rerecord || !failure.retry) && onRerecord && (
+        {(failure.rerecord || !failure.retry) && !failure.toStage && onRerecord && (
           <button type="button" onClick={onRerecord} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
             {failure.retry ? "Re-record instead" : "Re-record"}
           </button>

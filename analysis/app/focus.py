@@ -13,8 +13,9 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 SCORED_KINDS = ("baseline", "daily", "performance")  # exercises and mic checks never pick one
-# A weekly set. `daily` too, until the app saves a Performance as `performance` (#78).
-SET_KINDS = ("daily", "performance")
+# Only a Performance picks next week's focus. A take from Record after the baseline is saved as
+# `daily` (recorded or from a video, #93): practice, so it never overrides the Performance's pick.
+SET_KINDS = ("performance",)
 DEFAULT_TZ = "Asia/Kolkata"
 
 

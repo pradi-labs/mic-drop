@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { StageView, type StageData } from "./StageView";
@@ -5,7 +6,9 @@ import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
 import { type FocusWeek, localDate } from "@/lib/home/model";
 import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
+import { performedThisWeek } from "@/lib/stage/performed";
 import { createClient } from "@/lib/supabase/server";
+import { TAB_DATA_LIFE } from "@/lib/tabCache";
 
 // Stage (design v2): today's line, this week's focus and today's exercise, the focus metric day
 // by day, and the rope for the weekly Performance. Weeks run Monday to Sunday.
@@ -18,16 +21,25 @@ export default function Stage() {
 }
 
 async function Today() {
+  const data = await stageData();
+  if (data === "onboarding") redirect("/onboarding");
+  return <StageView data={data} />;
+}
+
+/** Stage's data, or "onboarding" before the first take. In the tab's prefetch (#88; lib/tabCache.ts). */
+async function stageData(): Promise<StageData | "onboarding"> {
+  "use cache: private";
+  cacheLife(TAB_DATA_LIFE);
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId ?? "").maybeSingle();
   const today = localDate(profile?.timezone);
   const data: StageData = { quote: quoteFor(today), focus: null, exercise: null, passedToday: null, performanceDone: false };
-  if (!userId) return <StageView data={data} />;
+  if (!userId) return data;
 
   const since = monday(today);
-  const [focusRes, attemptsRes, perfRes, offered] = await Promise.all([
+  const [focusRes, attemptsRes, performed, offered] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
@@ -43,18 +55,13 @@ async function Today() {
       .select("exercise_id, local_date, passed, result, created_at")
       .eq("user_id", userId)
       .gte("local_date", since),
-    // This week's Performance. Until the `performance` kind exists this finds nothing.
-    supabase
-      .from("recordings")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("kind", "performance")
-      .gte("created_at", `${since}T00:00:00`),
+    // This week's Performance (scored or being scored): the rope shows it's done.
+    performedThisWeek(supabase, userId, today, profile?.timezone),
     inAppExercises(supabase),
   ]);
 
   const week = (focusRes.data as FocusWeek | null) ?? null;
-  data.performanceDone = (perfRes.count ?? 0) > 0;
+  data.performanceDone = performed;
   if (!week) {
     // No take at all yet: onboarding first (5 words, mic check, the baseline).
     const { count } = await supabase
@@ -62,8 +69,8 @@ async function Today() {
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .in("kind", ["baseline", "daily", "performance"]);
-    if (count === 0) redirect("/onboarding");
-    return <StageView data={data} />;
+    if (count === 0) return "onboarding";
+    return data;
   }
 
   const exercise = offered[week.metric] ?? null;
@@ -110,5 +117,5 @@ async function Today() {
     nowScore: (now.data?.score as number | null | undefined) ?? null,
     days,
   };
-  return <StageView data={data} />;
+  return data;
 }

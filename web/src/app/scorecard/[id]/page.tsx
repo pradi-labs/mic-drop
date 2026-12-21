@@ -9,7 +9,7 @@ import type { Transcript } from "@/lib/scorecard/words";
 import { ScorecardView } from "./ScorecardView";
 import { RefreshUntilDone } from "./RefreshUntilDone";
 import { Failed } from "@/app/record/submit";
-import { fromRowError, isUnreadable } from "@/lib/analysis/failure";
+import { type Failure, fromRowError, wontScore } from "@/lib/analysis/failure";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { localDate } from "@/lib/home/model";
 import { weekNumber } from "@/lib/stage/week";
@@ -66,7 +66,8 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       transcript={(analysis?.transcript ?? null) as Transcript | null}
       fixes={fixes}
       title={isSet ? `Week ${week} performance` : isBaseline ? "Your baseline" : "Your take"}
-      redoHref={isBaseline ? "/record" : "/performance"}
+      // A Performance is once a week: its scorecard has no "take it again".
+      redoHref={isSet ? null : "/record"}
       first={isBaseline && previousOverall == null}
     />
   );
@@ -95,9 +96,9 @@ async function previousTakeOverall(
 // analysed, or failed. None of them is a dead end: each says what to do and links back.
 function NotReady({ id, kind, status, error }: { id: string; kind: string | null; status: string | null; error: string | null }) {
   // Audio the analysis couldn't read can't be sent again: only a new take helps.
-  const again = status === "failed" && isUnreadable(error) ? null : <SendAgain id={id} kind={(kind ?? "daily") as Kind} />;
+  const again = status === "failed" && wontScore(error) ? null : <SendAgain id={id} kind={(kind ?? "daily") as Kind} />;
   if (status === "processing") return <RefreshUntilDone again={again} />;
-  const failure =
+  const failure: Failure =
     status === "failed"
       ? { ...fromRowError(error), retry: false, rerecord: false }
       : {
@@ -107,13 +108,15 @@ function NotReady({ id, kind, status, error }: { id: string; kind: string | null
           retry: false,
           rerecord: false,
         };
+  if (failure.toStage) return <Failed failure={failure} />; // its one button is Back to Stage
   return (
     <Failed
       failure={failure}
       actions={
         <>
           {again}
-          <Link href={kind === "baseline" ? "/record" : "/performance"} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+          {/* Only a failed Performance goes back there: a practice take must not start the week's one set. */}
+          <Link href={kind === "performance" ? "/performance" : "/record"} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
             Record a new take
           </Link>
           <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">

@@ -13,6 +13,7 @@ import {
   formatTimer,
   type Take,
 } from "@/lib/recorder/take";
+import { takeFromVideo, VideoError } from "@/lib/recorder/fromVideo";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import {
   saveOnDevice,
@@ -37,6 +38,7 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
   const rec = useRecorder();
   const [promptIndex, setPromptIndex] = useState(0);
   const [confirmShort, setConfirmShort] = useState(false);
+  const [video, setVideo] = useState<Take | null>(null); // the sound of an uploaded video (#93)
   const prompt = prompts[promptIndex % prompts.length];
 
   const recording = rec.status === "recording";
@@ -51,7 +53,22 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
     }
   }
 
-  if (rec.status === "blocked") return <MicBlocked />;
+  if (video) {
+    return (
+      <Stopped
+        key={video.id}
+        take={video}
+        baseline={baseline}
+        fromVideo
+        onRerecord={() => {
+          void deleteRecording(video.id);
+          setVideo(null);
+        }}
+      />
+    );
+  }
+
+  if (rec.status === "blocked") return <MicBlocked onVideo={setVideo} />;
 
   if (stopped && rec.take) {
     return (
@@ -138,6 +155,7 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
       >
         {tipLine(rec.status, rec.hint, rec.error)}
       </p>
+      {!recording && rec.status !== "starting" && <UploadVideo onTake={setVideo} />}
 
       {/* Only while recording, so it closes itself if the take ends some other way. */}
       {confirmShort && recording && (
@@ -151,6 +169,58 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
         />
       )}
     </main>
+  );
+}
+
+// "Upload a video instead" (#93): the video's sound becomes the take, and only that sound is
+// sent. The take then goes the same way as a recorded one: saved here, played back, Analyse.
+// `onStage`: on the Performance's dark stage (#93), light text instead of ink.
+export function UploadVideo({ onTake, onStage = false }: { onTake: (take: Take) => void; onStage?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function onPick(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    setReading(true);
+    try {
+      onTake(await takeFromVideo(file));
+    } catch (e) {
+      setError(e instanceof VideoError ? e.message : "Couldn't read that video. Try another one.");
+    } finally {
+      setReading(false);
+      if (input.current) input.current.value = ""; // picking the same file again still fires
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center pt-1">
+      <input
+        ref={input}
+        type="file"
+        accept="video/*,audio/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => void onPick(e.target.files?.[0])}
+      />
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={reading}
+        className="inline-flex h-11 items-center text-[13px] font-medium underline underline-offset-[3px] disabled:no-underline disabled:opacity-60"
+      >
+        {reading ? "Reading the video\u2019s sound\u2026" : "Or upload a video"}
+      </button>
+      {error ? (
+        <p role="alert" className={`max-w-[320px] text-center text-[13px] leading-[1.3] ${onStage ? "text-[#FFC2B8]" : "text-error"}`}>
+          {error}
+        </p>
+      ) : (
+        <p className={`text-center text-xs leading-[1.3] ${onStage ? "text-[#FFF7EE]/70" : "text-ink-2"}`}>Up to 5 minutes. Only its sound is sent.</p>
+      )}
+    </div>
   );
 }
 
@@ -251,10 +321,12 @@ function TooShortSheet({
 function Stopped({
   take,
   baseline,
+  fromVideo = false,
   onRerecord,
 }: {
   take: Take;
   baseline: boolean;
+  fromVideo?: boolean; // the sound of an uploaded video (#93)
   onRerecord: () => void;
 }) {
   const d = take.durationS;
@@ -266,7 +338,7 @@ function Stopped({
       : d > TARGET_MAX_SECONDS
         ? "over 2 min"
         : "in range";
-  const saved = useSavedOnDevice(take);
+  const saved = useSavedOnDevice(take, baseline ? "baseline" : "daily");
   const submit = useSubmit(take, saved.state === "saved", baseline ? "baseline" : undefined);
 
   if (submit.phase === "uploading" || submit.phase === "analysing" || submit.phase === "done") {
@@ -299,7 +371,7 @@ function Stopped({
       </header>
       <section className="flex flex-col gap-3 pt-6">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
-          Take stopped
+          {fromVideo ? "From your video" : "Take stopped"}
         </p>
         <p className="flex items-baseline gap-2">
           <span className="tabular font-display text-[56px] font-medium leading-none tracking-[-0.02em]">
@@ -331,7 +403,7 @@ function Stopped({
           </button>
         )}
         <button type="button" onClick={onRerecord} className={ghost}>
-          Re-record
+          {fromVideo ? "Pick another" : "Re-record"}
         </button>
       </div>
     </main>
@@ -344,7 +416,7 @@ type SaveState = "saving" | "saved" | "failed" | "off";
  * Save the take on this device as soon as it stops, then play it back from there, so what you
  * hear is what's kept (#4). If saving fails, playback falls back to the take in memory.
  */
-function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecording | null } {
+function useSavedOnDevice(take: Take, kind: "baseline" | "daily"): { state: SaveState; recording: SavedRecording | null } {
   const [result, setResult] = useState<{ state: SaveState; recording: SavedRecording | null }>({
     state: saveOnDevice() ? "saving" : "off",
     recording: null,
@@ -352,7 +424,7 @@ function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecor
   useEffect(() => {
     if (!saveOnDevice()) return;
     let cancelled = false;
-    saveRecording(take)
+    saveRecording(take, kind)
       .then(() => getRecording(take.id))
       .then((found) => {
         if (cancelled) return;
@@ -366,7 +438,7 @@ function useSavedOnDevice(take: Take): { state: SaveState; recording: SavedRecor
     return () => {
       cancelled = true;
     };
-  }, [take]);
+  }, [take, kind]);
   return result;
 }
 
@@ -382,7 +454,8 @@ function SaveStatus({ state }: { state: SaveState }) {
   return null;
 }
 
-export function MicBlocked() {
+// `onVideo`: on the Record screen a video's sound can still be the take (#93), mic or not.
+export function MicBlocked({ onVideo }: { onVideo?: (take: Take) => void } = {}) {
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center">
@@ -418,6 +491,7 @@ export function MicBlocked() {
         <span className="text-[13px] leading-none text-ink-2">
           Recording is off until the mic is allowed
         </span>
+        {onVideo && <UploadVideo onTake={onVideo} />}
       </div>
     </main>
   );

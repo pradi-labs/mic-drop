@@ -46,7 +46,7 @@ export type ScorecardData = {
   // "Week 3 performance", "Your baseline". Missing: "Your take".
   title?: string;
   // Where Re-record goes: the Performance for a set, the record screen for a baseline.
-  redoHref?: string;
+  redoHref?: string | null; // null: no Re-record (a Performance, once a week)
   // The very first take (onboarding's baseline): Scorecard-First / Onb-6b.
   first?: boolean;
 };
@@ -228,7 +228,7 @@ function firstWhy(metric: Metric, value: number | null): string {
   }
 }
 
-function TopBar({ date, redoHref = "/record" }: { date: string; redoHref?: string }) {
+function TopBar({ date, redoHref = "/record" }: { date: string; redoHref?: string | null }) {
   return (
     <div className="-mx-2.5 flex items-center justify-between gap-2">
       <Link href="/" aria-label="Back to Stage" className="flex size-11 items-center justify-center rounded-full">
@@ -237,9 +237,13 @@ function TopBar({ date, redoHref = "/record" }: { date: string; redoHref?: strin
         </svg>
       </Link>
       <p className="text-[13px] text-ink-2">{date}</p>
-      <Link href={redoHref} className="flex h-11 items-center px-2.5 text-[13px] text-ink-2 underline underline-offset-[3px]">
-        Re-record
-      </Link>
+      {redoHref ? (
+        <Link href={redoHref} className="flex h-11 items-center px-2.5 text-[13px] text-ink-2 underline underline-offset-[3px]">
+          Re-record
+        </Link>
+      ) : (
+        <span className="size-11" aria-hidden="true" />
+      )}
     </div>
   );
 }
