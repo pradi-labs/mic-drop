@@ -28,7 +28,7 @@ async function WithSet() {
   const joined = profile?.created_at ? localDate(profile.timezone, new Date(profile.created_at)) : today;
 
   const [performed, { data: prompts }, { data: recent }] = await Promise.all([
-    performedThisWeek(supabase, userId, today),
+    performedThisWeek(supabase, userId, today, profile?.timezone),
     supabase.from("prompts").select("id, text"),
     // Prompts from the last 4 weeks of sets: offered last, so they don't come round again soon.
     supabase

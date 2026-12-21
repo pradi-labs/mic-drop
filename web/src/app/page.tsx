@@ -45,7 +45,7 @@ async function Today() {
       .eq("user_id", userId)
       .gte("local_date", since),
     // This week's Performance (scored or being scored): the rope shows it's done.
-    performedThisWeek(supabase, userId, today),
+    performedThisWeek(supabase, userId, today, profile?.timezone),
     inAppExercises(supabase),
   ]);
 

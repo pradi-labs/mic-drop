@@ -67,7 +67,7 @@ async function Scorecard({ params }: { params: Promise<{ id: string }> }) {
       fixes={fixes}
       title={isSet ? `Week ${week} performance` : isBaseline ? "Your baseline" : "Your take"}
       // A Performance is once a week: its scorecard has no "take it again".
-      redoHref={isBaseline ? "/record" : isSet ? null : "/performance"}
+      redoHref={isSet ? null : "/record"}
       first={isBaseline && previousOverall == null}
     />
   );
@@ -114,7 +114,8 @@ function NotReady({ id, kind, status, error }: { id: string; kind: string | null
       actions={
         <>
           {again}
-          <Link href={kind === "baseline" ? "/record" : "/performance"} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
+          {/* Only a failed Performance goes back there: a practice take must not start the week's one set. */}
+          <Link href={kind === "performance" ? "/performance" : "/record"} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
             Record a new take
           </Link>
           <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
