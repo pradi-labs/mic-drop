@@ -125,7 +125,7 @@ Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgem
 1. Light theme only; ink primary buttons; yellow only for record/mic and streak.
 2. Score bars, not dots. Weakest metric expands in place on the Scorecard.
 3. The exercise gives a pass/fail result screen, not a Scorecard. The Performance gives the full Scorecard. *(Assumption: not yet confirmed.)*
-4. Performance: once a week, 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Once this week's is scored or being scored, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
+4. Performance: once a week, 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Once this week's is scored or being scored, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. An unsent set that's sent again goes as practice if it was recorded before this week, or if this week's set is already done. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
 5. Streak shows only on Profile.
 6. Green Room and Profile are placeholders in v1.
 

@@ -6,6 +6,7 @@ import { wontScore } from "@/lib/analysis/failure";
 import type { Kind } from "@/lib/analysis/submit";
 import { getLatestRecording, getRecording, type SavedRecording } from "@/lib/device/store";
 import { MIN_SECONDS } from "@/lib/recorder/take";
+import { kindForOldSet } from "@/lib/stage/performed";
 import { createClient } from "@/lib/supabase/client";
 
 const PRIMARY =
@@ -30,7 +31,8 @@ export function SendAgain({ id, kind }: { id: string; kind: Kind }) {
 }
 
 function SendButton({ rec, kind }: { rec: SavedRecording; kind: Kind }) {
-  const submit = useSubmit(rec, true, kind);
+  // A Performance may no longer be this week's set (lib/stage/performed.ts).
+  const submit = useSubmit(rec, true, kind === "performance" ? () => kindForOldSet(createClient(), rec) : kind);
   const busy = submit.phase === "uploading" || submit.phase === "analysing" || submit.phase === "done";
   if (submit.phase === "off") return <SubmitMessage submit={submit} />;
   return (
