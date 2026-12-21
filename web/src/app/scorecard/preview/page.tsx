@@ -11,7 +11,7 @@ import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice
 // Measured numbers are the analyzer's on the #16 "monotone" clip; the tonality reason is the
 // design's example. Words and pitch are made up (./sample).
 // /scorecard/preview?state=noisy | partial | short | quiet | rate (Rate weakest, pitch line behind a tap)
-// Waiting and failure screens (#27): ?state=waiting | uploading | failed | limit | offline | unreadable
+// Waiting and failure screens (#27): ?state=waiting | uploading | failed | limit | offline | unreadable | notinapp
 // The shape the Tonality judge saves (#23); the words match the made-up transcript.
 // ?state=first (the first take, Scorecard-First)
 // ?state=tonality (Tonality weakest) | judge-failed | noscores (done, nothing saved)
@@ -50,6 +50,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "failed") return <Failed failure={fromRowError("analysis: ValueError: boom")} />;
   if (state === "limit") return <Failed failure={fromRowError("transcript: The free transcription limit is used up for now.")} />;
   if (state === "offline") return <Failed failure={fromSubmit("analyze", undefined, "No connection. Your take is still on this device.")} />;
+  if (state === "notinapp") return <Failed failure={fromRowError("exercise not in the app")} />;
   if (state === "unreadable") return <Failed failure={fromSubmit("analyze", 422, "Couldn't read this recording.")} />;
   // Out of 10 (#62), from the plan 1.4 bands where there's a number to go by.
   let rows: ScoreRow[] = [

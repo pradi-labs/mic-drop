@@ -40,12 +40,14 @@ class FakeStore:
                 "metric": "rate",
                 "check_type": "wpm_band",
                 "check_params": {"min_wpm": 125, "max_wpm": 155},
+                "in_app": True,
             },
             "P1-swap-the-um": {
                 "id": "P1-swap-the-um",
                 "metric": "pause",
                 "check_type": "filler_rate",
                 "check_params": {"max_per_min": 2, "or_below_baseline_ratio": 0.5},
+                "in_app": True,
             },
         }
         self.baseline_scores: dict[tuple[str, str], dict] = {}
@@ -499,6 +501,39 @@ def test_an_exercise_take_without_a_known_exercise_fails(run, tmp_path):
     r = run(store, analyzer=exercise_analyzer({}))
     assert r.status_code == 422
     assert store.row["status"] == "failed" and store.sessions == {}
+
+
+@needs_ffmpeg
+def test_an_exercise_the_app_doesnt_offer_is_refused(run, tmp_path):
+    # An old link to a library exercise (#58): refused before any analysis, nothing saved.
+    store = FakeStore(exercise_row("V2-land-the-last-word"), {PATH: clip(tmp_path, 3.0)})
+    store.exercises["V2-land-the-last-word"] = {
+        "id": "V2-land-the-last-word", "metric": "volume", "check_type": "end_drop",
+        "check_params": {}, "in_app": False,
+    }  # fmt: skip
+    analyzer = exercise_analyzer({})
+    r = run(store, analyzer=analyzer)
+    assert r.status_code == 422
+    assert analyzer.calls == []
+    assert store.row["status"] == "failed" and store.sessions == {}
+
+
+@needs_ffmpeg
+def test_a_green_room_exercise_is_checked_like_the_apps_own(run, tmp_path):
+    # Land the last word isn't one of the 5 (#58), but the Green Room offers it (#81).
+    store = FakeStore(exercise_row("V2-land-the-last-word"), {PATH: clip(tmp_path, 3.0)})
+    store.exercises["V2-land-the-last-word"] = {
+        "id": "V2-land-the-last-word", "metric": "volume", "check_type": "end_drop",
+        "check_params": {"max_db": 3}, "in_app": False, "green_room": True,
+    }  # fmt: skip
+    analyzer = exercise_analyzer({"end_drop_db": 2.5, "phrases": 6})
+    r = run(store, analyzer=analyzer)
+    assert r.status_code == 200, r.text
+    assert analyzer.calls == ["end_drop"]
+    assert r.json()["exercise"]["passed"] is True
+    s = store.sessions[RID]
+    assert (s["exercise_id"], s["passed"]) == ("V2-land-the-last-word", True)
+    assert store.row["status"] == "done"
 
 
 @needs_ffmpeg

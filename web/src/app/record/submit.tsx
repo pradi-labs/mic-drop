@@ -211,6 +211,11 @@ export function Failed({
             Sign in
           </Link>
         )}
+        {failure.toStage && (
+          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
+            Back to Stage
+          </Link>
+        )}
         {failure.retry && onRetry && (
           <button type="button" onClick={onRetry} className="flex h-[52px] items-center justify-center gap-2 rounded-full border border-ink bg-ink text-[15px] font-medium text-on-ink">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -219,7 +224,7 @@ export function Failed({
             Retry
           </button>
         )}
-        {(failure.rerecord || !failure.retry) && onRerecord && (
+        {(failure.rerecord || !failure.retry) && !failure.toStage && onRerecord && (
           <button type="button" onClick={onRerecord} className="flex h-[52px] items-center justify-center rounded-full border border-line-strong bg-card text-[15px] font-medium">
             {failure.retry ? "Re-record instead" : "Re-record"}
           </button>

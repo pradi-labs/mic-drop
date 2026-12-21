@@ -27,6 +27,15 @@ for (const e of exercises) {
   for (const k of ["title", "source", "instruction", "steps", "duration_s", "goal", "check_type"]) {
     if (e[k] === undefined) throw new Error(`${e.id}: missing ${k}`);
   }
+  if (e.in_app !== undefined && typeof e.in_app !== "boolean") throw new Error(`${e.id}: in_app must be true or false`);
+  if (e.green_room !== undefined && typeof e.green_room !== "boolean") throw new Error(`${e.id}: green_room must be true or false`);
+  // Every in_app exercise is in the Green Room (#81), so it isn't repeated in exercises.json.
+  if (e.in_app && e.green_room === false) throw new Error(`${e.id}: an in_app exercise is always in the Green Room`);
+}
+// The app offers one exercise per metric (#58). Spotlight Flight, volume's, is seeded by its own
+// migration (20261216060000), which is also where it's marked in_app.
+for (const m of metrics) {
+  if (exercises.filter((e) => e.metric === m && e.in_app).length > 1) throw new Error(`more than one in_app ${m} exercise`);
 }
 
 // Emotion range. Every profile describes the same features, in the units analysis/app/metrics/emotion.py measures.
@@ -80,7 +89,7 @@ const exerciseRows = exercises.map(
     `  (${[
       q(e.id), q(e.metric), q(e.title), q(e.source), q(e.instruction), j(e.steps),
       e.duration_s, q(e.script), q(e.goal), q(e.check_type), j(e.check_params ?? {}),
-      q(e.basis ?? "measured"),
+      q(e.basis ?? "measured"), e.in_app === true, e.in_app === true || e.green_room === true,
     ].join(", ")})`,
 );
 
@@ -98,13 +107,13 @@ insert into public.prompts (id, text, category, source) values
 ${promptRows.join(",\n")}
 on conflict (id) do update set text = excluded.text, category = excluded.category, source = excluded.source;
 
-insert into public.exercises (id, metric, title, source, instruction, steps, duration_s, script, goal, check_type, check_params, basis) values
+insert into public.exercises (id, metric, title, source, instruction, steps, duration_s, script, goal, check_type, check_params, basis, in_app, green_room) values
 ${exerciseRows.join(",\n")}
 on conflict (id) do update set
   metric = excluded.metric, title = excluded.title, source = excluded.source,
   instruction = excluded.instruction, steps = excluded.steps, duration_s = excluded.duration_s,
   script = excluded.script, goal = excluded.goal, check_type = excluded.check_type,
-  check_params = excluded.check_params, basis = excluded.basis;
+  check_params = excluded.check_params, basis = excluded.basis, in_app = excluded.in_app, green_room = excluded.green_room;
 
 insert into public.emotions (id, label, category, arousal, valence, cue, ml_label, reference_profile) values
 ${emotionRows.join(",\n")}

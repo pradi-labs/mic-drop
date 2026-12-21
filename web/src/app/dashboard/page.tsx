@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { DashboardView } from "./DashboardView";
 import { dashboardData, windowStart } from "@/lib/dashboard/load";
@@ -6,6 +7,7 @@ import { localDate } from "@/lib/home/model";
 import { buildRangeSessions, type RangeSessionRow } from "@/lib/range/history";
 import type { Metric } from "@/lib/scorecard/model";
 import { createClient } from "@/lib/supabase/server";
+import { TAB_DATA_LIFE } from "@/lib/tabCache";
 
 // Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, the focus, the rest, then
 // Overall. Once a Performance is in, built around the latest one (#96); before that, each metric's
@@ -22,6 +24,9 @@ export default function Dashboard() {
 }
 
 async function Progress() {
+  // In the tab's prefetch, so the Dashboard opens with its data (#88; lib/tabCache.ts).
+  "use cache: private";
+  cacheLife(TAB_DATA_LIFE);
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;

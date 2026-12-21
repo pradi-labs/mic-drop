@@ -335,6 +335,15 @@ def _exercise(store: Store, rec: dict) -> dict | None:
     if ex is None:
         _fail(store, rec["id"], "exercise take without a known exercise")
         raise HTTPException(status_code=422, detail="This take isn't linked to an exercise.")
+    # The app offers one exercise per metric (#58) and the Green Room a few more it can check
+    # (#81); the rest stay in the library. An old link to one of those can't start a take. A take
+    # already done still comes back (checked earlier).
+    if not (ex.get("in_app") or ex.get("green_room")):
+        _fail(store, rec["id"], "exercise not in the app")
+        raise HTTPException(
+            status_code=422,
+            detail="This exercise isn't in the app. Pick one from Stage or the Green Room.",
+        )
     return ex
 
 

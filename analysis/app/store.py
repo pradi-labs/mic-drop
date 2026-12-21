@@ -194,7 +194,10 @@ class SupabaseStore:
     def get_exercise(self, exercise_id: str) -> dict | None:
         r = self._http.get(
             "/rest/v1/exercises",
-            params={"id": f"eq.{exercise_id}", "select": "id,metric,check_type,check_params"},
+            params={
+                "id": f"eq.{exercise_id}",
+                "select": "id,metric,check_type,check_params,in_app,green_room",
+            },
         )
         rows = self._check(r, "reading the exercise").json()
         return rows[0] if rows else None

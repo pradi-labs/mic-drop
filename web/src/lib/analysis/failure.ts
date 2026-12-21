@@ -10,6 +10,7 @@ export type Failure = {
   retry: boolean; // Retry is worth a tap
   rerecord: boolean; // offer "Re-record instead"
   signIn?: boolean;
+  toStage?: boolean; // nothing to redo here: the only way on is Stage
 };
 
 const SAFE = "Your recording is safe on this phone, so nothing is lost.";
@@ -79,6 +80,17 @@ const GONE: Failure = {
   rerecord: true,
 };
 
+// An old link to a library exercise the app doesn't offer (#58). Another take is refused too.
+export const NOT_IN_APP: Failure = {
+  title: "This exercise isn’t in the app.",
+  body: "It’s in our library, but the app doesn’t use it yet. Pick today’s exercise from Stage.",
+  retry: false,
+  rerecord: false,
+  toStage: true,
+};
+// The analysis's words: "This exercise isn't in the app…" in the reply, "exercise not in the app" on the row.
+const notInApp = (m: string) => m.includes("isn't in the app") || m.includes("not in the app");
+
 // `status` is the analysis service's own (the /api/analyze route passes it through), so the
 // kind of failure comes from the status first; words only split the 503s and 422s.
 export function fromSubmit(step: string, status: number | undefined, message: string): Failure {
@@ -88,7 +100,7 @@ export function fromSubmit(step: string, status: number | undefined, message: st
   if (status === undefined && m.includes("no connection")) return OFFLINE;
   if (status === 404 || status === 400) return NOT_FOUND; // not this user's, or a bad id
   if (status === 410) return GONE;
-  if (status === 422) return m.includes("wrong place") ? NOT_FOUND : UNREADABLE;
+  if (status === 422) return notInApp(m) ? NOT_IN_APP : m.includes("wrong place") ? NOT_FOUND : UNREADABLE;
   if (m.includes("transcription limit")) return LIMIT;
   if (status === 504 || m.includes("too long")) return SLOW;
   return OURS;
@@ -96,9 +108,10 @@ export function fromSubmit(step: string, status: number | undefined, message: st
 
 // recordings.error, as analysis writes it: "transcript: <why>", "couldn't download the audio",
 // a decoder message, "analysis: <exception>", "couldn't save the result".
-/** A take the analysis couldn't read: it deleted the copy, and sending it again fails the same way. */
-export function isUnreadable(error: string | null | undefined): boolean {
-  return fromRowError(error) === UNREADABLE;
+/** A take that fails the same way every time it's sent: unreadable audio, or an exercise not in the app. */
+export function wontScore(error: string | null | undefined): boolean {
+  const f = fromRowError(error);
+  return f === UNREADABLE || f === NOT_IN_APP;
 }
 
 export function fromRowError(error: string | null | undefined): Failure {
@@ -108,6 +121,7 @@ export function fromRowError(error: string | null | undefined): Failure {
   // read while waiting.
   if (e.includes("too long") || e.includes("timed out") || e.includes("timeout")) return SLOW;
   if (e.startsWith("transcript:") || e.startsWith("analysis:") || e.includes("save") || e.includes("download")) return OURS;
+  if (notInApp(e)) return NOT_IN_APP;
   if (e.includes("bad audio path")) return NOT_FOUND;
   if (e) return UNREADABLE; // anything else comes from reading the audio
   return OURS;

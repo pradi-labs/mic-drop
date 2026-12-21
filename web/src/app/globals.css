@@ -125,3 +125,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .applause-motion { display: none; }
 }
+
+/* A tab whose cached copy is out of date stays hidden until the fresh one is in (#88, TabBar). */
+:root[data-refreshing] main {
+  visibility: hidden;
+}

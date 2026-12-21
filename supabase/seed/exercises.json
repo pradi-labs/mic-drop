@@ -1,6 +1,7 @@
 [
   {
     "id": "R1-pace-lock",
+    "in_app": true,
     "metric": "rate",
     "title": "Pace lock",
     "source": "Public-speaking drill",
@@ -69,6 +70,7 @@
   },
   {
     "id": "P1-swap-the-um",
+    "in_app": true,
     "metric": "pause",
     "title": "Swap the um",
     "source": "Filler-elimination practice (Toastmasters' Ah-Counter role)",
@@ -137,6 +139,7 @@
   },
   {
     "id": "M1-siren",
+    "in_app": true,
     "metric": "melody",
     "title": "Siren",
     "source": "Singing and voice-therapy warm-up",
@@ -223,6 +226,7 @@
   },
   {
     "id": "V2-land-the-last-word",
+    "green_room": true,
     "metric": "volume",
     "title": "Land the last word",
     "source": "Voice-coaching practice",
@@ -292,6 +296,7 @@
   },
   {
     "id": "T2-land-it-down",
+    "green_room": true,
     "metric": "tonality",
     "title": "Land it down",
     "source": "Voice-coaching practice for upspeak",
@@ -345,6 +350,7 @@
   },
   {
     "id": "T5-emotion-range",
+    "in_app": true,
     "metric": "tonality",
     "title": "Emotion range",
     "source": "Acting drill",

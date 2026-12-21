@@ -10,6 +10,7 @@ import { LevelMeter } from "@/components/ui/LevelMeter";
 import { OnboardingProgress } from "@/components/OnboardingProgress";
 import { createClient } from "@/lib/supabase/client";
 import { useRecorder } from "@/lib/recorder/useRecorder";
+import { dataChanged } from "@/lib/tabCache";
 
 export type Step = "words" | "mic" | "home";
 
@@ -90,7 +91,10 @@ function Words({ userId, initial, preview, onDone }: { userId: string; initial: 
         .select("id")
         .then(({ data, error }) => !error && (data?.length ?? 0) > 0));
     setSaving(false);
-    if (ok) onDone();
+    if (ok) {
+      dataChanged();
+      onDone();
+    }
     else setFailed(true);
   }
 

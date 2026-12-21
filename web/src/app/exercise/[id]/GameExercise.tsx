@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { localDate } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/client";
 import { type FlightOutcome, SpotlightFlight } from "./SpotlightFlight";
+import { dataChanged } from "@/lib/tabCache";
 
 /**
  * A game exercise (`check_type = 'game'`, plan 1.5a). It's played and checked on the phone, with
@@ -33,6 +34,7 @@ export function GameExercise({
         passed: o.passed,
         result: o,
       });
+      if (!error) dataChanged();
       return !error;
     },
     [exerciseId, timezone],
