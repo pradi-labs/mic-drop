@@ -2,30 +2,36 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { CLOSING_MS } from "@/lib/stage/motion";
 
 // The rope lever (design v2): a gold rope from the top edge with a tassel and the vertical
 // label "Pull · performance". A real button: tap it, press Enter or Space, or drag it down.
 // Once a performance is done it turns grey, reads "Next on Thu" and is disabled until that day,
 // 7 days on (#116). The rope follows your finger while dragging; under reduced motion it doesn't.
-// Its top stays fixed at the screen's edge: pulling lengthens the cord, as a real rope comes
-// down from above, so no gap ever opens over it.
+// The cord runs on above the screen's edge, so pulling brings more of it down, as a real rope
+// does, and no gap ever opens over it. Only `transform` moves, so it stays smooth (#119).
 
 const PULL_PX = 40; // a drag this far down starts the Performance
 const MAX_PX = 70;
 const CORD_PX = 150; // the cord at rest, from the screen's top edge to the tassel
+const ABOVE_PX = 270; // more cord above the edge: enough for the full pull, whole 9 px twists
+const CLOSING_PX = 190; // how far down it's pulled while the curtains close
 
 export function RopeLever({
   next,
   href = "/performance",
   onPull,
-  stretch = 0,
+  closing = false,
+  returning = false,
 }: {
   next: string | null; // the day the next Performance opens, while it's still to come
   href?: string;
   // Instead of navigating: Stage plays the closing curtains first (PerformanceRope).
   onPull?: () => void;
-  // 0..1 while the curtains close: the rope pulls further down and fades behind them.
-  stretch?: number;
+  // While the curtains close: the rope goes on down from where you let go, then fades.
+  closing?: boolean;
+  // While they open again: it fades in with Stage, not at once on the closed curtains.
+  returning?: boolean;
 }) {
   const router = useRouter();
   const [pull, setPull] = useState(0);
@@ -74,27 +80,39 @@ export function RopeLever({
         setPull(0);
       }}
       className="absolute top-0 right-1.5 z-30 flex w-11 touch-none flex-col items-center disabled:cursor-default"
-      style={{ opacity: stretch > 0.7 ? 1 - (stretch - 0.7) / 0.3 : 1 }}
     >
       <span
-        aria-hidden="true"
-        className="w-[3px] shrink-0 rounded-[2px]"
+        className={`flex flex-col items-center motion-reduce:transition-none! ${returning ? "rope-back" : ""}`}
         style={{
-          height: CORD_PX + pull + stretch * 190,
-          // Springs back when let go; follows the finger exactly while dragging.
-          transition: pull ? "none" : "height var(--dur) var(--ease)",
-          background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)`,
+          transform: `translateY(${closing ? CLOSING_PX : pull}px)`,
+          opacity: closing ? 0 : 1,
+          // Follows the finger exactly while dragging; springs back when let go short of a pull.
+          transition: closing
+            ? `transform ${CLOSING_MS}ms cubic-bezier(0.4, 0, 0.2, 1), opacity ${CLOSING_MS * 0.4}ms linear ${CLOSING_MS * 0.4}ms`
+            : pull
+              ? "none"
+              : "transform var(--dur) var(--ease)",
         }}
-      />
-      <span
-        aria-hidden="true"
-        className="-mt-0.5 flex h-[30px] w-[22px] shrink-0 items-end justify-center rounded-t-[11px] rounded-b-md"
-        style={{ background: `linear-gradient(180deg, ${light}, ${dark})` }}
       >
-        <span className="-mb-2.5 h-3 w-3.5" style={{ background: `repeating-linear-gradient(90deg, ${light} 0 2px, transparent 2px 3px)` }} />
-      </span>
-      <span aria-hidden="true" className="mt-[18px] text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-ink-2 [writing-mode:vertical-rl]">
-        {next ? `Next on ${dayName(next, "short")}` : "Pull · performance"}
+        <span
+          aria-hidden="true"
+          className="w-[3px] shrink-0 rounded-[2px]"
+          style={{
+            height: CORD_PX + ABOVE_PX,
+            marginTop: -ABOVE_PX,
+            background: `repeating-linear-gradient(180deg, ${light} 0 6px, ${dark} 6px 9px)`,
+          }}
+        />
+        <span
+          aria-hidden="true"
+          className="-mt-0.5 flex h-[30px] w-[22px] shrink-0 items-end justify-center rounded-t-[11px] rounded-b-md"
+          style={{ background: `linear-gradient(180deg, ${light}, ${dark})` }}
+        >
+          <span className="-mb-2.5 h-3 w-3.5" style={{ background: `repeating-linear-gradient(90deg, ${light} 0 2px, transparent 2px 3px)` }} />
+        </span>
+        <span aria-hidden="true" className="mt-[18px] text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-ink-2 [writing-mode:vertical-rl]">
+          {next ? `Next on ${dayName(next, "short")}` : "Pull · performance"}
+        </span>
       </span>
     </button>
   );

@@ -22,8 +22,9 @@ const noDash = (id, ...texts) => {
 };
 
 const metrics = ["rate", "pause", "melody", "volume", "tonality"];
+const groups = [...metrics, "articulation"]; // the Green Room's own group (#123): exercises, no score
 for (const e of exercises) {
-  if (!metrics.includes(e.metric)) throw new Error(`${e.id}: bad metric ${e.metric}`);
+  if (!groups.includes(e.metric)) throw new Error(`${e.id}: bad metric ${e.metric}`);
   for (const k of ["title", "source", "instruction", "steps", "duration_s", "goal", "check_type"]) {
     if (e[k] === undefined) throw new Error(`${e.id}: missing ${k}`);
   }
@@ -34,7 +35,7 @@ for (const e of exercises) {
 }
 // The app offers one exercise per metric (#58). Spotlight Flight, volume's, is seeded by its own
 // migration (20261216060000), which is also where it's marked in_app.
-for (const m of metrics) {
+for (const m of groups) {
   if (exercises.filter((e) => e.metric === m && e.in_app).length > 1) throw new Error(`more than one in_app ${m} exercise`);
 }
 

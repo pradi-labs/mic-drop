@@ -1,38 +1,9 @@
-// Stage (design v2): the daily line, the week's day count, and each day's score for the focus
+// Stage (design v2): the week's day count, and each day's score for the focus
 // metric. Pure functions, so the page, the dev preview and checks share them.
 
 import { addDays } from "@/lib/home/model";
 import { type Measure, measureOf } from "@/lib/exercise/model";
 import { SCORE_MAX } from "@/lib/scorecard/model";
-
-// ---------- Today's line ----------
-
-export type Quote = { text: string; by: string | null }; // by null: Mic Drop's own line
-
-// Mostly our own lines; now and then a short line from an author long out of copyright.
-const OURS = [
-  "Stage fright is just excitement that forgot to breathe.",
-  "Nobody remembers the um. They remember how you ended.",
-  "Slow down. The good bit deserves a run-up.",
-  "A pause is the audience catching up with you.",
-  "Your voice has more notes than you use. Find one more today.",
-  "Say it like you mean it, then mean it a little more.",
-  "Land the last word. That’s the one they take home.",
-  "Loud isn’t confident. Clear is.",
-  "Smile on the inside. They can hear it.",
-  "One minute a day. Small reps, big room.",
-];
-const AUTHORS: Quote[] = [
-  { text: "Speak clearly, if you speak at all; carve every word before you let it fall.", by: "Oliver Wendell Holmes Sr." },
-  { text: "Speech is power: speech is to persuade, to convert, to compel.", by: "Ralph Waldo Emerson" },
-];
-
-/** One line per day, the same all day: an author's every fourth day, ours otherwise. */
-export function quoteFor(day: string): Quote {
-  const n = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
-  if (n % 4 === 3) return AUTHORS[Math.floor(n / 4) % AUTHORS.length];
-  return { text: OURS[n % OURS.length], by: null };
-}
 
 // ---------- The week ----------
 
@@ -117,6 +88,14 @@ export function focusPeriod(start: string, today: string): { from: string; day: 
 export type MeasureDay = { date: string; label: string; value: number | null | undefined };
 export type MeasureChartData = { days: MeasureDay[]; unit: string; goal: Measure["goal"]; better: Measure["better"] };
 
+/** For tries that tie on exerciseScore, which stops at 10 (and at 7.9 for a fail): the better number first. */
+function betterFirst(x: Measure, y: Measure): number {
+  if (x.better === "higher") return y.value - x.value;
+  if (x.better === "lower") return x.value - y.value;
+  const middle = (m: Measure) => ((m.goal.min ?? m.value) + (m.goal.max ?? m.value)) / 2;
+  return Math.abs(x.value - middle(x)) - Math.abs(y.value - middle(y));
+}
+
 /**
  * Stage's graph: the exercise's own number on each of the focus's 7 days, from that day's best
  * take (by exerciseScore, so "best" means closest to the goal whichever way it points). null is
@@ -130,7 +109,11 @@ export function measureDays(attempts: Attempt[], from: string, today: string): M
     if (date > today) return { date, label, value: undefined };
     const best = attempts
       .filter((a) => a.local_date === date && measureOf(a.result))
-      .sort((x, y) => (exerciseScore(y.result, y.passed) ?? 0) - (exerciseScore(x.result, x.passed) ?? 0))[0];
+      .sort(
+        (x, y) =>
+          (exerciseScore(y.result, y.passed) ?? 0) - (exerciseScore(x.result, x.passed) ?? 0) ||
+          betterFirst(measureOf(x.result)!, measureOf(y.result)!),
+      )[0];
     const m = best ? measureOf(best.result) : null;
     if (m) shape = m;
     return { date, label, value: m ? m.value : null };
@@ -141,7 +124,7 @@ export function measureDays(attempts: Attempt[], from: string, today: string): M
 
 const one = (v: number) => (Math.round(v * 10) / 10).toString();
 
-/** "up 2.4 semitones since Thu", and whether that's the right way, or null with fewer than 2 days. */
+/** "up 2.4 since Thu" (the unit is in the card's subtitle), and whether that's the right way, or null with fewer than 2 days. */
 export function measureDelta(chart: MeasureChartData): { text: string; good: boolean } | null {
   const got = chart.days.filter((d): d is MeasureDay & { value: number } => typeof d.value === "number");
   if (got.length < 2) return null;
@@ -152,7 +135,7 @@ export function measureDelta(chart: MeasureChartData): { text: string; good: boo
   const { min, max } = chart.goal;
   const gap = (v: number) => (min != null && v < min ? min - v : max != null && v > max ? v - max : 0);
   const good = chart.better === "higher" ? diff > 0 : chart.better === "lower" ? diff < 0 : gap(last.value) <= gap(first.value);
-  return { text: `${diff > 0 ? "up" : "down"} ${one(Math.abs(diff))} ${chart.unit} since ${first.label}`, good };
+  return { text: `${diff > 0 ? "up" : "down"} ${one(Math.abs(diff))} since ${first.label}`, good };
 }
 
 // ---------- Tries ----------

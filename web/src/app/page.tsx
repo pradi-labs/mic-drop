@@ -2,11 +2,13 @@ import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { StageView, type StageData } from "./StageView";
+import { KeepClosed } from "@/components/stage/KeepClosed";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
 import { addDays, type FocusWeek, localDate } from "@/lib/home/model";
-import { type Attempt, exerciseScore, focusPeriod, measureDays, quoteFor } from "@/lib/stage/model";
+import { type Attempt, exerciseScore, focusPeriod, measureDays } from "@/lib/stage/model";
 import { nextPerformanceOn } from "@/lib/stage/performed";
+import { twisterFor } from "@/lib/stage/twisters";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
 
@@ -15,7 +17,7 @@ import { TAB_DATA_LIFE } from "@/lib/tabCache";
 // it, and the next Performance opens 7 days after the last (#116).
 export default function Stage() {
   return (
-    <Suspense fallback={<main className="flex-1" />}>
+    <Suspense fallback={<KeepClosed><main className="flex-1" /></KeepClosed>}>
       <Today />
     </Suspense>
   );
@@ -36,7 +38,7 @@ async function stageData(): Promise<StageData | "onboarding"> {
   const userId = claims?.claims?.sub;
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId ?? "").maybeSingle();
   const today = localDate(profile?.timezone);
-  const data: StageData = { quote: quoteFor(today), focus: null, exercise: null, passedToday: null, nextPerformance: null };
+  const data: StageData = { twister: twisterFor(today), focus: null, exercise: null, passedToday: null, nextPerformance: null };
   if (!userId) return data;
 
   const [focusRes, triesRes, performed, offered] = await Promise.all([

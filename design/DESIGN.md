@@ -6,7 +6,7 @@
 
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
-3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise, by metric, #82) and Profile (streak, settings) have no design of their own: they follow the other screens.
+3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise, by metric plus Articulation, #82, #123) and Profile (streak, settings) have no design of their own: they follow the other screens.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and streak flame.
 
 ## Files
@@ -24,7 +24,7 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 
 | Route | Screens | Notes |
 | --- | --- | --- |
-| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
+| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Tongue twister at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
 | `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Applause → Perf-7-Bravo | One route with phases; see animation spec and the applause moment. Then the Dashboard. Perf-4b-Dim is an alternative lighting, not needed for v1 |
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
@@ -38,10 +38,10 @@ Bottom nav on all tab screens: Stage, Dashboard, Green Room, Profile (see Stage-
 
 ## Stage screen details
 
-- **Quote:** one per day. Mostly Mic Drop's own lines; sometimes a short quote from an author whose work is out of copyright, with attribution (Stage-Quote). Serif italic.
+- **Tongue twister (#122, in place of the quote):** one per day, the same all day, from a list of 40 (`lib/stage/twisters.ts`): thirty of our own and ten traditional ones. Serif italic; the long ones are set smaller. "Today's tongue twister" under it.
 - **Focus card:** "This week's focus · Day 3 of 7", metric name, "Started at 2 · now 3 / 5", coral progress bar for the week. Below a hairline: today's exercise (name, duration, one-line instruction) and the 72 px yellow mic labelled "Start" → `/exercise/[id]`. Done state: "Siren passed", result, green tick "Done today" → exercise result.
-- **Graph card:** focus metric score per day this week (Mon to Sun), future days as grey dots.
-- **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once this week's performance is done, rope turns grey and reads "Done this week" (Stage-PerfDone) and is disabled until Monday.
+- **Graph card (#116):** the exercise's own number (Siren's semitones, Pace lock's words a minute) on each of the focus's 7 days, counted from the Performance that picked it: each day's best try, against the goal. Not the 0 to 10 score. Future days as grey dots. "up 2.4 since Thu" on the right.
+- **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once a Performance is done, the rope turns grey, reads "Next on Thu" (Stage-PerfDone) and is disabled until that day, 7 days after the Performance (#116).
 - **No curtains on the Stage screen.** Curtains appear only when the Performance starts.
 
 ## Performance animation spec
@@ -60,6 +60,9 @@ Reference: the clickable prototype on the design canvas, and frames Perf-1 to Pe
 - **the stage at your feet:** dark boards from the stage's edge (240 px above the bottom), the edge lit gold with a glow, and a warm pool where you stand. While live, your level runs along the edge as a gold line
 - **your mic, right in front of you, seen from behind:** a dark grille with a warm rim of light and a gold band, the stand going down out of the frame behind the record button
 - **full-length drapes on both sides, and no floor:** closed, while opening and tied back, they run from the top to the bottom of the screen. The wooden floor is gone from Stage and the Performance, closing curtains included
+- **smooth start (#119):** Stage's closing and reopening are CSS on `transform` and `opacity` only, and the panels wait off screen, so loading the Performance can't stall them. The rope goes on down from where you let go. The curtains cover the tab bar too
+- **title card (#119):** eases in over 350 ms once the curtains meet, holds, and fades in 150 ms as they open; "Curtains up." fades in after it. Closed for 1100 ms in all
+- **loading (#119):** between Stage and the Performance, either way, whatever is loading shows closed curtains (`KeepClosed`), never the logo screen or a blank page
 - **the valance:** a flat 46 px velvet band with a gold line (`--gold-line`), on Stage's closing too
 - **the controls on dark glass** (white at 10%, a white border at 18%, a 16 px blur): close, the timer pill (a red dot while live), the prompt card (one line while live), and "Tap to go live" under the record button
 - **or a video (#93):** before going live, "Or upload a video" sits under "Tap to go live", in light text. A video's sound (up to 5 minutes, 400 MB) becomes the set and goes straight to the bow: the applause and "Bravo." if it's 30 s or more, the short-set note if not. It counts as the week's Performance. "Mic's switched off" offers it too
@@ -102,7 +105,7 @@ Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set
 ## Dashboard details
 
 - Cards in this order: **Strongest** (green eyebrow, star), **Weakest** (coral border, "Weakest · this week's focus", button "Practise in the Green Room"), **The rest, low to high** (one compact card each; Tonality keeps the violet Judgement badge), **Overall** (bar per week with that week's performance score under it).
-- Every metric card: weekly-average line chart for the last 4 weeks, y-axis auto-scaled to the card's own range with a small "Score x to y" label, latest point filled, "up 0.9 in 4 weeks" delta, one serif line on Strongest and Weakest.
+- Every metric card: weekly-average line chart for the last 4 weeks, y-axis always 0 to 10 with a label at 0, 2, 4, 6, 8 and 10 (#118), no "Measured" tag, latest point filled, "up 0.9 in 4 weeks" delta, one serif line on Strongest and Weakest.
 - Tap a point: dark tooltip "30 Nov · 3.6" (Dash-Tapped). First week: one dot per card plus an info banner (Dash-Early).
 
 ### Built around the latest Performance (#96)
@@ -111,7 +114,7 @@ Once there is a Performance in the last 4 weeks, the Dashboard is built around t
 
 - **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first).
 - **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · next week's focus" when that Performance picked it as next week's focus, "Weakest · this week's focus" when it's this week's, else "Weakest". It keeps "Practise in the Green Room".
-- **Each card's graph:** one point per Performance (newest per week), the latest one filled. "Score x to y" and "each performance" sit above it from the second Performance on, and the change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
+- **Each card's graph:** one point per Performance (newest per week), the latest one filled. No caption above it (#118). The change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
 - **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.
 - **After the first Performance:** an info banner, "Your first performance is in. Next week's shows how far you've come.", one dot per card, and the Strongest and Weakest lines.
 - Previews: `/home-preview/dashboard?state=perf1`, `?state=perf3` and `?state=tie`.
@@ -127,7 +130,7 @@ Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgem
 3. The exercise gives a pass/fail result screen, not a Scorecard. The Performance gives the full Scorecard. *(Assumption: not yet confirmed.)*
 4. Performance: once every 7 days, counted from the last one (#116), 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Until the next one opens, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. An unsent set that's sent again goes as practice if it was recorded more than 7 days ago, or if a set was taken in the last 7 days. Its weakest metric is the focus from that day, for 7 days; Stage's graph shows the exercise's own number (Siren's semitones), not the Dashboard score. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
 5. Streak shows only on Profile.
-6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other.
+6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other. Its last group, **Articulation**, isn't a scored metric: it holds the tongue twister (#123), the day's twister from Stage said three times. It never shows on the Dashboard or becomes the focus.
 
 ## Accessibility
 

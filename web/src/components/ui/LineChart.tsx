@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { SCORE_MAX } from "@/lib/scorecard/model";
 
-// Line charts (design v2). WeeklyChart: a metric's weekly average over the last weeks, scaled
-// to its own range (Dash-Full), with a tap-a-point tooltip (Dash-Tapped). DayChart: the focus
-// metric day by day on the full 0 to 10 scale, future days as grey dots. MeasureChart: Stage's
-// graph (#116), the exercise's own number on each day of the focus, against its goal.
+// Line charts (design v2). WeeklyChart: a metric's score by week or Performance, on the full
+// 0 to 10 scale (#118), with a tap-a-point tooltip (Dash-Tapped). DayChart: the focus metric day
+// by day on the same scale, future days as grey dots. MeasureChart: Stage's graph (#116), the
+// exercise's own number on each day of the focus, against its goal.
 
 export type Tone = "ink" | "coral" | "violet";
 const STROKE: Record<Tone, string> = { ink: "var(--color-ink)", coral: "var(--color-coral)", violet: "var(--color-violet)" };
@@ -17,45 +17,31 @@ const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
 
 const W = 318;
 const TOP = 16;
-// Full cards (Strongest, Weakest) are 86 tall; the rest are compact, 64 (Dash-Full).
-const SIZES = { full: { H: 86, BOTTOM: 78 }, compact: { H: 64, BOTTOM: 56 } };
+// Room for a label at 0, 2, 4, 6, 8 and 10 on both sizes (#118). The rest's cards are compact.
+const SIZES = { full: { H: 128, BOTTOM: 120 }, compact: { H: 96, BOTTOM: 88 } };
+const WTOP = 8;
 const X0 = 8;
 const X1 = 310;
-// The card's own range, a little wider than its points (design: 0.6 below, 0.4 above, out of 5).
-const PAD_BELOW = 0.12 * SCORE_MAX;
-const PAD_ABOVE = 0.08 * SCORE_MAX;
+const TICKS = [0, 2, 4, 6, 8, 10];
 
 export type WeekPoint = { label: string; value: number };
-
-/** The y range a card shows for these values: "Score 2.6 to 4.5". */
-export function chartRange(values: number[]): [number, number] {
-  const lo = Math.max(0, Math.min(...values) - PAD_BELOW);
-  const hi = Math.min(SCORE_MAX, Math.max(...values) + PAD_ABOVE);
-  return [Math.round(lo * 10) / 10, Math.round(hi * 10) / 10];
-}
 
 export function WeeklyChart({
   points,
   tone = "ink",
   label,
-  showRange = true,
   compact = false,
-  caption = "weekly average",
 }: {
   points: WeekPoint[]; // oldest first
   tone?: Tone;
   label: string; // the chart's summary for screen readers
-  showRange?: boolean;
   compact?: boolean;
-  caption?: string; // what a point is: "weekly average", "each performance" (#96)
 }) {
   const { H, BOTTOM } = SIZES[compact ? "compact" : "full"];
   const [tapped, setTapped] = useState<number | null>(null);
   if (points.length === 0) return null;
-  const [lo, hi] = chartRange(points.map((p) => p.value));
-  const span = hi - lo || 1;
   const x = (i: number) => (points.length === 1 ? (X0 + X1) / 2 : X0 + ((X1 - X0) * i) / (points.length - 1));
-  const y = (v: number) => TOP + ((hi - v) / span) * (BOTTOM - TOP);
+  const y = (v: number) => WTOP + ((SCORE_MAX - v) / SCORE_MAX) * (BOTTOM - WTOP);
   const xy = points.map((p, i) => [x(i), y(p.value)] as const);
   const line = xy.map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`).join(" ");
   const area = `${line} L${xy.at(-1)![0].toFixed(1)} ${BOTTOM} L${xy[0][0].toFixed(1)} ${BOTTOM} Z`;
@@ -63,21 +49,23 @@ export function WeeklyChart({
   const stroke = STROKE[tone];
 
   return (
-    <div className="flex flex-col">
-      {showRange && (
-        <div className="tabular flex justify-between pt-3 text-[10.5px] leading-none text-ink-2">
-          <span>
-            Score {lo.toFixed(1)} to {hi.toFixed(1)}
-          </span>
-          <span>{caption}</span>
-        </div>
-      )}
+    <div className="relative flex flex-col pt-1.5 pl-5">
+      {/* The scale. HTML, so the numbers don't stretch with the chart. */}
+      {TICKS.map((v) => (
+        <span
+          key={v}
+          aria-hidden="true"
+          className="tabular absolute left-0 w-3.5 -translate-y-1/2 text-right text-[10px] leading-none text-ink-2"
+          style={{ top: 12 + y(v) }}
+        >
+          {v}
+        </span>
+      ))}
       <div className="relative pt-1.5">
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label} className="mb-1">
-          {[0, 1, 2, 3, 4].map((k) => {
-            const gy = BOTTOM - ((BOTTOM - TOP) * k) / 4;
-            return <line key={k} x1="0" y1={gy} x2={W} y2={gy} stroke="var(--color-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />;
-          })}
+          {TICKS.map((v) => (
+            <line key={v} x1="0" y1={y(v)} x2={W} y2={y(v)} stroke="var(--color-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          ))}
           {points.length > 1 && (
             <>
               <path d={area} fill={stroke} opacity="0.08" />

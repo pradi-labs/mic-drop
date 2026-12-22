@@ -1,11 +1,15 @@
 // The exercise screen (#43, plan 1.5 and 2.2): what it needs from the `exercises` row, and how
 // it reads the check that /analyze returns for a `kind = 'exercise'` take (#40, #45).
 
-import type { Metric } from "@/lib/scorecard/model";
+import { LABEL, type Metric } from "@/lib/scorecard/model";
+
+/** What an exercise practises: a scored metric, or Articulation (#123), which has exercises but no score. */
+export type Group = Metric | "articulation";
+export const GROUP_LABEL: Record<Group, string> = { ...LABEL, articulation: "Articulation" };
 
 export type ExerciseRow = {
   id: string;
-  metric: Metric;
+  metric: Group;
   title: string;
   instruction: string;
   steps: string[];
@@ -55,7 +59,8 @@ export function cue(ex: ExerciseRow, promptText: string | null): string {
 // ---------- Design v2: the result's big number ----------
 
 /** "11.4" "semitones of range" "Goal 10 or more": what the pass and fail screens show. */
-export type Figure = { number: string; unit: string; goal: string };
+/** `tip`: one line on what to work on, when the check has one. */
+export type Figure = { number: string; unit: string; goal: string; tip?: string };
 
 const one = (v: number) => (Math.round(v * 10) / 10).toString();
 
@@ -63,6 +68,13 @@ const one = (v: number) => (Math.round(v * 10) / 10).toString();
 export function figureOf(result: Record<string, unknown> | null | undefined): Figure | null {
   if (!result) return null;
   const n = (k: string) => (typeof result[k] === "number" ? (result[k] as number) : null);
+  if (n("clear_pct") != null)
+    return {
+      number: `${n("clear_pct")}%`,
+      unit: "of the words clear",
+      goal: `Goal ${n("min_clear_pct")}% at ${n("min_pace_wpm")}+ words a minute`,
+      tip: typeof result.tip === "string" ? result.tip : undefined,
+    };
   if (n("range_st") != null)
     return { number: one(n("range_st")!), unit: "semitones of range", goal: `Goal ${one(n("min_semitones") ?? 10)} or more` };
   if (n("fillers_per_min") != null) {

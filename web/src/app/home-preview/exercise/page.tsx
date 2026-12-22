@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
 import { StreakMoment } from "@/components/StreakMoment";
+import { TWISTERS } from "@/lib/stage/twisters";
 import { ResultPreview } from "./ResultPreview";
 
 // Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
-// /home-preview/exercise?ex=r1|p1|m1&state=intro (default; tap to record for real) | steps (the intro
+// /home-preview/exercise?ex=r1|p1|m1|a1&state=intro (default; tap to record for real) | steps (the intro
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
 // | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
@@ -54,6 +55,21 @@ const ROWS: Record<string, ExerciseRow> = {
     goal: "Goal: 10 or more semitones of range.",
     check_type: "pitch_range",
   },
+  a1: {
+    id: "A1-tongue-twister",
+    metric: "articulation",
+    title: "Tongue twister",
+    instruction: "Say today's twister three times, clearly and at a good pace.",
+    steps: [
+      "Read the twister slowly once, in your head or out loud.",
+      "Tap to start, then say it three times in a row.",
+      "Keep every word clear. Pick up the pace only as fast as you stay clean.",
+    ],
+    duration_s: 60,
+    script: null,
+    goal: "Goal: 85% clear, at 110+ words a minute.",
+    check_type: "tongue_twister",
+  },
 };
 
 export default function Preview(props: PageProps<"/home-preview/exercise">) {
@@ -71,7 +87,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const state = String(q.state ?? "intro");
   if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
   if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
-  const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : null;
+  const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : exercise.id === "A1-tongue-twister" ? { id: "", text: TWISTERS[Number(q.twister ?? 0) % TWISTERS.length], label: "Today’s twister" } : null;
   if (state === "steps")
     return (
       <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
