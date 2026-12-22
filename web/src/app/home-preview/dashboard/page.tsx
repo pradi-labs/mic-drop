@@ -92,8 +92,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
           today: TODAY,
           tz: TZ,
           joinedDay: DAYS[4 - perf],
-          focusMetric: "melody",
-          nextFocusMetric: state === "tie" ? "pause" : "melody", // this week's Performance picked it again
+          focusMetric: state === "tie" ? "pause" : "melody", // the latest Performance's pick (#116)
           takes: takes(perf, "performance", state === "tie" ? TIE_SCORES : WEEK_SCORES),
           exercises: SIRENS,
           tonalityDetail: { reasons: [{ quote: "Claims end on a rise", why: "Your voice went up at the end of a statement." }] },

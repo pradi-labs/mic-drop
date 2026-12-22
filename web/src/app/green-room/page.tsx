@@ -36,7 +36,7 @@ async function Exercises() {
     .from("focus_weeks")
     .select("metric")
     .eq("user_id", userId)
-    // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+    // The focus now: a Performance's starts the day it's taken (#116).
     .lte("start_date", localDate(profile?.timezone))
     .order("start_date", { ascending: false })
     .order("created_at", { ascending: false })
