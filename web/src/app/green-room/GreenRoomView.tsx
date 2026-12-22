@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Eyebrow } from "@/components/ui/Badge";
-import { durationText } from "@/lib/exercise/model";
+import { GROUP_LABEL, durationText } from "@/lib/exercise/model";
 import type { RoomExercise, RoomSection } from "@/lib/greenroom/lineup";
-import { LABEL } from "@/lib/scorecard/model";
 import { ScrollToHash } from "./ScrollToHash";
 import { TryAgain } from "./TryAgain";
 
-// Green Room (#82): every exercise, by metric, for extra practice. This week's focus comes first;
+// Green Room (#82): every exercise, by metric plus Articulation, for extra practice. This week's focus comes first;
 // today's exercise for it still lives on Stage. Each section has the metric as its id, so the
 // Dashboard can link straight to one (/green-room#pause).
 export function GreenRoomView({ sections }: { sections: RoomSection[] }) {
@@ -42,7 +41,7 @@ function Section({ section }: { section: RoomSection }) {
       <div className="flex flex-col gap-1.5 pb-1">
         {focus && <Eyebrow tone="coral">This week&rsquo;s focus</Eyebrow>}
         <h2 id={`${metric}-title`} className="font-display text-xl font-medium leading-[1.1]">
-          {LABEL[metric]}
+          {GROUP_LABEL[metric]}
         </h2>
       </div>
       {open.length > 0 && (

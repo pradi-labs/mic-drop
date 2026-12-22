@@ -12,6 +12,8 @@ streak only counts passed days, and the screen asks for another try instead of s
 import math
 from collections.abc import Callable
 
+from app.twister import compare
+
 
 def _n(x: float) -> str:
     """1.0 -> "1", 1.5 -> "1.5"."""
@@ -114,6 +116,32 @@ def falling_endings(params: dict, m: dict, baseline: dict | None = None) -> dict
     }  # fmt: skip
 
 
+def tongue_twister(params: dict, m: dict, baseline: dict | None = None) -> dict:
+    """A1 tongue twister: min_share of the words right over `times` goes, at min_pace_wpm or more."""
+    times, goal, pace_goal = params["times"], params["min_share"], params["min_pace_wpm"]
+    said = compare(m.get("heard") or "", times)
+    pace = m.get("wpm")
+    if said is None or not pace:
+        return _unmeasured("No tongue twister heard. Try again a little closer to the mic.")
+    clear = math.floor(said["share"] * 100)  # 84.9 isn't 85
+    passed = clear >= goal * 100 and pace >= pace_goal
+    if said["heard"] < said["words"] * 0.75:
+        tip = f"Say it {times} times in a row."
+    elif clear < goal * 100:
+        tip = f"Tripped on: {', '.join(said['missed'][:3])}. Slow down for those."
+    elif pace < pace_goal:
+        tip = f"Clear, but slow: {pace} words a minute. Try it a little faster."
+    else:
+        tip = f"At {pace} words a minute."
+    return {
+        "passed": passed,
+        "result": {"clear_pct": clear, "min_clear_pct": round(goal * 100), "right": said["right"],
+                   "words": said["words"], "pace_wpm": pace, "min_pace_wpm": pace_goal,
+                   "missed": said["missed"][:3], "twister": said["twister"], "tip": tip,
+                   "summary": f"{clear}% of the words clear. {tip}"},
+    }  # fmt: skip
+
+
 Check = Callable[[dict, dict, dict | None], dict]
 CHECKS: dict[str, Check] = {
     "wpm_band": wpm_band,
@@ -121,6 +149,7 @@ CHECKS: dict[str, Check] = {
     "pitch_range": pitch_range,
     "end_drop": end_drop,
     "falling_endings": falling_endings,
+    "tongue_twister": tongue_twister,
 }
 # Checks that need no words: the take isn't sent for a transcript (M1 is hummed on "ng").
 NO_WORDS = {"pitch_range"}

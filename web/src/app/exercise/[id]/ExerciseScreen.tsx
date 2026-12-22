@@ -11,13 +11,13 @@ import { Failed } from "@/app/record/submit";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
 import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
 import { saveOnDevice, deleteRecording, getDevice, saveRecording } from "@/lib/device/store";
-import { type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
+import { GROUP_LABEL, type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
-import { LABEL } from "@/lib/scorecard/model";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 
-export type Prompt = { id: string; text: string };
+/** `label` is the card's heading when it isn't a question to answer ("Today's twister"). */
+export type Prompt = { id: string; text: string; label?: string };
 
 /** Where today stands: takes already used of this exercise, and the streak before today. */
 export type Today = { triesUsed: number; streak: number; doneToday: boolean };
@@ -99,7 +99,7 @@ function Screen({ exercise, children, busy }: { exercise: ExerciseRow; children:
       <header className="-mx-2.5 flex items-center justify-between gap-2">
         <BackLink />
         <span className="rounded-full border border-coral px-[9px] py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">
-          {LABEL[exercise.metric]}
+          {GROUP_LABEL[exercise.metric]}
         </span>
       </header>
       {children}
@@ -145,7 +145,7 @@ export function Intro({ exercise, prompt }: { exercise: ExerciseRow; prompt: Pro
       </ol>
       {prompt && (
         <div className="mt-5 rounded-[14px] border border-line bg-card px-4 py-3.5">
-          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Your prompt</p>
+          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">{prompt.label ?? "Your prompt"}</p>
           <p className="mt-2 font-display text-lg font-medium leading-[1.3]">{prompt.text}</p>
         </div>
       )}
@@ -381,9 +381,10 @@ export function Result({
             <span className="tabular font-display text-[56px] font-medium leading-none tracking-[-0.02em]">{figure.number}</span>
             <span className="text-[15px] leading-[1.3] text-ink-2">{figure.unit}</span>
           </p>
-          <p className="tabular flex items-center gap-1 text-sm leading-none text-ink-2">
+          <p className="tabular flex flex-wrap items-center gap-1 text-sm leading-[1.3] text-ink-2">
             {figure.goal} · <Measured />
           </p>
+          {figure.tip && <p className="pt-2 text-[15px] leading-[1.4]">{figure.tip}</p>}
         </div>
       ) : (
         summary && <p className="pt-7 font-display text-xl font-medium leading-[1.3]">{summary}</p>

@@ -6,7 +6,7 @@
 
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
-3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise, by metric, #82) and Profile (streak, settings) have no design of their own: they follow the other screens.
+3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise, by metric plus Articulation, #82, #123) and Profile (streak, settings) have no design of their own: they follow the other screens.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and streak flame.
 
 ## Files
@@ -130,7 +130,7 @@ Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgem
 3. The exercise gives a pass/fail result screen, not a Scorecard. The Performance gives the full Scorecard. *(Assumption: not yet confirmed.)*
 4. Performance: once a week, 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Once this week's is scored or being scored, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. An unsent set that's sent again goes as practice if it was recorded before this week, or if this week's set is already done. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
 5. Streak shows only on Profile.
-6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other.
+6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other. Its last group, **Articulation**, isn't a scored metric: it holds the tongue twister (#123), the day's twister from Stage said three times. It never shows on the Dashboard or becomes the focus.
 
 ## Accessibility
 
