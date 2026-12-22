@@ -46,7 +46,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
       <div
         aria-hidden="true"
         data-curtains={mode}
-        className={`fixed inset-y-0 left-1/2 z-20 w-full max-w-[480px] -translate-x-1/2 overflow-hidden ${mode === "idle" ? "pointer-events-none" : "pointer-events-auto"}`}
+        className={`fixed inset-0 z-20 mx-auto max-w-[480px] overflow-hidden ${mode === "idle" ? "pointer-events-none" : "pointer-events-auto"}`}
         style={{ "--closing": `${CLOSING_MS}ms` } as CSSProperties}
         onAnimationEnd={(e) => {
           // Everything ends together; the left panel speaks for all of it.
