@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.audio import wav_duration
-from app.exercises import NO_WORDS
+from app.exercises import NO_WORDS, REPEATS
 from app.metrics.melody import MIN_VOICED_S, melody, pitch_track
 from app.metrics.pause import pause
 from app.metrics.rate import rate
@@ -23,6 +23,7 @@ from app.metrics.tonality import features as sentence_features
 from app.metrics.tonality import tonality
 from app.metrics.volume import loudness, volume
 from app.metrics.words import word_choice
+from app.repeats import hear_all, pace
 from app.transcribe import NON_WORD, Transcript, transcribe
 
 ANALYZER_VERSION = "0.8.0"
@@ -171,7 +172,11 @@ def analyze_exercise(wav: Path, check_type: str, transcriber=transcribe) -> dict
             silences_future.result(),
         )
 
+    if check_type in REPEATS:
+        t = timed("repeats", hear_all, wav, t, quiet, transcriber)
     measures = exercise_measures(t, track, measured, quiet, wav)
+    if check_type in REPEATS:
+        measures["wpm"] = pace(t)
     return {
         "analyzer_version": ANALYZER_VERSION,
         "duration_s": round(wav_duration(wav), 2),
