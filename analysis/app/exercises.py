@@ -153,6 +153,8 @@ CHECKS: dict[str, Check] = {
 }
 # Checks that need no words: the take isn't sent for a transcript (M1 is hummed on "ng").
 NO_WORDS = {"pitch_range"}
+# Checks where one line is said several times: Whisper stops after the first (app.repeats).
+REPEATS = {"tongue_twister"}
 # Checks that compare with the focus week's baseline take.
 NEEDS_BASELINE = {"filler_rate": "pause"}
 
