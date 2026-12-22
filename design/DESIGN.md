@@ -112,7 +112,7 @@ Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set
 
 Once there is a Performance in the last 4 weeks, the Dashboard is built around the latest one. Before that, it stays as above (weekly averages).
 
-- **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first). A metric that Performance couldn't score reads "Not scored" instead, never an older score, keeps its graph, and comes last in the rest.
+- **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first). A metric that Performance couldn't score reads "Not scored" instead, never an older score, keeps its graph (no filled dot), and comes last in the rest.
 - **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · this week's focus" when it's the focus, which the Performance picks from the day it's taken (#116), else "Weakest". It keeps "Practise in the Green Room".
 - **Each card's graph:** one point per Performance (newest per week), the latest one filled. No caption above it (#118). The change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
 - **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.

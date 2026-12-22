@@ -63,7 +63,7 @@ export function dashboardData(input: {
       weeksWithData,
       weekNumber(input.joinedDay, today),
       inWindow.length + exInWindow.length,
-      inWindow.filter((t) => t.kind !== "baseline").length,
+      inWindow.filter((t) => t.kind === "performance").length,
     ),
     early: !byPerf && weeksWithData < 2,
     ordered,
