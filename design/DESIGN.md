@@ -60,6 +60,9 @@ Reference: the clickable prototype on the design canvas, and frames Perf-1 to Pe
 - **the stage at your feet:** dark boards from the stage's edge (240 px above the bottom), the edge lit gold with a glow, and a warm pool where you stand. While live, your level runs along the edge as a gold line
 - **your mic, right in front of you, seen from behind:** a dark grille with a warm rim of light and a gold band, the stand going down out of the frame behind the record button
 - **full-length drapes on both sides, and no floor:** closed, while opening and tied back, they run from the top to the bottom of the screen. The wooden floor is gone from Stage and the Performance, closing curtains included
+- **smooth start (#119):** Stage's closing and reopening are CSS on `transform` and `opacity` only, and the panels wait off screen, so loading the Performance can't stall them. The rope goes on down from where you let go. The curtains cover the tab bar too
+- **title card (#119):** eases in over 350 ms once the curtains meet, holds, and fades in 150 ms as they open; "Curtains up." fades in after it. Closed for 1100 ms in all
+- **loading (#119):** between Stage and the Performance, either way, whatever is loading shows closed curtains (`KeepClosed`), never the logo screen or a blank page
 - **the valance:** a flat 46 px velvet band with a gold line (`--gold-line`), on Stage's closing too
 - **the controls on dark glass** (white at 10%, a white border at 18%, a 16 px blur): close, the timer pill (a red dot while live), the prompt card (one line while live), and "Tap to go live" under the record button
 - **or a video (#93):** before going live, "Or upload a video" sits under "Tap to go live", in light text. A video's sound (up to 5 minutes, 400 MB) becomes the set and goes straight to the bow: the applause and "Bravo." if it's 30 s or more, the short-set note if not. It counts as the week's Performance. "Mic's switched off" offers it too
@@ -102,7 +105,7 @@ Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set
 ## Dashboard details
 
 - Cards in this order: **Strongest** (green eyebrow, star), **Weakest** (coral border, "Weakest · this week's focus", button "Practise in the Green Room"), **The rest, low to high** (one compact card each; Tonality keeps the violet Judgement badge), **Overall** (bar per week with that week's performance score under it).
-- Every metric card: weekly-average line chart for the last 4 weeks, y-axis auto-scaled to the card's own range with a small "Score x to y" label, latest point filled, "up 0.9 in 4 weeks" delta, one serif line on Strongest and Weakest.
+- Every metric card: weekly-average line chart for the last 4 weeks, y-axis always 0 to 10 with a label at 0, 2, 4, 6, 8 and 10 (#118), no "Measured" tag, latest point filled, "up 0.9 in 4 weeks" delta, one serif line on Strongest and Weakest.
 - Tap a point: dark tooltip "30 Nov · 3.6" (Dash-Tapped). First week: one dot per card plus an info banner (Dash-Early).
 
 ### Built around the latest Performance (#96)
@@ -111,7 +114,7 @@ Once there is a Performance in the last 4 weeks, the Dashboard is built around t
 
 - **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first).
 - **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · next week's focus" when that Performance picked it as next week's focus, "Weakest · this week's focus" when it's this week's, else "Weakest". It keeps "Practise in the Green Room".
-- **Each card's graph:** one point per Performance (newest per week), the latest one filled. "Score x to y" and "each performance" sit above it from the second Performance on, and the change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
+- **Each card's graph:** one point per Performance (newest per week), the latest one filled. No caption above it (#118). The change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
 - **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.
 - **After the first Performance:** an info banner, "Your first performance is in. Next week's shows how far you've come.", one dot per card, and the Strongest and Weakest lines.
 - Previews: `/home-preview/dashboard?state=perf1`, `?state=perf3` and `?state=tie`.

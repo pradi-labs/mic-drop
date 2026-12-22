@@ -1,15 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useState } from "react";
 import { ClosedCurtains, Valance } from "./Scene";
 import { RopeLever } from "./RopeLever";
-import { CURTAIN_KEY } from "@/lib/stage/curtainHandoff";
-import { CLOSING_MS, easeInOut, useProgress } from "@/lib/stage/motion";
+import { CURTAIN_KEY, ropePulled, ropeReset } from "@/lib/stage/curtainHandoff";
+import { CLOSING_MS } from "@/lib/stage/motion";
 
 // Stage's half of the Performance sequence. Pulling the rope plays the closing (Perf-1): the rope
 // stretches, curtains slide in from the sides to meet, the valance drops, Stage fades. Then the
 // Performance opens on closed curtains. Back from it, the same plays in reverse.
+// The motion is CSS (globals.css, "Stage's curtains") on transform and opacity only, and the
+// curtains wait off screen, already drawn: the Performance starts loading on the same pull, and a
+// frame-by-frame animation here froze and then jumped while it did (#119).
 export function PerformanceRope({ done, href = "/performance" }: { done: boolean; href?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "closing" | "reopening">("idle");
@@ -20,6 +23,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
   // replay and send you straight back to the Performance (#94).
   useLayoutEffect(() => {
     let back = false;
+    ropeReset();
     try {
       back = !!sessionStorage.getItem(CURTAIN_KEY);
       sessionStorage.removeItem(CURTAIN_KEY);
@@ -28,29 +32,38 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
     setMode(back ? "reopening" : "idle");
   }, []);
 
-  const t = useProgress(mode === "idle" ? null : mode, CLOSING_MS, () => {
-    if (mode === "closing") router.push(href);
-    else setMode("idle");
-  });
-  const shut = mode === "closing" ? easeInOut(t) : mode === "reopening" ? 1 - easeInOut(t) : 0;
-
   return (
     <>
       <RopeLever
         done={done}
-        stretch={mode === "closing" ? shut : 0}
+        closing={mode === "closing"}
+        returning={mode === "reopening"}
         onPull={() => {
           router.prefetch(href);
+          ropePulled();
           setMode("closing");
         }}
       />
-      {shut > 0 && (
-        <div aria-hidden="true" className="pointer-events-auto absolute inset-0 z-20">
-          <div className="absolute inset-0" style={{ opacity: shut, background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
-          <ClosedCurtains share={shut} />
-          <Valance open={false} drop={shut} />
+      {/* Fixed to the whole screen, over the tab bar too: the Performance has no bar, so one left
+          showing would vanish as it opens. As wide as the app's column (layout.tsx). */}
+      <div
+        aria-hidden="true"
+        data-curtains={mode}
+        className={`fixed inset-0 z-20 mx-auto max-w-[480px] overflow-hidden ${mode === "idle" ? "pointer-events-none" : "pointer-events-auto"}`}
+        style={{ "--closing": `${CLOSING_MS}ms` } as CSSProperties}
+        onAnimationEnd={(e) => {
+          // Everything ends together; the left panel speaks for all of it.
+          if ((e.target as HTMLElement).dataset.panel !== "left") return;
+          if (mode === "closing") router.push(href);
+          else setMode("idle");
+        }}
+      >
+        <div data-wall className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
+        <ClosedCurtains />
+        <div data-valance className="absolute inset-x-0 top-0 z-[6]">
+          <Valance />
         </div>
-      )}
+      </div>
     </>
   );
 }

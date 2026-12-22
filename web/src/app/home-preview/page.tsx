@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
+import { KeepClosed } from "@/components/stage/KeepClosed";
 import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
 import { TWISTERS } from "@/lib/stage/twisters";
@@ -12,7 +13,7 @@ export default function Preview(props: PageProps<"/">) {
   if (previewsOff()) notFound();
   return (
     <>
-      <Suspense fallback={<main className="flex-1" />}>
+      <Suspense fallback={<KeepClosed><main className="flex-1" /></KeepClosed>}>
         <WithState searchParams={props.searchParams} />
       </Suspense>
       <TabBarView current="/" />
@@ -48,5 +49,5 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 10 or more" } } : null,
     performanceDone: state === "perfdone",
   };
-  return <StageView data={data} />;
+  return <StageView data={data} ropeHref="/home-preview/performance" />;
 }
