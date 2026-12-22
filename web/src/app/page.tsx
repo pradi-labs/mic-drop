@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { StageView, type StageData } from "./StageView";
+import { KeepClosed } from "@/components/stage/KeepClosed";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
 import { type FocusWeek, localDate } from "@/lib/home/model";
@@ -14,7 +15,7 @@ import { TAB_DATA_LIFE } from "@/lib/tabCache";
 // by day, and the rope for the weekly Performance. Weeks run Monday to Sunday.
 export default function Stage() {
   return (
-    <Suspense fallback={<main className="flex-1" />}>
+    <Suspense fallback={<KeepClosed><main className="flex-1" /></KeepClosed>}>
       <Today />
     </Suspense>
   );

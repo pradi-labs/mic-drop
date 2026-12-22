@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, useLayoutEffect, useState } from "react";
 import { ClosedCurtains, Valance } from "./Scene";
 import { RopeLever } from "./RopeLever";
-import { CURTAIN_KEY } from "@/lib/stage/curtainHandoff";
+import { CURTAIN_KEY, ropePulled, ropeReset } from "@/lib/stage/curtainHandoff";
 import { CLOSING_MS } from "@/lib/stage/motion";
 
 // Stage's half of the Performance sequence. Pulling the rope plays the closing (Perf-1): the rope
@@ -23,6 +23,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
   // replay and send you straight back to the Performance (#94).
   useLayoutEffect(() => {
     let back = false;
+    ropeReset();
     try {
       back = !!sessionStorage.getItem(CURTAIN_KEY);
       sessionStorage.removeItem(CURTAIN_KEY);
@@ -38,6 +39,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
         closing={mode === "closing"}
         onPull={() => {
           router.prefetch(href);
+          ropePulled();
           setMode("closing");
         }}
       />

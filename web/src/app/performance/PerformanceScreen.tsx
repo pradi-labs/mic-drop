@@ -51,7 +51,20 @@ export type PerfPreview = {
   scoring?: { done: number; scored: boolean; overall: number | null };
 };
 
-export function PerformanceScreen({ name, week, prompts, preview }: { name: string; week: number; prompts: Prompt[]; preview?: PerfPreview }) {
+// `homeHref`: where leaving goes; the dev preview has its own Stage, which needs no sign-in.
+export function PerformanceScreen({
+  name,
+  week,
+  prompts,
+  preview,
+  homeHref = "/",
+}: {
+  name: string;
+  week: number;
+  prompts: Prompt[];
+  preview?: PerfPreview;
+  homeHref?: string;
+}) {
   const router = useRouter();
   const realRec = useRecorder();
   const rec = preview ? previewRecorder(realRec, preview) : realRec;
@@ -90,7 +103,7 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
       sessionStorage.setItem(CURTAIN_KEY, "1");
     } catch {}
     setPhase("left");
-    router.push("/");
+    router.push(homeHref);
   });
 
   function leave() {

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
+import { KeepClosed } from "@/components/stage/KeepClosed";
 import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
 import { quoteFor } from "@/lib/stage/model";
@@ -11,7 +12,7 @@ export default function Preview(props: PageProps<"/">) {
   if (previewsOff()) notFound();
   return (
     <>
-      <Suspense fallback={<main className="flex-1" />}>
+      <Suspense fallback={<KeepClosed><main className="flex-1" /></KeepClosed>}>
         <WithState searchParams={props.searchParams} />
       </Suspense>
       <TabBarView current="/" />
