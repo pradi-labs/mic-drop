@@ -22,7 +22,7 @@ export type Week = { monday: string; label: string };
 export type MetricCard = {
   metric: Metric;
   points: { label: string; value: number }[]; // weeks with data, oldest first
-  current: number | null; // the newest week's average
+  current: number | null; // the newest week's average; by Performance, null when the latest couldn't score it
   currentIsThisWeek: boolean;
   change: number | null; // newest minus oldest weekly average (by Performance: latest minus the one before)
   latestValue: number | null; // the newest take's measured value
@@ -98,7 +98,7 @@ export type Ordered = {
   strongest: MetricCard | null;
   focus: MetricCard | null;
   focusIsWeakest: boolean;
-  rest: MetricCard[]; // low to high
+  rest: MetricCard[]; // low to high, then any the latest Performance couldn't score
 };
 
 /**
@@ -154,7 +154,10 @@ function sinceLabel(prevDay: string, day: string): string {
   return addDays(monday(day), -7) === monday(prevDay) ? "last week" : shortDate(prevDay);
 }
 
-/** Each metric from the Performances: one point each, the latest as the headline. */
+/**
+ * Each metric from the Performances: one point each, the latest as the headline. A metric the
+ * latest one couldn't score has no headline: an older score there would read as the new one.
+ */
 export function performanceCards(perfs: (ScoredTake & { day: string })[]): MetricCard[] {
   const latest = perfs.at(-1);
   return METRICS.map((metric) => {
@@ -162,7 +165,8 @@ export function performanceCards(perfs: (ScoredTake & { day: string })[]): Metri
       const v = p.scores.find((s) => s.metric === metric)?.score;
       return v == null ? [] : [{ label: shortDate(p.day), value: round1(v), day: p.day }];
     });
-    const last = points.at(-1);
+    const scored = latest?.scores.find((s) => s.metric === metric)?.score != null;
+    const last = scored ? points.at(-1) : undefined;
     const prev = points.at(-2);
     return {
       metric,
@@ -179,7 +183,8 @@ export function performanceCards(perfs: (ScoredTake & { day: string })[]): Metri
 /**
  * Strongest (highest) first, then Weakest (lowest), then the rest low to high. Scores are whole
  * numbers, so ties for lowest are common: the focus the Performance picked wins, else the order
- * the analysis breaks ties in, so the coral card is always the real focus.
+ * the analysis breaks ties in, so the coral card is always the real focus. Metrics the latest
+ * Performance couldn't score come last.
  */
 export function orderByPerformance(cards: MetricCard[], focusMetric: Metric | null): Ordered {
   const scored = cards.filter((c) => c.current != null).sort((a, b) => a.current! - b.current!);
@@ -190,7 +195,8 @@ export function orderByPerformance(cards: MetricCard[], focusMetric: Metric | nu
   const weakest = lowest.find((c) => c.metric === focusMetric) ?? lowest[0];
   const others = scored.filter((c) => c !== weakest);
   const strongest = others.at(-1) ?? null;
-  return { strongest, focus: weakest, focusIsWeakest: true, rest: others.slice(0, -1) };
+  const notScored = cards.filter((c) => c.current == null);
+  return { strongest, focus: weakest, focusIsWeakest: true, rest: [...others.slice(0, -1), ...notScored] };
 }
 
 /** Overall from each Performance (the mean of its scores), with its scorecard. */

@@ -12,6 +12,7 @@ import { METRICS, type Metric } from "@/lib/scorecard/model";
 // /home-preview/dashboard?state=full (default) | early | empty: weekly averages, before any Performance.
 // ?state=perf1 | perf3: built around the latest Performance (#96), after one and after three.
 // ?state=tie: whole-number scores, as real ones are, with Rate and Pause tied for lowest (Pause is the focus).
+// ?state=missing: the latest Performance couldn't score Melody. ?state=back: the first in 4 weeks, but not the first ever.
 export default function Preview(props: PageProps<"/home-preview/dashboard">) {
   if (previewsOff()) notFound();
   return (
@@ -84,7 +85,9 @@ const RANGE_ROWS: RangeSessionRow[] = (
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = String((await searchParams).state ?? "full");
   if (state === "empty") return <DashboardView data={null} />;
-  const perf = state === "perf1" ? 2 : state === "perf3" || state === "tie" ? 4 : 0; // weeks of takes: the baseline, then Performances
+  const missing = state === "missing"; // the latest Performance couldn't score Melody
+  const back = state === "back"; // one Performance in the 4 weeks, others long before
+  const perf = state === "perf1" || back ? 2 : state === "perf3" || state === "tie" || missing ? 4 : 0; // weeks of takes: the baseline, then Performances
   if (perf)
     return (
       <DashboardView
@@ -92,8 +95,11 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
           today: TODAY,
           tz: TZ,
           joinedDay: DAYS[4 - perf],
-          focusMetric: state === "tie" ? "pause" : "melody", // the latest Performance's pick (#116)
-          takes: takes(perf, "performance", state === "tie" ? TIE_SCORES : WEEK_SCORES),
+          focusMetric: state === "tie" ? "pause" : missing ? "tonality" : "melody", // the latest Performance's pick (#116)
+          takes: takes(perf, "performance", state === "tie" ? TIE_SCORES : WEEK_SCORES).map((t, i) =>
+            missing && i === perf - 1 ? { ...t, scores: t.scores.map((s) => (s.metric === "melody" ? { ...s, score: null, value: null } : s)) } : t,
+          ),
+          performancesEver: back ? 6 : perf - 1,
           exercises: SIRENS,
           tonalityDetail: { reasons: [{ quote: "Claims end on a rise", why: "Your voice went up at the end of a statement." }] },
           rangeSessions: perf === 4 ? buildRangeSessions(RANGE_ROWS, TZ) : [],
