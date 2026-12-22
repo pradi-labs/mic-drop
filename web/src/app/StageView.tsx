@@ -9,14 +9,14 @@ import { MicLink } from "@/components/ui/RecordButton";
 import { durationText, type Figure } from "@/lib/exercise/model";
 import type { Exercise } from "@/lib/home/model";
 import { LABEL, type Metric, SCORE_MAX } from "@/lib/scorecard/model";
-import { type Quote, weekDelta } from "@/lib/stage/model";
+import { weekDelta } from "@/lib/stage/model";
 
 // Stage (design v2): today's line, this week's focus with today's exercise behind one yellow
 // mic, the focus metric day by day, and the rope that starts the weekly Performance.
 // Design: Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone.
 
 export type StageData = {
-  quote: Quote;
+  twister: string; // today's tongue twister (#122)
   // null: no focus yet (before the first scored take).
   focus: {
     metric: Metric;
@@ -40,7 +40,7 @@ export function StageView({ data }: { data: StageData }) {
       <h1 className="sr-only">Stage</h1>
       <PerformanceRope done={data.performanceDone} />
       <div className="relative flex flex-1 flex-col gap-3.5 pt-16 pr-[54px] pb-6 pl-5">
-        <QuoteLine quote={data.quote} />
+        <TwisterLine text={data.twister} />
         <div className="h-1" />
         {data.focus ? (
           <>
@@ -56,12 +56,14 @@ export function StageView({ data }: { data: StageData }) {
   );
 }
 
-function QuoteLine({ quote }: { quote: Quote }) {
+// The longest ones (Peter Piper) are set smaller, so today's exercise stays near the top.
+function TwisterLine({ text }: { text: string }) {
+  const size = text.length > 150 ? "text-[17px]" : text.length > 75 ? "text-[20px]" : "text-[23px]";
   return (
     <figure className="flex flex-col gap-2 px-3 text-center">
-      <blockquote className="font-voice text-[23px] italic leading-[1.25]">“{quote.text}”</blockquote>
+      <blockquote className={`font-voice italic leading-[1.25] text-balance ${size}`}>{text}</blockquote>
       <figcaption>
-        <Eyebrow>{quote.by ?? "Mic Drop, today’s line"}</Eyebrow>
+        <Eyebrow>Today’s tongue twister</Eyebrow>
       </figcaption>
     </figure>
   );

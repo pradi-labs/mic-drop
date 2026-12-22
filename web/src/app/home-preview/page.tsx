@@ -3,10 +3,11 @@ import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
-import { quoteFor } from "@/lib/stage/model";
+import { TWISTERS } from "@/lib/stage/twisters";
 
 // Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus week, day 3).
-// /home-preview?state=today (default) | quote | done | perfdone | new
+// /home-preview?state=today (default) | done | perfdone | new
+// &twister=0..39: that tongue twister (4 is the longest)
 export default function Preview(props: PageProps<"/">) {
   if (previewsOff()) notFound();
   return (
@@ -28,13 +29,11 @@ const SIREN = {
 };
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const state = String((await searchParams).state ?? "today");
+  const params = await searchParams;
+  const state = String(params.state ?? "today");
   const done = state === "done" || state === "perfdone";
   const data: StageData = {
-    quote:
-      state === "quote"
-        ? { text: "Speak clearly, if you speak at all; carve every word before you let it fall.", by: "Oliver Wendell Holmes Sr." }
-        : { text: "Stage fright is just excitement that forgot to breathe.", by: null },
+    twister: TWISTERS[Number(params.twister ?? 0) % TWISTERS.length] ?? TWISTERS[0],
     focus:
       state === "new"
         ? null
@@ -49,6 +48,5 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 10 or more" } } : null,
     performanceDone: state === "perfdone",
   };
-  if (state === "new") data.quote = quoteFor("2026-12-16");
   return <StageView data={data} />;
 }
