@@ -25,6 +25,7 @@ import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
 export type DashboardData = {
   summary: string; // "4 weeks · 23 takes · 3 performances"
   performances: number; // in the last 4 weeks; 0: weekly averages, as before #96
+  firstPerformance: boolean; // the only one so far, not only in these 4 weeks
   focusLabel: string; // the coral card's eyebrow: "Weakest · this week’s focus"
   early: boolean; // fewer than 2 weeks: one dot each and a note
   ordered: Ordered;
@@ -50,7 +51,7 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
             <p className="text-sm leading-[1.4]">Weekly graphs start filling in after your second week. One dot each for now.</p>
           </Banner>
         )}
-        {data.performances === 1 && (
+        {data.firstPerformance && (
           <Banner tone="info">
             <p className="text-sm leading-[1.4]">Your first performance is in. Next week’s shows how far you’ve come.</p>
           </Banner>
@@ -101,13 +102,14 @@ function Card({
   const focused = kind === "weakest" || kind === "focus";
   const judged = metric === "tonality";
   const tone: Tone = focused ? "coral" : judged ? "violet" : "ink";
-  const value = judged ? (quote ? `“${quote}”` : null) : valueText(metric, card.latestValue);
+  const notScored = card.current == null; // the latest Performance couldn't score it
+  const value = notScored ? "Your latest performance couldn’t be scored on this." : judged ? (quote ? `“${quote}”` : null) : valueText(metric, card.latestValue);
   const change = byPerf ? sinceText(card.change, card.since) : changeText(card.change, card.points.length);
   const line = kind === "strongest" ? STRONG_LINE[metric] : focused ? FOCUS_LINE[metric] : null;
   const said = card.points.map((p) => `${p.label} ${fmt(p.value)}`).join(", ");
   return (
     <section
-      aria-label={`${LABEL[metric]}, ${fmt(card.current!)} out of ${SCORE_MAX}`}
+      aria-label={`${LABEL[metric]}, ${notScored ? "not scored" : `${fmt(card.current!)} out of ${SCORE_MAX}`}`}
       className={`rounded-2xl border bg-card p-4 ${focused ? "border-coral" : "border-line"}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -132,13 +134,17 @@ function Card({
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <span
-            className={`tabular font-display font-medium leading-none ${big ? "text-[28px]" : "text-[22px]"} ${
-              focused ? "text-coral-text" : judged ? "text-violet-text" : ""
-            }`}
-          >
-            {fmt(card.current!)}
-          </span>
+          {notScored ? (
+            <span className="font-display text-[15px] font-medium leading-[22px] text-ink-2">Not scored</span>
+          ) : (
+            <span
+              className={`tabular font-display font-medium leading-none ${big ? "text-[28px]" : "text-[22px]"} ${
+                focused ? "text-coral-text" : judged ? "text-violet-text" : ""
+              }`}
+            >
+              {fmt(card.current!)}
+            </span>
+          )}
           <span className="text-[11px] leading-none text-ink-2">
             {byPerf ? (card.points.length > 1 ? "latest performance" : "your performance") : card.currentIsThisWeek ? "avg this week" : "avg last week"}
           </span>

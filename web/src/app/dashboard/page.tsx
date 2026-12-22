@@ -39,7 +39,7 @@ async function Progress() {
   const since = `${windowStart(today)}T00:00:00Z`;
   const sinceDay = windowStart(today);
 
-  const [focusRes, recRes, exRes, rangeRes] = await Promise.all([
+  const [focusRes, recRes, exRes, rangeRes, everRes] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric")
@@ -68,6 +68,14 @@ async function Progress() {
       .select("id, created_at, status, range_score, distinctness, result")
       .eq("user_id", userId)
       .eq("status", "done"),
+    // How many Performances ever: the first one's banner must not come back after a long break.
+    supabase
+      .from("recordings")
+      .select("id, scores!inner(recording_id)", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("kind", "performance")
+      .eq("status", "done")
+      .not("scores.score", "is", null),
   ]);
 
   type ScoreJoin = { metric: Metric; score: number | null; value: number | null; detail: Record<string, unknown> | null };
@@ -93,6 +101,7 @@ async function Progress() {
         joinedDay: profile?.created_at ? localDate(tz, new Date(profile.created_at)) : today,
         focusMetric: (focusRes.data?.metric as Metric | undefined) ?? null,
         takes,
+        performancesEver: everRes.count,
         exercises,
         tonalityDetail: tonality?.detail ?? null,
         rangeSessions: buildRangeSessions((rangeRes.data ?? []) as RangeSessionRow[], tz),

@@ -26,6 +26,7 @@ export function dashboardData(input: {
   joinedDay: string;
   focusMetric: Metric | null; // the focus now: the latest Performance's pick from the day it's taken (#116)
   takes: ScoredTake[];
+  performancesEver?: number | null; // scored ones, older than the 4 weeks too; null if unknown
   exercises: ExerciseTake[];
   tonalityDetail: Record<string, unknown> | null;
   rangeSessions?: RangeSession[]; // all scored Emotion range sessions, newest first
@@ -56,6 +57,7 @@ export function dashboardData(input: {
       : "Weakest";
   return {
     performances: perfs.length,
+    firstPerformance: perfs.length === 1 && (input.performancesEver ?? 1) <= 1,
     focusLabel,
     summary: summaryLine(
       weeksWithData,

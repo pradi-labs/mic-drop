@@ -189,7 +189,7 @@ class SupabaseStore:
             json=row,
             headers={"Prefer": "resolution=merge-duplicates,return=representation"},
         )
-        return self._check(r, "setting next week's focus").json()[0]
+        return self._check(r, "saving the focus").json()[0]
 
     def get_exercise(self, exercise_id: str) -> dict | None:
         r = self._http.get(
