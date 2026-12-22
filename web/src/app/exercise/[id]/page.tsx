@@ -5,6 +5,7 @@ import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseDone } from "./ExerciseDone";
 import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
+import { twisterFor } from "@/lib/stage/twisters";
 import { localDate } from "@/lib/home/model";
 import { GameExercise } from "./GameExercise";
 import { Failed } from "@/app/record/submit";
@@ -25,8 +26,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("exercises")
-    // Every column: `green_room` (#81) isn't in the database until #108.
-    .select("*")
+    .select("id, metric, title, instruction, steps, duration_s, script, goal, check_type, in_app, green_room")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -66,8 +66,8 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
 
   // An old link to a library exercise (#58): the analysis would refuse the take, so say so before
   // anyone records one. The Green Room's (#81) can be practised too.
-  const { in_app, green_room } = data as { in_app?: boolean; green_room?: boolean };
-  if (in_app === false && !green_room) return <Failed failure={NOT_IN_APP} />;
+  const { in_app, green_room } = data as { in_app: boolean; green_room: boolean };
+  if (!in_app && !green_room) return <Failed failure={NOT_IN_APP} />;
 
   // A game (Spotlight Flight, plan 1.5a) is played and checked on the phone.
   if (exercise.check_type === "game") {
@@ -82,8 +82,11 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
+  // The tongue twister (#123) is the day's, the same one Stage shows.
   let prompt: Prompt | null = null;
-  if (!exercise.script && exercise.check_type !== "pitch_range") {
+  if (exercise.check_type === "tongue_twister") {
+    prompt = { id: "", text: twisterFor(day), label: "Today’s twister" };
+  } else if (!exercise.script && exercise.check_type !== "pitch_range") {
     const { data: prompts } = await supabase.from("prompts").select("id, text");
     prompt = pickOne(prompts ?? []) ?? { id: "", text: "Tell me about yourself." };
   }

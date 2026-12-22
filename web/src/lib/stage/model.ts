@@ -1,37 +1,8 @@
-// Stage (design v2): the daily line, the week's day count, and each day's score for the focus
+// Stage (design v2): the week's day count, and each day's score for the focus
 // metric. Pure functions, so the page, the dev preview and checks share them.
 
 import { addDays, weekDates } from "@/lib/home/model";
 import { SCORE_MAX } from "@/lib/scorecard/model";
-
-// ---------- Today's line ----------
-
-export type Quote = { text: string; by: string | null }; // by null: Mic Drop's own line
-
-// Mostly our own lines; now and then a short line from an author long out of copyright.
-const OURS = [
-  "Stage fright is just excitement that forgot to breathe.",
-  "Nobody remembers the um. They remember how you ended.",
-  "Slow down. The good bit deserves a run-up.",
-  "A pause is the audience catching up with you.",
-  "Your voice has more notes than you use. Find one more today.",
-  "Say it like you mean it, then mean it a little more.",
-  "Land the last word. That’s the one they take home.",
-  "Loud isn’t confident. Clear is.",
-  "Smile on the inside. They can hear it.",
-  "One minute a day. Small reps, big room.",
-];
-const AUTHORS: Quote[] = [
-  { text: "Speak clearly, if you speak at all; carve every word before you let it fall.", by: "Oliver Wendell Holmes Sr." },
-  { text: "Speech is power: speech is to persuade, to convert, to compel.", by: "Ralph Waldo Emerson" },
-];
-
-/** One line per day, the same all day: an author's every fourth day, ours otherwise. */
-export function quoteFor(day: string): Quote {
-  const n = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
-  if (n % 4 === 3) return AUTHORS[Math.floor(n / 4) % AUTHORS.length];
-  return { text: OURS[n % OURS.length], by: null };
-}
 
 // ---------- The week ----------
 

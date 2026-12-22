@@ -12,6 +12,15 @@ const FIGURE: Record<string, Figure | null> = {
   unmeasured: null,
 };
 
+// The tongue twister (#123), as the analysis replies.
+const TWISTER_GOAL = "Goal 85% at 110+ words a minute";
+const TWISTER: Record<string, Figure | null> = {
+  pass: { number: "95%", unit: "of the words clear", goal: TWISTER_GOAL, tip: "At 128 words a minute." },
+  fail: { number: "71%", unit: "of the words clear", goal: TWISTER_GOAL, tip: "Tripped on: sells, surely. Slow down for those." },
+  lastfail: { number: "92%", unit: "of the words clear", goal: TWISTER_GOAL, tip: "Clear, but slow: 90 words a minute. Try it a little faster." },
+  unmeasured: null,
+};
+
 // Three sirens: wide when passing, narrower when not. Semitones from the median, every 70 ms.
 function sirens(width: number): (number | null)[] {
   return Array.from({ length: 857 }, (_, i) => (i < 40 ? null : -width * Math.cos(((i - 40) / 817) * 6 * Math.PI)));
@@ -23,7 +32,7 @@ export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; stat
   return (
     <Result
       exercise={exercise}
-      outcome={{ passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : null }}
+      outcome={{ passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
       track={sung && passed !== null ? sirens(passed ? 6.5 : 3.5) : null}
       tryNumber={state === "lastfail" ? 3 : 1}
       today={{ triesUsed: 0, streak: 5, doneToday: false }}

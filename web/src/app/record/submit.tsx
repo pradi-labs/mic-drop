@@ -27,7 +27,7 @@ export type Submit = {
  * case Home links to the scorecard. With `onScored` the caller decides where to go next (the
  * Performance's applause goes on to the Dashboard, #95).
  */
-export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind, onScored?: (result: AnalyzeResult) => void): Submit {
+export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind | (() => Promise<Kind>), onScored?: (result: AnalyzeResult) => void): Submit {
   const router = useRouter();
   const [phase, setPhase] = useState<SubmitPhase>("idle");
   const [message, setMessage] = useState("");
@@ -44,7 +44,14 @@ export function useSubmit(take: Take, savedOnDevice: boolean, kind?: Kind, onSco
       if (!uploaded.current) {
         setPhase("uploading");
         const device = await getDevice();
-        await uploadTake(take, { kind, device, savedOnDevice });
+        // Decided as it's sent: the screen may have been open since last week.
+        const sendAs =
+          typeof kind === "function"
+            ? await kind().catch(() => {
+                throw new SubmitError("Couldn't check this week's Performance.", "upload");
+              })
+            : kind;
+        await uploadTake(take, { kind: sendAs, device, savedOnDevice });
         uploaded.current = true;
       }
       setPhase("analysing");

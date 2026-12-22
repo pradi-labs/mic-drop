@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eyebrow, Judgement, Measured } from "@/components/ui/Badge";
+import { Eyebrow, Judgement } from "@/components/ui/Badge";
 import { Banner } from "@/components/ui/Banner";
 import { ButtonLink } from "@/components/ui/Button";
 import { WeeklyChart, type Tone } from "@/components/ui/LineChart";
@@ -19,8 +19,8 @@ import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
 // Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, the focus, the rest low
 // to high, then Overall. Once a Performance is in (#96), each card is the latest Performance's
 // score and its graph one point a Performance ("up 0.8 since last week"). Before that, each card
-// is the metric's weekly average over the last 4 weeks. Each graph is on its own scale; tap a
-// point for its score.
+// is the metric's weekly average over the last 4 weeks. Every graph is on the full 0 to 10 scale
+// (#118); tap a point for its score.
 
 export type DashboardData = {
   summary: string; // "4 weeks · 23 takes · 3 performances"
@@ -127,11 +127,7 @@ function Card({
           {value && (
             <p className="tabular text-[13px] leading-[1.3] text-ink-2">
               {value}
-              {!judged && (
-                <>
-                  {metric === "rate" && kind === "strongest" && !byPerf ? " average" : ""} · <Measured />
-                </>
-              )}
+              {metric === "rate" && kind === "strongest" && !byPerf ? " average" : ""}
             </p>
           )}
         </div>
@@ -152,8 +148,6 @@ function Card({
         points={card.points}
         tone={tone}
         compact={!big}
-        showRange={!early && card.points.length > 1}
-        caption={byPerf ? "each performance" : "weekly average"}
         label={`${LABEL[metric]} ${byPerf ? "by performance" : "weekly average"}: ${said}`}
       />
       {!early && (line || change) && (
@@ -166,7 +160,7 @@ function Card({
       )}
       {focused && (
         <div className="pt-3.5">
-          <ButtonLink href="/green-room">Practise in the Green Room</ButtonLink>
+          <ButtonLink href={`/green-room#${metric}`}>Practise in the Green Room</ButtonLink>
         </div>
       )}
     </section>

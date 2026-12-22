@@ -1,7 +1,6 @@
 import { BackLink } from "@/app/record/RecordScreen";
 import { ButtonLink } from "@/components/ui/Button";
-import type { ExerciseRow } from "@/lib/exercise/model";
-import { LABEL } from "@/lib/scorecard/model";
+import { GROUP_LABEL, type ExerciseRow } from "@/lib/exercise/model";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 
 // An exercise that's finished for today: passed, or all its tries used. No recorder, so a 4th
@@ -12,7 +11,7 @@ export function ExerciseDone({ exercise, passed, summary }: { exercise: Exercise
       <header className="-mx-2.5 flex items-center justify-between gap-2">
         <BackLink />
         <span className="rounded-full border border-coral px-[9px] py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">
-          {LABEL[exercise.metric]}
+          {GROUP_LABEL[exercise.metric]}
         </span>
       </header>
       <section className="flex flex-col items-start gap-3.5 pt-6" role="status">
