@@ -164,7 +164,7 @@ def test_every_green_room_exercise_has_a_check():
     listed = [e for e in json.loads(seed.read_text()) if e.get("in_app") or e.get("green_room")]
     assert {e["id"] for e in listed} == {
         "R1-pace-lock", "P1-swap-the-um", "M1-siren", "V2-land-the-last-word",
-        "T2-land-it-down", "T5-emotion-range",
+        "T2-land-it-down", "T5-emotion-range", "A1-tongue-twister",
     }  # fmt: skip
     for e in listed:
         assert e["check_type"] in CHECKS or e["check_type"] == "emotion_range", e["id"]

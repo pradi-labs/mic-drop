@@ -32,11 +32,12 @@ const ROWS: Omit<RoomRow, "in_app" | "green_room">[] = [
   { id: "T4-be-your-five-words", metric: "tonality", title: "Be your 5 words", instruction: "Introduce yourself so you sound like your 5 words.", duration_s: 60, check_type: "llm_five_words" },
   { id: "T5-emotion-range", metric: "tonality", title: "Emotion range", instruction: "Read the same three sentences flat, then in three different emotions.", duration_s: 90, check_type: "emotion_range" },
   { id: "V5-spotlight-flight", metric: "volume", title: "Spotlight Flight", instruction: "Fly the spotlight with your voice: soft lines low, loud lines high.", duration_s: 90, check_type: "game" },
+  { id: "A1-tongue-twister", metric: "articulation", title: "Tongue twister", instruction: "Say today's twister three times, clearly and at a good pace.", duration_s: 60, check_type: "tongue_twister" },
 ];
 
 const IN_APP = ["R1-pace-lock", "P1-swap-the-um", "M1-siren", "V5-spotlight-flight", "T5-emotion-range"];
-// #81: the app's five and the two extras the analysis can check.
-const GREEN_ROOM = [...IN_APP, "V2-land-the-last-word", "T2-land-it-down"];
+// #81: the app's five and the extras the analysis can check.
+const GREEN_ROOM = [...IN_APP, "V2-land-the-last-word", "T2-land-it-down", "A1-tongue-twister"];
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 

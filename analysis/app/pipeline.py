@@ -23,7 +23,7 @@ from app.metrics.tonality import features as sentence_features
 from app.metrics.tonality import tonality
 from app.metrics.volume import loudness, volume
 from app.metrics.words import word_choice
-from app.transcribe import Transcript, transcribe
+from app.transcribe import NON_WORD, Transcript, transcribe
 
 ANALYZER_VERSION = "0.8.0"
 MIN_SPEECH_S = 30.0  # plan 1.4: under this, "too short to score"
@@ -189,7 +189,8 @@ def exercise_measures(t: Transcript, track, measured, quiet, wav: Path) -> dict:
         r = rate(t)
         p = pause(t, quiet)
         out.update(wpm=r["wpm"], words=r["words"], speaking_s=r["speaking_s"],
-                   fillers=p["fillers"], fillers_per_min=p["fillers_per_min"])  # fmt: skip
+                   fillers=p["fillers"], fillers_per_min=p["fillers_per_min"],
+                   heard=" ".join(w.text for w in t.words if w.kind != NON_WORD))  # fmt: skip
         loud = measured[0] if measured is not None else None
         sents = _safe(sentence_features, t, track, loud)
         if sents:

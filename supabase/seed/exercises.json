@@ -366,5 +366,28 @@
     "check_type": "emotion_range",
     "check_params": { "pass_range": 6 },
     "basis": "judgement"
+  },
+  {
+    "id": "A1-tongue-twister",
+    "green_room": true,
+    "metric": "articulation",
+    "title": "Tongue twister",
+    "source": "Traditional speech drill",
+    "instruction": "Say today's twister three times, clearly and at a good pace.",
+    "steps": [
+      "Read the twister slowly once, in your head or out loud.",
+      "Tap to start, then say it three times in a row.",
+      "Keep every word clear. Pick up the pace only as fast as you stay clean."
+    ],
+    "duration_s": 60,
+    "script": null,
+    "goal": "Goal: 85% clear, at 110+ words a minute.",
+    "check_type": "tongue_twister",
+    "check_params": {
+      "times": 3,
+      "min_share": 0.85,
+      "min_pace_wpm": 110
+    },
+    "basis": "measured"
   }
 ]
