@@ -70,17 +70,17 @@ function Hem({ width, y }: { width: number; y: number }) {
 
 /**
  * The valance across the top: a 46 px velvet band with a gold line under it and a soft shadow.
- * `drop` 0..1 slides it down into place. Lit (`open`) it has a little sheen.
+ * `lit` 0..1 gives it a little sheen as the curtains open.
  */
-export function Valance({ open, drop = 1 }: { open: boolean; drop?: number }) {
+export function Valance({ lit = 0 }: { lit?: number }) {
   const id = useId();
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[6]" style={{ transform: `translateY(${(drop - 1) * 61}px)` }}>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[6]">
       <svg width="100%" height="61" viewBox="0 0 390 61" preserveAspectRatio="none" className="block">
         <defs>
           <linearGradient id={`${id}v`} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="var(--velvet-dark)" />
-            <stop offset="0.7" stopColor={open ? "var(--velvet)" : "var(--velvet-dark)"} />
+            <stop offset="0.7" style={{ stopColor: `color-mix(in srgb, var(--velvet) ${Math.round(lit * 100)}%, var(--velvet-dark))` }} />
             <stop offset="1" stopColor="var(--velvet-dark)" />
           </linearGradient>
           <linearGradient id={`${id}s`} x1="0" x2="0" y1="0" y2="1">
@@ -96,23 +96,17 @@ export function Valance({ open, drop = 1 }: { open: boolean; drop?: number }) {
   );
 }
 
-/** Closed curtains: two panels meeting in the middle, top to bottom (Perf-2; no floor). */
-export function ClosedCurtains({ share = 1 }: { share?: number }) {
+/**
+ * Closed curtains: two panels meeting in the middle, top to bottom (Perf-2; no floor). Stage
+ * slides them by `data-panel` (PerformanceRope, globals.css).
+ */
+export function ClosedCurtains() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3]">
-      <PanelPair share={share} />
-    </div>
-  );
-}
-
-// Two straight panels, each `share` of half the width, measured from the container.
-function PanelPair({ share }: { share: number }) {
-  return (
-    <div className="absolute inset-0">
-      <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${share * 50}%` }}>
+      <div data-panel="left" className="absolute inset-y-0 left-0 w-1/2">
         <StraightPanel />
       </div>
-      <div className="absolute inset-y-0 right-0 -scale-x-100 overflow-hidden" style={{ width: `${share * 50}%` }}>
+      <div data-panel="right" className="absolute inset-y-0 right-0 w-1/2 -scale-x-100">
         <StraightPanel />
       </div>
     </div>
@@ -132,12 +126,13 @@ function StraightPanel() {
   );
 }
 
-/** The gold-framed title card on the closed curtain (Perf-2). */
-export function TitleCard({ name, week }: { name: string; week: number }) {
+/** The gold-framed title card on the closed curtain (Perf-2). Eases in; `leaving` fades it out. */
+export function TitleCard({ name, week, leaving = false }: { name: string; week: number; leaving?: boolean }) {
   return (
     <div
       role="status"
-      className="absolute left-1/2 z-[5] w-[250px] -translate-x-1/2 rounded-md border-2 border-gold bg-[#FFF8EC] px-[18px] py-[22px] text-center shadow-[0_0_0_5px_#FFF8EC,0_0_0_6px_var(--gold-dark)]"
+      className="title-card absolute left-1/2 z-[7] w-[250px] -translate-x-1/2 rounded-md border-2 border-gold bg-[#FFF8EC] px-[18px] py-[22px] text-center shadow-[0_0_0_5px_#FFF8EC,0_0_0_6px_var(--gold-dark)]"
+      data-leaving={leaving || undefined}
       style={{ top: "calc(50% - 122px)" }}
     >
       <p className="text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-gold-dark">Tonight</p>

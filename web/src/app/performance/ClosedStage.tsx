@@ -5,7 +5,7 @@ export function ClosedStage() {
   return (
     <main className="relative h-dvh overflow-hidden bg-stage-wall" aria-busy="true">
       <ClosedCurtains />
-      <Valance open={false} />
+      <Valance />
     </main>
   );
 }
