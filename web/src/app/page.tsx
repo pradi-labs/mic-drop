@@ -6,8 +6,9 @@ import { KeepClosed } from "@/components/stage/KeepClosed";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
 import { type FocusWeek, localDate } from "@/lib/home/model";
-import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday, quoteFor } from "@/lib/stage/model";
+import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday } from "@/lib/stage/model";
 import { performedThisWeek } from "@/lib/stage/performed";
+import { twisterFor } from "@/lib/stage/twisters";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
 
@@ -36,7 +37,7 @@ async function stageData(): Promise<StageData | "onboarding"> {
   const userId = claims?.claims?.sub;
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId ?? "").maybeSingle();
   const today = localDate(profile?.timezone);
-  const data: StageData = { quote: quoteFor(today), focus: null, exercise: null, passedToday: null, performanceDone: false };
+  const data: StageData = { twister: twisterFor(today), focus: null, exercise: null, passedToday: null, performanceDone: false };
   if (!userId) return data;
 
   const since = monday(today);

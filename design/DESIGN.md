@@ -24,7 +24,7 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 
 | Route | Screens | Notes |
 | --- | --- | --- |
-| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Quote at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
+| `/` Stage | Stage-Today, Stage-Quote, Stage-Done, Stage-PerfDone | Tongue twister at top, focus + exercise card with one yellow mic, weekly graph card, rope lever top right, no floor |
 | `/performance` | Perf-1-Closing → Perf-2-Closed → Perf-3-Opening → Perf-4-Ready → Perf-5-Live → Perf-6-Applause → Perf-7-Bravo | One route with phases; see animation spec and the applause moment. Then the Dashboard. Perf-4b-Dim is an alternative lighting, not needed for v1 |
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
@@ -38,7 +38,7 @@ Bottom nav on all tab screens: Stage, Dashboard, Green Room, Profile (see Stage-
 
 ## Stage screen details
 
-- **Quote:** one per day. Mostly Mic Drop's own lines; sometimes a short quote from an author whose work is out of copyright, with attribution (Stage-Quote). Serif italic.
+- **Tongue twister (#122, in place of the quote):** one per day, the same all day, from a list of 40 (`lib/stage/twisters.ts`): thirty of our own and ten traditional ones. Serif italic; the long ones are set smaller. "Today's tongue twister" under it.
 - **Focus card:** "This week's focus · Day 3 of 7", metric name, "Started at 2 · now 3 / 5", coral progress bar for the week. Below a hairline: today's exercise (name, duration, one-line instruction) and the 72 px yellow mic labelled "Start" → `/exercise/[id]`. Done state: "Siren passed", result, green tick "Done today" → exercise result.
 - **Graph card:** focus metric score per day this week (Mon to Sun), future days as grey dots.
 - **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once this week's performance is done, rope turns grey and reads "Done this week" (Stage-PerfDone) and is disabled until Monday.
