@@ -73,7 +73,12 @@ export function useProgress(key: string | null, ms: number, onDone?: () => void)
       else onDone?.();
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      // Forget this run: the next one can have the same key (the Performance opened again), and
+      // would show this one's last frame before its own first (#119).
+      setRun({ key: null, t: 0 });
+    };
     // onDone is read when the run ends; restarting on its identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ms, reduced]);

@@ -60,7 +60,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
         <div data-wall className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
         <ClosedCurtains />
         <div data-valance className="absolute inset-x-0 top-0 z-[6]">
-          <Valance open={false} />
+          <Valance />
         </div>
       </div>
     </>

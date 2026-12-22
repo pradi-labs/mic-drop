@@ -70,17 +70,17 @@ function Hem({ width, y }: { width: number; y: number }) {
 
 /**
  * The valance across the top: a 46 px velvet band with a gold line under it and a soft shadow.
- * `drop` 0..1 slides it down into place. Lit (`open`) it has a little sheen.
+ * `lit` 0..1 gives it a little sheen as the curtains open.
  */
-export function Valance({ open, drop = 1 }: { open: boolean; drop?: number }) {
+export function Valance({ lit = 0 }: { lit?: number }) {
   const id = useId();
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[6]" style={{ transform: `translateY(${(drop - 1) * 61}px)` }}>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[6]">
       <svg width="100%" height="61" viewBox="0 0 390 61" preserveAspectRatio="none" className="block">
         <defs>
           <linearGradient id={`${id}v`} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="var(--velvet-dark)" />
-            <stop offset="0.7" stopColor={open ? "var(--velvet)" : "var(--velvet-dark)"} />
+            <stop offset="0.7" style={{ stopColor: `color-mix(in srgb, var(--velvet) ${Math.round(lit * 100)}%, var(--velvet-dark))` }} />
             <stop offset="1" stopColor="var(--velvet-dark)" />
           </linearGradient>
           <linearGradient id={`${id}s`} x1="0" x2="0" y1="0" y2="1">
