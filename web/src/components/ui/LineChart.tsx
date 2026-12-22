@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { SCORE_MAX } from "@/lib/scorecard/model";
 
-// Line charts (design v2). WeeklyChart: a metric's score by week or Performance, on
-// the full 0 to 10 scale (#118), with a tap-a-point tooltip (Dash-Tapped). DayChart: the focus
-// metric day by day this week on Stage, on the full 0 to 10 scale, future days as grey dots.
+// Line charts (design v2). WeeklyChart: a metric's score by week or Performance, on the full
+// 0 to 10 scale (#118), with a tap-a-point tooltip (Dash-Tapped). DayChart: the focus metric day
+// by day on the same scale, future days as grey dots. MeasureChart: Stage's graph (#116), the
+// exercise's own number on each day of the focus, against its goal.
 
 export type Tone = "ink" | "coral" | "violet";
 const STROKE: Record<Tone, string> = { ink: "var(--color-ink)", coral: "var(--color-coral)", violet: "var(--color-violet)" };
@@ -171,6 +172,104 @@ export function DayChart({ days, tone = "coral", label }: { days: (number | null
       <div className="flex justify-between px-1 pt-1.5 text-[11px] leading-none text-ink-2">
         {DAYS.map((d) => (
           <span key={d}>{d}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- The exercise's own number (Stage, #116) ----------
+
+export type MeasurePoint = { label: string; value: number | null | undefined };
+
+/** The y range for these values and the goal, a little wider than both, never below 0. */
+function measureRange(values: number[], goal: { min?: number; max?: number }): [number, number] {
+  const all = [...values, ...(goal.min != null ? [goal.min] : []), ...(goal.max != null ? [goal.max] : [])];
+  if (all.length === 0) return [0, 1];
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const pad = hi > lo ? (hi - lo) * 0.2 : Math.max(1, Math.abs(hi) * 0.2);
+  return [Math.max(0, lo - pad), hi + pad];
+}
+
+/**
+ * `days`: the focus's 7 days. A number is that day's best take, null a past day with none (the
+ * line skips it), undefined a day still to come (a grey dot on the floor). The goal is a dashed
+ * line (at least, at most) or a band (words a minute), labelled at the right.
+ */
+export function MeasureChart({
+  days,
+  goal,
+  label,
+  tone = "coral",
+}: {
+  days: MeasurePoint[];
+  goal: { min?: number; max?: number };
+  label: string;
+  tone?: Tone;
+}) {
+  const values = days.map((d) => d.value).filter((v): v is number => typeof v === "number");
+  const [lo, hi] = measureRange(values, goal);
+  const BOT = 142;
+  const x = (i: number) => 10 + (280 * i) / (days.length - 1 || 1);
+  const y = (v: number) => TOP + ((hi - v) / (hi - lo || 1)) * (BOT - TOP);
+  const scored = days.map((d, i) => (typeof d.value === "number" ? ([x(i), y(d.value)] as const) : null));
+  const lastIdx = scored.reduce<number>((m, p, i) => (p ? i : m), -1);
+  const path = scored
+    .filter((p): p is readonly [number, number] => p != null)
+    .map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`)
+    .join(" ");
+  const stroke = STROKE[tone];
+  const band = goal.min != null && goal.max != null;
+  const goalText = band ? `Goal ${fmt(goal.min!)} to ${fmt(goal.max!)}` : goal.min != null ? `Goal ${fmt(goal.min)}+` : goal.max != null ? `Goal ${fmt(goal.max)} or less` : null;
+  const goalY = goal.min != null ? y(goal.min) : goal.max != null ? y(goal.max) : null;
+  return (
+    <div className="flex flex-col">
+      {goalText && <div className="tabular pb-1 text-right text-[10.5px] leading-none text-ink-2">{goalText}</div>}
+      <svg width="100%" height={DH} viewBox={`0 0 ${DW} ${DH}`} preserveAspectRatio="none" role="img" aria-label={label} className="mb-1">
+        {band && <rect x="0" y={y(goal.max!)} width={DW} height={Math.max(0, y(goal.min!) - y(goal.max!))} fill="var(--color-up)" opacity="0.08" />}
+        {!band && goalY != null && (
+          <line x1="0" y1={goalY} x2={DW} y2={goalY} stroke="var(--color-up)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        )}
+        <line x1="0" y1={BOT} x2={DW} y2={BOT} stroke="var(--color-line)" vectorEffect="non-scaling-stroke" />
+        {path.includes("L") && <path d={path} fill="none" stroke={stroke} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      <div className="relative">
+        {/* Dots in HTML so they stay round when the chart stretches. */}
+        {days.map((d, i) => {
+          const future = d.value === undefined;
+          if (d.value === null) return null;
+          const filled = i === lastIdx;
+          const size = future ? 5 : filled ? 10 : 7;
+          const top = future ? BOT : y(d.value as number);
+          return (
+            <span
+              key={`${d.label}-${i}`}
+              aria-hidden="true"
+              className={`absolute -translate-x-1/2 rounded-full ${future ? "bg-off" : "border-[1.8px]"}`}
+              style={{
+                left: `${(x(i) / DW) * 100}%`,
+                top: top - DH - 4 - size / 2,
+                width: size,
+                height: size,
+                ...(future ? {} : { borderColor: stroke, background: filled ? stroke : "var(--color-card)" }),
+              }}
+            />
+          );
+        })}
+        {lastIdx >= 0 && (
+          <span
+            aria-hidden="true"
+            className="tabular absolute -translate-x-1/2 text-[11px] font-medium leading-none"
+            style={{ left: `clamp(12px, ${(x(lastIdx) / DW) * 100}%, calc(100% - 12px))`, top: y(days[lastIdx].value as number) - DH - 22 }}
+          >
+            {fmt(days[lastIdx].value as number)}
+          </span>
+        )}
+      </div>
+      <div className="flex justify-between px-1 pt-1.5 text-[11px] leading-none text-ink-2">
+        {days.map((d, i) => (
+          <span key={`${d.label}-${i}`}>{d.label}</span>
         ))}
       </div>
     </div>

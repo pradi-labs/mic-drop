@@ -5,15 +5,16 @@ import { StageView, type StageData } from "./StageView";
 import { KeepClosed } from "@/components/stage/KeepClosed";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
-import { type FocusWeek, localDate } from "@/lib/home/model";
-import { type Attempt, dayOfWeek, dayScores, exerciseScore, monday } from "@/lib/stage/model";
-import { performedThisWeek } from "@/lib/stage/performed";
+import { addDays, type FocusWeek, localDate } from "@/lib/home/model";
+import { type Attempt, exerciseScore, focusPeriod, measureDays } from "@/lib/stage/model";
+import { nextPerformanceOn } from "@/lib/stage/performed";
 import { twisterFor } from "@/lib/stage/twisters";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
 
-// Stage (design v2): today's line, this week's focus and today's exercise, the focus metric day
-// by day, and the rope for the weekly Performance. Weeks run Monday to Sunday.
+// Stage (design v2): today's line, the focus and today's exercise, the exercise's own number day
+// by day, and the rope for the Performance. A focus runs 7 days from the Performance that picked
+// it, and the next Performance opens 7 days after the last (#116).
 export default function Stage() {
   return (
     <Suspense fallback={<KeepClosed><main className="flex-1" /></KeepClosed>}>
@@ -37,33 +38,33 @@ async function stageData(): Promise<StageData | "onboarding"> {
   const userId = claims?.claims?.sub;
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId ?? "").maybeSingle();
   const today = localDate(profile?.timezone);
-  const data: StageData = { twister: twisterFor(today), focus: null, exercise: null, passedToday: null, performanceDone: false };
+  const data: StageData = { twister: twisterFor(today), focus: null, exercise: null, passedToday: null, nextPerformance: null };
   if (!userId) return data;
 
-  const since = monday(today);
-  const [focusRes, attemptsRes, performed, offered] = await Promise.all([
+  const [focusRes, triesRes, performed, offered] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric, start_date, baseline_recording_id")
       .eq("user_id", userId)
-      // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+      // A row saved before #116 can start on a later Monday: not yet.
       .lte("start_date", today)
       .order("start_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    // The focus's 7 days always start within the last 7, so this covers them in the same trip.
     supabase
       .from("exercise_sessions")
       .select("exercise_id, local_date, passed, result, created_at")
       .eq("user_id", userId)
-      .gte("local_date", since),
-    // This week's Performance (scored or being scored): the rope shows it's done.
-    performedThisWeek(supabase, userId, today, profile?.timezone),
+      .gte("local_date", addDays(today, -6)),
+    // The last Performance in 7 days (scored or being scored): the rope says when the next opens.
+    nextPerformanceOn(supabase, userId, today, profile?.timezone),
     inAppExercises(supabase),
   ]);
 
   const week = (focusRes.data as FocusWeek | null) ?? null;
-  data.performanceDone = performed;
+  data.nextPerformance = performed;
   if (!week) {
     // No take at all yet: onboarding first (5 words, mic check, the baseline).
     const { count } = await supabase
@@ -76,15 +77,16 @@ async function stageData(): Promise<StageData | "onboarding"> {
   }
 
   const exercise = offered[week.metric] ?? null;
-  const attempts = ((attemptsRes.data ?? []) as (Attempt & { exercise_id: string })[]).filter(
-    (a) => a.exercise_id === exercise?.id,
+  // Only this focus's days count: the old focus's tries don't carry over (#116).
+  const period = focusPeriod(week.start_date.slice(0, 10), today);
+  const attempts = ((triesRes.data ?? []) as (Attempt & { exercise_id: string })[]).filter(
+    (a) => a.exercise_id === exercise?.id && a.local_date >= period.from,
   );
-  const days = dayScores(attempts, today);
 
-  // Where the week started: the focus metric's score on the take that picked it.
+  // Where the focus started: the focus metric's score on the take that picked it.
   // "Now": the focus metric on the newest scored take since, the same 0-10 scale as "started".
-  // Exercise scores (the graph) are a different scale, where any pass is 8 or more. Both reads
-  // go together, so Stage waits for one round trip, not two (#88).
+  // The graph is the exercise's own number instead (#116). Both reads go together, so Stage
+  // waits for one round trip, not two (#88).
   const [start, { data: latest }] = await Promise.all([
     week.baseline_recording_id
       ? supabase.from("scores").select("score").eq("recording_id", week.baseline_recording_id).eq("metric", week.metric).maybeSingle()
@@ -112,12 +114,12 @@ async function stageData(): Promise<StageData | "onboarding"> {
   data.passedToday = passed ? { figure: figureOf(passed.result) } : null;
   data.focus = {
     metric: week.metric,
-    // Day N of the Monday-to-Sunday focus week (#83). A week with no Performance carries the
-    // focus on, so its row can be older than this Monday: the count is the weekday's.
-    day: dayOfWeek(today),
+    // Day N of the 7 from the Performance that picked it (#116). With no Performance since,
+    // the focus carries on, 7 days at a time.
+    day: period.day,
     startScore: (start.data?.score as number | null | undefined) ?? null,
     nowScore: (now.data?.score as number | null | undefined) ?? null,
-    days,
+    chart: measureDays(attempts, period.from, today),
   };
   return data;
 }

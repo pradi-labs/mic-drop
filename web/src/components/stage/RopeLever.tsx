@@ -6,8 +6,8 @@ import { CLOSING_MS } from "@/lib/stage/motion";
 
 // The rope lever (design v2): a gold rope from the top edge with a tassel and the vertical
 // label "Pull · performance". A real button: tap it, press Enter or Space, or drag it down.
-// Once this week's performance is done it turns grey, reads "Done this week" and is disabled
-// until Monday. The rope follows your finger while dragging; under reduced motion it doesn't.
+// Once a performance is done it turns grey, reads "Next on Thu" and is disabled until that day,
+// 7 days on (#116). The rope follows your finger while dragging; under reduced motion it doesn't.
 // The cord runs on above the screen's edge, so pulling brings more of it down, as a real rope
 // does, and no gap ever opens over it. Only `transform` moves, so it stays smooth (#119).
 
@@ -18,13 +18,13 @@ const ABOVE_PX = 270; // more cord above the edge: enough for the full pull, who
 const CLOSING_PX = 190; // how far down it's pulled while the curtains close
 
 export function RopeLever({
-  done,
+  next,
   href = "/performance",
   onPull,
   closing = false,
   returning = false,
 }: {
-  done: boolean;
+  next: string | null; // the day the next Performance opens, while it's still to come
   href?: string;
   // Instead of navigating: Stage plays the closing curtains first (PerformanceRope).
   onPull?: () => void;
@@ -35,6 +35,7 @@ export function RopeLever({
 }) {
   const router = useRouter();
   const [pull, setPull] = useState(0);
+  const done = next != null;
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
 
   function go() {
@@ -50,7 +51,7 @@ export function RopeLever({
     <button
       type="button"
       disabled={done}
-      aria-label={done ? "Performance done · next on Monday" : "Pull for this week’s performance"}
+      aria-label={next ? `Performance done · next on ${dayName(next, "long")}` : "Pull for this week’s performance"}
       onClick={() => {
         // A drag already decided on pointer up; a tap or the keyboard lands here.
         if (drag.current?.moved) return;
@@ -110,9 +111,17 @@ export function RopeLever({
           <span className="-mb-2.5 h-3 w-3.5" style={{ background: `repeating-linear-gradient(90deg, ${light} 0 2px, transparent 2px 3px)` }} />
         </span>
         <span aria-hidden="true" className="mt-[18px] text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-ink-2 [writing-mode:vertical-rl]">
-          {done ? "Done this week" : "Pull · performance"}
+          {next ? `Next on ${dayName(next, "short")}` : "Pull · performance"}
         </span>
       </span>
     </button>
   );
+}
+
+/** "Thu", or "Thursday 31 December", for a YYYY-MM-DD day. */
+function dayName(day: string, style: "short" | "long"): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  return style === "short"
+    ? d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })
+    : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 }

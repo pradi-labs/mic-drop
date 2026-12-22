@@ -40,8 +40,8 @@ Bottom nav on all tab screens: Stage, Dashboard, Green Room, Profile (see Stage-
 
 - **Tongue twister (#122, in place of the quote):** one per day, the same all day, from a list of 40 (`lib/stage/twisters.ts`): thirty of our own and ten traditional ones. Serif italic; the long ones are set smaller. "Today's tongue twister" under it.
 - **Focus card:** "This week's focus · Day 3 of 7", metric name, "Started at 2 · now 3 / 5", coral progress bar for the week. Below a hairline: today's exercise (name, duration, one-line instruction) and the 72 px yellow mic labelled "Start" → `/exercise/[id]`. Done state: "Siren passed", result, green tick "Done today" → exercise result.
-- **Graph card:** focus metric score per day this week (Mon to Sun), future days as grey dots.
-- **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once this week's performance is done, rope turns grey and reads "Done this week" (Stage-PerfDone) and is disabled until Monday.
+- **Graph card (#116):** the exercise's own number (Siren's semitones, Pace lock's words a minute) on each of the focus's 7 days, counted from the Performance that picked it: each day's best try, against the goal. Not the 0 to 10 score. Future days as grey dots. "up 2.4 since Thu" on the right.
+- **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once a Performance is done, the rope turns grey, reads "Next on Thu" (Stage-PerfDone) and is disabled until that day, 7 days after the Performance (#116).
 - **No curtains on the Stage screen.** Curtains appear only when the Performance starts.
 
 ## Performance animation spec
@@ -128,7 +128,7 @@ Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgem
 1. Light theme only; ink primary buttons; yellow only for record/mic and streak.
 2. Score bars, not dots. Weakest metric expands in place on the Scorecard.
 3. The exercise gives a pass/fail result screen, not a Scorecard. The Performance gives the full Scorecard. *(Assumption: not yet confirmed.)*
-4. Performance: once a week, 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Once this week's is scored or being scored, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. An unsent set that's sent again goes as practice if it was recorded before this week, or if this week's set is already done. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
+4. Performance: once every 7 days, counted from the last one (#116), 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Until the next one opens, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. An unsent set that's sent again goes as practice if it was recorded more than 7 days ago, or if a set was taken in the last 7 days. Its weakest metric is the focus from that day, for 7 days; Stage's graph shows the exercise's own number (Siren's semitones), not the Dashboard score. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
 5. Streak shows only on Profile.
 6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other. Its last group, **Articulation**, isn't a scored metric: it holds the tongue twister (#123), the day's twister from Stage said three times. It never shows on the Dashboard or becomes the focus.
 

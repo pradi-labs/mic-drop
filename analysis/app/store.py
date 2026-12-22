@@ -182,7 +182,7 @@ class SupabaseStore:
         return self._check(r, "starting the focus week").json()[0]
 
     def set_focus_week(self, row: dict) -> dict:
-        """Insert, or replace the week that starts on the same day (next week's, from a set)."""
+        """Insert, or replace the focus that starts on the same day (a Performance's, #116)."""
         r = self._http.post(
             "/rest/v1/focus_weeks",
             params={"on_conflict": "user_id,start_date"},

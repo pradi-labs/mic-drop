@@ -4,12 +4,12 @@ import { Backdrop } from "@/components/stage/Backdrop";
 import { PerformanceRope } from "@/components/stage/PerformanceRope";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
-import { DayChart } from "@/components/ui/LineChart";
+import { MeasureChart } from "@/components/ui/LineChart";
 import { MicLink } from "@/components/ui/RecordButton";
 import { durationText, type Figure } from "@/lib/exercise/model";
 import type { Exercise } from "@/lib/home/model";
 import { LABEL, type Metric, SCORE_MAX } from "@/lib/scorecard/model";
-import { weekDelta } from "@/lib/stage/model";
+import { type MeasureChartData, measureDelta } from "@/lib/stage/model";
 
 // Stage (design v2): today's line, this week's focus with today's exercise behind one yellow
 // mic, the focus metric day by day, and the rope that starts the weekly Performance.
@@ -20,15 +20,15 @@ export type StageData = {
   // null: no focus yet (before the first scored take).
   focus: {
     metric: Metric;
-    day: number; // 1 (Monday) to 7
+    day: number; // 1 to 7, from the day the focus started (#116)
     startScore: number | null;
     nowScore: number | null;
-    days: (number | null | undefined)[]; // Monday to Sunday
+    chart: MeasureChartData | null; // the exercise's own number, day by day; null before a try
   } | null;
   exercise: Exercise | null;
   // Today's pass: the card shows it ticked, with the number.
   passedToday: { figure: Figure | null } | null;
-  performanceDone: boolean;
+  nextPerformance: string | null; // the day the next Performance opens, while it's still to come
 };
 
 const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
@@ -39,14 +39,14 @@ export function StageView({ data, ropeHref }: { data: StageData; ropeHref?: stri
     <main className="relative flex flex-1 flex-col overflow-hidden">
       <Backdrop />
       <h1 className="sr-only">Stage</h1>
-      <PerformanceRope done={data.performanceDone} href={ropeHref} />
+      <PerformanceRope next={data.nextPerformance} href={ropeHref} />
       <div className="relative flex flex-1 flex-col gap-3.5 pt-16 pr-[54px] pb-6 pl-5">
         <TwisterLine text={data.twister} />
         <div className="h-1" />
         {data.focus ? (
           <>
             <FocusCard focus={data.focus} exercise={data.exercise} passed={data.passedToday} />
-            <WeekCard metric={data.focus.metric} days={data.focus.days} />
+            {data.exercise && <TriesCard exercise={data.exercise} chart={data.focus.chart} />}
           </>
         ) : (
           <NoFocus />
@@ -148,28 +148,31 @@ function FocusCard({
   );
 }
 
-const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-function WeekCard({ metric, days }: { metric: Metric; days: (number | null | undefined)[] }) {
-  const delta = weekDelta(days);
-  const said = days
-    .map((v, i) => (typeof v === "number" ? `${DAY_NAMES[i]} ${fmt(v)}` : null))
-    .filter(Boolean)
-    .join(", ");
+/** The exercise's own number on each of the focus's 7 days (#116), not the Dashboard's score. */
+function TriesCard({ exercise, chart }: { exercise: Exercise; chart: MeasureChartData | null }) {
+  const delta = chart ? measureDelta(chart) : null;
+  const said = chart
+    ? chart.days
+        .filter((d) => typeof d.value === "number")
+        .map((d) => `${d.label} ${fmt(d.value as number)}`)
+        .join(", ")
+    : "";
   return (
-    <section className={CARD} aria-label={`${LABEL[metric]} this week`}>
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-display text-[15px] font-medium leading-[1.2]">{LABEL[metric]} this week</h2>
-        {delta && (
-          <p className={`tabular text-[13px] font-medium leading-none ${delta.startsWith("down") ? "text-ink-2" : "text-up"}`}>{delta}</p>
-        )}
+    <section className={CARD} aria-label={`${exercise.title}, day by day`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="font-display text-[15px] font-medium leading-[1.2]">{exercise.title}</h2>
+          {chart && <span className="text-xs leading-none text-ink-2">Best try each day, {chart.unit}</span>}
+        </div>
+        {delta && <p className={`tabular shrink-0 pt-0.5 text-[13px] font-medium leading-none ${delta.good ? "text-up" : "text-ink-2"}`}>{delta.text}</p>}
       </div>
-      <div className="pt-3">
-        <DayChart
-          days={days}
-          label={said ? `${LABEL[metric]} scores this week: ${said}` : `No ${LABEL[metric]} scores yet this week`}
-        />
-      </div>
+      {chart ? (
+        <div className="pt-3">
+          <MeasureChart days={chart.days} goal={chart.goal} label={said ? `${exercise.title}, ${chart.unit}: ${said}` : `No ${exercise.title} tries yet`} />
+        </div>
+      ) : (
+        <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">Your best try each day shows here, against the goal.</p>
+      )}
     </section>
   );
 }

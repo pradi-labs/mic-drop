@@ -6,9 +6,10 @@ import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
 import { TWISTERS } from "@/lib/stage/twisters";
 
-// Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus week, day 3).
+// Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus, day 3 of 7).
 // /home-preview?state=today (default) | done | perfdone | new
 // &twister=0..39: that tongue twister (4 is the longest)
+// &ex=pace: Pace lock instead of Siren, whose numbers and unit are the longest
 export default function Preview(props: PageProps<"/">) {
   if (previewsOff()) notFound();
   return (
@@ -29,6 +30,14 @@ const SIREN = {
   duration_s: 60,
 };
 
+const PACE = {
+  id: "R1-pace-lock",
+  metric: "rate" as const,
+  title: "Pace lock",
+  instruction: "Read the passage at a steady 130 to 150 words a minute.",
+  duration_s: 60,
+};
+
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const state = String(params.state ?? "today");
@@ -43,11 +52,31 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
             day: 3,
             startScore: 4,
             nowScore: done ? 9.1 : 6,
-            days: [4, 4.8, done ? 9.1 : 6, undefined, undefined, undefined, undefined],
+            // The focus started on Saturday 19 Dec (#116): Siren's semitones on each day.
+            chart: {
+              unit: "semitones",
+              goal: { min: 10 },
+              better: "higher",
+              days: ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].map((label, i) => ({
+                date: `2026-12-${19 + i}`,
+                label,
+                value: i === 0 ? 6.2 : i === 1 ? 8.5 : i === 2 ? (done ? 11.4 : 9.1) : undefined,
+              })),
+            },
           },
     exercise: SIREN,
     passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 10 or more" } } : null,
-    performanceDone: state === "perfdone",
+    nextPerformance: state === "perfdone" ? "2026-12-26" : null,
   };
+  if (params.ex === "pace" && data.focus) {
+    data.exercise = PACE;
+    data.focus.metric = "rate";
+    data.focus.chart = {
+      unit: "words a minute",
+      goal: { min: 130, max: 150 },
+      better: "band",
+      days: data.focus.chart!.days.map((d, i) => ({ ...d, value: [185, 170, 145][i] })),
+    };
+  }
   return <StageView data={data} ropeHref="/home-preview/performance" />;
 }

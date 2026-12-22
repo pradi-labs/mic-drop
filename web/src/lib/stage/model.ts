@@ -1,7 +1,8 @@
 // Stage (design v2): the week's day count, and each day's score for the focus
 // metric. Pure functions, so the page, the dev preview and checks share them.
 
-import { addDays, weekDates } from "@/lib/home/model";
+import { addDays } from "@/lib/home/model";
+import { type Measure, measureOf } from "@/lib/exercise/model";
 import { SCORE_MAX } from "@/lib/scorecard/model";
 
 // ---------- The week ----------
@@ -71,27 +72,70 @@ function rawScore(result: Record<string, unknown>): number | null {
 
 export type Attempt = { local_date: string; passed: boolean | null; result: ExerciseResult; created_at?: string };
 
+// ---------- The focus, 7 days at a time (#116) ----------
+
+const FOCUS_DAYS = 7;
+
 /**
- * Monday to Sunday: each day's best score from the week's exercise takes, null for a past day
- * with none, undefined for a day still to come.
+ * Where today falls in the focus that started on `start`: the first of its 7 days, and today's
+ * number (1 to 7). A focus with no Performance since carries on, 7 days at a time.
  */
-export function dayScores(attempts: Attempt[], today: string): (number | null | undefined)[] {
-  return weekDates(today).map((date) => {
-    if (date > today) return undefined;
-    const scores = attempts.filter((a) => a.local_date === date).map((a) => exerciseScore(a.result, a.passed)).filter((s): s is number => s != null);
-    return scores.length ? Math.max(...scores) : null;
-  });
+export function focusPeriod(start: string, today: string): { from: string; day: number } {
+  const n = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000));
+  return { from: addDays(start, FOCUS_DAYS * Math.floor(n / FOCUS_DAYS)), day: (n % FOCUS_DAYS) + 1 };
 }
 
-/** "up 1 since Mon", "down 0.5 since Mon", "same as Mon", or null with fewer than 2 days. */
-export function weekDelta(days: (number | null | undefined)[]): string | null {
-  const got = days.filter((d): d is number => typeof d === "number");
+export type MeasureDay = { date: string; label: string; value: number | null | undefined };
+export type MeasureChartData = { days: MeasureDay[]; unit: string; goal: Measure["goal"]; better: Measure["better"] };
+
+/** For tries that tie on exerciseScore, which stops at 10 (and at 7.9 for a fail): the better number first. */
+function betterFirst(x: Measure, y: Measure): number {
+  if (x.better === "higher") return y.value - x.value;
+  if (x.better === "lower") return x.value - y.value;
+  const middle = (m: Measure) => ((m.goal.min ?? m.value) + (m.goal.max ?? m.value)) / 2;
+  return Math.abs(x.value - middle(x)) - Math.abs(y.value - middle(y));
+}
+
+/**
+ * Stage's graph: the exercise's own number on each of the focus's 7 days, from that day's best
+ * take (by exerciseScore, so "best" means closest to the goal whichever way it points). null is
+ * a past day with none, undefined a day still to come. null when no take has a number yet.
+ */
+export function measureDays(attempts: Attempt[], from: string, today: string): MeasureChartData | null {
+  let shape: Measure | null = null;
+  const days = Array.from({ length: FOCUS_DAYS }, (_, i): MeasureDay => {
+    const date = addDays(from, i);
+    const label = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+    if (date > today) return { date, label, value: undefined };
+    const best = attempts
+      .filter((a) => a.local_date === date && measureOf(a.result))
+      .sort(
+        (x, y) =>
+          (exerciseScore(y.result, y.passed) ?? 0) - (exerciseScore(x.result, x.passed) ?? 0) ||
+          betterFirst(measureOf(x.result)!, measureOf(y.result)!),
+      )[0];
+    const m = best ? measureOf(best.result) : null;
+    if (m) shape = m;
+    return { date, label, value: m ? m.value : null };
+  });
+  const s = shape as Measure | null;
+  return s ? { days, unit: s.unit, goal: s.goal, better: s.better } : null;
+}
+
+const one = (v: number) => (Math.round(v * 10) / 10).toString();
+
+/** "up 2.4 since Thu" (the unit is in the card's subtitle), and whether that's the right way, or null with fewer than 2 days. */
+export function measureDelta(chart: MeasureChartData): { text: string; good: boolean } | null {
+  const got = chart.days.filter((d): d is MeasureDay & { value: number } => typeof d.value === "number");
   if (got.length < 2) return null;
-  const first = days.findIndex((d) => typeof d === "number");
-  const label = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][first];
-  const diff = Math.round((got.at(-1)! - got[0]) * 10) / 10;
-  if (diff === 0) return `same as ${label}`;
-  return `${diff > 0 ? "up" : "down"} ${Math.abs(diff)} since ${label}`;
+  const first = got[0];
+  const last = got.at(-1)!;
+  const diff = Math.round((last.value - first.value) * 10) / 10;
+  if (diff === 0) return { text: `same as ${first.label}`, good: true };
+  const { min, max } = chart.goal;
+  const gap = (v: number) => (min != null && v < min ? min - v : max != null && v > max ? v - max : 0);
+  const good = chart.better === "higher" ? diff > 0 : chart.better === "lower" ? diff < 0 : gap(last.value) <= gap(first.value);
+  return { text: `${diff > 0 ? "up" : "down"} ${one(Math.abs(diff))} since ${first.label}`, good };
 }
 
 // ---------- Tries ----------

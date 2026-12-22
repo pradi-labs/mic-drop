@@ -13,7 +13,7 @@ import { CLOSING_MS } from "@/lib/stage/motion";
 // The motion is CSS (globals.css, "Stage's curtains") on transform and opacity only, and the
 // curtains wait off screen, already drawn: the Performance starts loading on the same pull, and a
 // frame-by-frame animation here froze and then jumped while it did (#119).
-export function PerformanceRope({ done, href = "/performance" }: { done: boolean; href?: string }) {
+export function PerformanceRope({ next, href = "/performance" }: { next: string | null; href?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "closing" | "reopening">("idle");
 
@@ -35,7 +35,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
   return (
     <>
       <RopeLever
-        done={done}
+        next={next}
         closing={mode === "closing"}
         returning={mode === "reopening"}
         onPull={() => {

@@ -378,10 +378,8 @@ def test_a_scored_take_starts_a_focus_week_and_the_next_keeps_it(run, tmp_path):
     assert r.status_code == 200
     started = r.json()["focus_week"]
     assert (started["metric"], started["baseline_recording_id"]) == ("melody", RID)
-    assert (
-        started["start_date"] == monday(local_today(store.timezone)).isoformat()
-    )  # this week, from Monday
-    assert len(store.weeks) == 1  # a baseline never picks next week
+    assert started["start_date"] == local_today(store.timezone).isoformat()  # from today (#116)
+    assert len(store.weeks) == 1
 
     second = "6f3b2b0e-0000-4000-8000-000000000002"
     path = f"tmp/{USER}/{second}.m4a"
@@ -393,39 +391,35 @@ def test_a_scored_take_starts_a_focus_week_and_the_next_keeps_it(run, tmp_path):
 
 
 @needs_ffmpeg
-def test_the_newest_performance_of_the_week_picks_next_weeks_focus(run, tmp_path):
+def test_a_performance_switches_the_focus_at_once(run, tmp_path):
+    # #116: the weakest metric is the focus from the day of the Performance, not next Monday.
     store = FakeStore(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
-    this = monday(local_today(store.timezone)).isoformat()
-    nxt = (monday(local_today(store.timezone)) + timedelta(days=7)).isoformat()
-    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": this, "id": "w0"}]
+    today = local_today(store.timezone)
+    old = (today - timedelta(days=9)).isoformat()
+    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": old, "id": "w0"}]
     r = run(store)
-    assert r.status_code == 200 and r.json()["focus_week"] is None  # this week's stays
-    assert [(w["start_date"], w["metric"]) for w in store.weeks] == [
-        (this, "pause"),
-        (nxt, "melody"),
-    ]
+    assert r.status_code == 200
+    started = r.json()["focus_week"]
+    assert (started["metric"], started["start_date"]) == ("melody", today.isoformat())
+    assert store.latest_focus_week(USER, on=today)["metric"] == "melody"  # Stage shows it now
 
     second = "6f3b2b0e-0000-4000-8000-000000000002"
     path = f"tmp/{USER}/{second}.m4a"
     store.row = row(id=second, kind="performance", tmp_audio_path=path)
     store.files[path] = clip(tmp_path, 3.0)
     run(store, recording_id=second)
-    upcoming = [w for w in store.weeks if w["start_date"] == nxt]
-    assert len(upcoming) == 1 and upcoming[0]["baseline_recording_id"] == second  # newest wins
-    assert (
-        store.latest_focus_week(USER, on=local_today(store.timezone))["metric"] == "pause"
-    )  # not yet
+    todays = [w for w in store.weeks if w["start_date"] == today.isoformat()]
+    assert len(todays) == 1 and todays[0]["baseline_recording_id"] == second  # newest wins
 
 
 @needs_ffmpeg
-def test_a_practice_take_after_the_performance_keeps_next_weeks_focus(run, tmp_path):
+def test_a_practice_take_after_the_performance_keeps_its_focus(run, tmp_path):
     # #101 review: a take from Record (a video's sound too) is `daily`, and isn't a set.
     store = FakeStore(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
-    this = monday(local_today(store.timezone)).isoformat()
-    nxt = (monday(local_today(store.timezone)) + timedelta(days=7)).isoformat()
-    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": this, "id": "w0"}]
+    old = (monday(local_today(store.timezone)) - timedelta(days=7)).isoformat()
+    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": old, "id": "w0"}]
     run(store)
-    picked = [w for w in store.weeks if w["start_date"] == nxt]
+    picked = list(store.weeks)
 
     practice = "6f3b2b0e-0000-4000-8000-000000000003"
     path = f"tmp/{USER}/{practice}.wav"
@@ -433,7 +427,7 @@ def test_a_practice_take_after_the_performance_keeps_next_weeks_focus(run, tmp_p
     store.files[path] = clip(tmp_path, 3.0)
     r = run(store, recording_id=practice)
     assert r.status_code == 200 and r.json()["focus_week"] is None
-    assert [w for w in store.weeks if w["start_date"] == nxt] == picked
+    assert store.weeks == picked
 
 
 def exercise_analyzer(measures: dict):
@@ -572,7 +566,7 @@ def test_a_focus_week_error_of_any_kind_never_fails_the_take(run, tmp_path, fail
     setattr(store, fails, broken)
     r = run(store)
     assert r.status_code == 200
-    # Next week's focus failing still keeps this week's, which was saved first.
+    # A practice take with no focus yet starts one; set_focus_week is only for a Performance.
     assert (r.json()["focus_week"] is None) == (fails != "set_focus_week")
     assert store.row["status"] == "done"
     assert PATH not in store.files and store.row["tmp_audio_path"] is None  # audio deleted
