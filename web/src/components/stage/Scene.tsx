@@ -126,12 +126,13 @@ function StraightPanel() {
   );
 }
 
-/** The gold-framed title card on the closed curtain (Perf-2). */
-export function TitleCard({ name, week }: { name: string; week: number }) {
+/** The gold-framed title card on the closed curtain (Perf-2). Eases in; `leaving` fades it out. */
+export function TitleCard({ name, week, leaving = false }: { name: string; week: number; leaving?: boolean }) {
   return (
     <div
       role="status"
-      className="absolute left-1/2 z-[5] w-[250px] -translate-x-1/2 rounded-md border-2 border-gold bg-[#FFF8EC] px-[18px] py-[22px] text-center shadow-[0_0_0_5px_#FFF8EC,0_0_0_6px_var(--gold-dark)]"
+      className="title-card absolute left-1/2 z-[7] w-[250px] -translate-x-1/2 rounded-md border-2 border-gold bg-[#FFF8EC] px-[18px] py-[22px] text-center shadow-[0_0_0_5px_#FFF8EC,0_0_0_6px_var(--gold-dark)]"
+      data-leaving={leaving || undefined}
       style={{ top: "calc(50% - 122px)" }}
     >
       <p className="text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-gold-dark">Tonight</p>

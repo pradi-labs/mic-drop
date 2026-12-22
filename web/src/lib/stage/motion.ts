@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 // The Performance's curtain timings (DESIGN.md, "Performance animation spec"). The one place the
 // app runs custom animation; everything else uses the token transitions.
 export const CLOSING_MS = 550;
-export const CLOSED_HOLD_MS = 850; // the spec allows 600 to 1100
+export const CLOSED_HOLD_MS = 1100; // the spec allows 600 to 1100; the title card takes 350 of it to ease in
 export const LEAVE_HOLD_MS = 600;
 export const OPENING_MS = 800;
 export const STAND_MS = 900;

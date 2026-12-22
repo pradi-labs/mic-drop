@@ -143,7 +143,6 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
         <>
           <ClosedCurtains />
           <Valance open={false} />
-          {phase === "closed" && <TitleCard name={name} week={week} />}
         </>
       ) : (
         <>
@@ -152,12 +151,16 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
           <Valance open />
           {phase === "opening" && (
             <div aria-hidden="true" className="absolute inset-x-0 top-[300px] z-[8] text-center text-[#FFF7EE]" style={{ opacity: opening < 0.5 ? 1 : Math.max(0, 1 - (stand - 0.5) / 0.5) }}>
-              <p className="font-voice text-[34px] italic leading-[1.1]">Curtains up.</p>
-              <p className="pt-2 text-[13px] leading-[1.4] text-[#FFF7EE]/70">Lights on you. One breath, then go.</p>
+              <div className="curtains-up">
+                <p className="font-voice text-[34px] italic leading-[1.1]">Curtains up.</p>
+                <p className="pt-2 text-[13px] leading-[1.4] text-[#FFF7EE]/70">Lights on you. One breath, then go.</p>
+              </div>
             </div>
           )}
         </>
       )}
+      {/* Stays through the opening so it can fade out as the curtains part (#119). */}
+      {(phase === "closed" || (phase === "opening" && held01 === null)) && <TitleCard name={name} week={week} leaving={phase === "opening"} />}
 
       {/* The live UI: close, timer, prompt or meter, record. Fades in once the stage is lit. */}
       <div

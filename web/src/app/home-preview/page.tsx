@@ -50,5 +50,5 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     performanceDone: state === "perfdone",
   };
   if (state === "new") data.quote = quoteFor("2026-12-16");
-  return <StageView data={data} />;
+  return <StageView data={data} ropeHref="/home-preview/performance" />;
 }

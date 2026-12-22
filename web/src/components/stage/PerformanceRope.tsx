@@ -41,10 +41,12 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
           setMode("closing");
         }}
       />
+      {/* Fixed to the whole screen, over the tab bar too: the Performance has no bar, so one left
+          showing would vanish as it opens. As wide as the app's column (layout.tsx). */}
       <div
         aria-hidden="true"
         data-curtains={mode}
-        className={`absolute inset-0 z-20 overflow-hidden ${mode === "idle" ? "pointer-events-none" : "pointer-events-auto"}`}
+        className={`fixed inset-y-0 left-1/2 z-20 w-full max-w-[480px] -translate-x-1/2 overflow-hidden ${mode === "idle" ? "pointer-events-none" : "pointer-events-auto"}`}
         style={{ "--closing": `${CLOSING_MS}ms` } as CSSProperties}
         onAnimationEnd={(e) => {
           // Everything ends together; the left panel speaks for all of it.
