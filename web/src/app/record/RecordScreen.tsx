@@ -197,7 +197,7 @@ export function UploadVideo({ onTake, onStage = false }: { onTake: (take: Take) 
     } catch (e) {
       if (shown.current) setError(e instanceof VideoError ? e.message : "Couldn't read that video. Try another one.");
     } finally {
-      if (shown.current) setReading(false);
+      setReading(false); // even off screen: Next keeps this state, so the button would stay stuck
       if (input.current) input.current.value = ""; // picking the same file again still fires
     }
   }
