@@ -111,6 +111,32 @@ body {
   }
 }
 
+/* Stage's curtains (#119, PerformanceRope): off screen until the rope is pulled, then they slide
+   in and the valance drops; back from the Performance, the reverse. Transform and opacity only,
+   so the browser runs it apart from the page's own work. The right panel is mirrored, so the
+   same slide brings it in from the right. */
+@keyframes curtain-close { from { transform: translateX(-101%); } to { transform: none; } }
+@keyframes curtain-open { from { transform: none; } to { transform: translateX(-101%); } }
+@keyframes valance-close { from { transform: translateY(-61px); } to { transform: none; } }
+@keyframes valance-open { from { transform: none; } to { transform: translateY(-61px); } }
+@keyframes wall-close { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wall-open { from { opacity: 1; } to { opacity: 0; } }
+[data-curtains] :is([data-panel], [data-valance], [data-wall]) {
+  animation: var(--closing) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+[data-curtains] [data-panel] { transform: translateX(-101%); will-change: transform; }
+[data-curtains] [data-valance] { transform: translateY(-61px); will-change: transform; }
+[data-curtains] [data-wall] { opacity: 0; will-change: opacity; }
+[data-curtains="closing"] [data-panel] { animation-name: curtain-close; }
+[data-curtains="closing"] [data-valance] { animation-name: valance-close; }
+[data-curtains="closing"] [data-wall] { animation-name: wall-close; }
+[data-curtains="reopening"] [data-panel] { animation-name: curtain-open; }
+[data-curtains="reopening"] [data-valance] { animation-name: valance-open; }
+[data-curtains="reopening"] [data-wall] { animation-name: wall-open; }
+@media (prefers-reduced-motion: reduce) {
+  [data-curtains] :is([data-panel], [data-valance], [data-wall]) { animation-duration: 0s; }
+}
+
 /* The applause while a Performance is scored (#95, design Perf-6): confetti rising off the
    stage and gold ripples from the spotlight. Gone under reduced motion: the line stays. */
 @keyframes applause-rise {

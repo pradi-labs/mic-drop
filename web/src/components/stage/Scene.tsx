@@ -96,23 +96,17 @@ export function Valance({ open, drop = 1 }: { open: boolean; drop?: number }) {
   );
 }
 
-/** Closed curtains: two panels meeting in the middle, top to bottom (Perf-2; no floor). */
-export function ClosedCurtains({ share = 1 }: { share?: number }) {
+/**
+ * Closed curtains: two panels meeting in the middle, top to bottom (Perf-2; no floor). Stage
+ * slides them by `data-panel` (PerformanceRope, globals.css).
+ */
+export function ClosedCurtains() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3]">
-      <PanelPair share={share} />
-    </div>
-  );
-}
-
-// Two straight panels, each `share` of half the width, measured from the container.
-function PanelPair({ share }: { share: number }) {
-  return (
-    <div className="absolute inset-0">
-      <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${share * 50}%` }}>
+      <div data-panel="left" className="absolute inset-y-0 left-0 w-1/2">
         <StraightPanel />
       </div>
-      <div className="absolute inset-y-0 right-0 -scale-x-100 overflow-hidden" style={{ width: `${share * 50}%` }}>
+      <div data-panel="right" className="absolute inset-y-0 right-0 w-1/2 -scale-x-100">
         <StraightPanel />
       </div>
     </div>
