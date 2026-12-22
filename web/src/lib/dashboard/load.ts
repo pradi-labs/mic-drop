@@ -24,8 +24,7 @@ export function dashboardData(input: {
   today: string;
   tz: string | null | undefined;
   joinedDay: string;
-  focusMetric: Metric | null; // this week's
-  nextFocusMetric?: Metric | null; // next week's, once this week's Performance has picked it (#83)
+  focusMetric: Metric | null; // the focus now: the latest Performance's pick from the day it's taken (#116)
   takes: ScoredTake[];
   exercises: ExerciseTake[];
   tonalityDetail: Record<string, unknown> | null;
@@ -46,17 +45,15 @@ export function dashboardData(input: {
   const perfs = performancesOf(inWindow, tz);
   const byPerf = perfs.length > 0;
   const cards = byPerf ? performanceCards(perfs) : metricCards(inWindow, exInWindow, weeks, today, tz);
-  const ordered = byPerf ? orderByPerformance(cards, input.nextFocusMetric ?? input.focusMetric) : orderCards(cards, input.focusMetric);
+  const ordered = byPerf ? orderByPerformance(cards, input.focusMetric) : orderCards(cards, input.focusMetric);
   const weakest = ordered.focus?.metric;
   const focusLabel = !byPerf
     ? ordered.focusIsWeakest
       ? "Weakest · this week’s focus"
       : "This week’s focus"
-    : weakest && weakest === input.nextFocusMetric
-      ? "Weakest · next week’s focus"
-      : weakest && weakest === input.focusMetric
-        ? "Weakest · this week’s focus"
-        : "Weakest";
+    : weakest && weakest === input.focusMetric
+      ? "Weakest · this week’s focus"
+      : "Weakest";
   return {
     performances: perfs.length,
     focusLabel,

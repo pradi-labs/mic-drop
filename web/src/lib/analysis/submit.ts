@@ -120,6 +120,6 @@ export async function requestAnalysis(recordingId: string, signal?: AbortSignal)
     dataUnsettled(); // a timeout or an error here may still end with a scored take
     throw new SubmitError(body.error ?? body.detail ?? `Analysis failed (${res.status})`, "analyze", res.status);
   }
-  dataChanged(); // its scores, an exercise's result, next week's focus
+  dataChanged(); // its scores, an exercise's result, a new focus
   return body as AnalyzeResult;
 }

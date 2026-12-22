@@ -39,23 +39,13 @@ async function Progress() {
   const since = `${windowStart(today)}T00:00:00Z`;
   const sinceDay = windowStart(today);
 
-  const [focusRes, nextRes, recRes, exRes, rangeRes] = await Promise.all([
+  const [focusRes, recRes, exRes, rangeRes] = await Promise.all([
     supabase
       .from("focus_weeks")
       .select("metric")
       .eq("user_id", userId)
-      // Next week's focus is saved ahead, from this week's Performance (#83): not yet.
+      // The focus now: a Performance's starts the day it's taken (#116).
       .lte("start_date", today)
-      .order("start_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    // Next week's, saved ahead by this week's Performance: the Weakest card says so (#96).
-    supabase
-      .from("focus_weeks")
-      .select("metric")
-      .eq("user_id", userId)
-      .gt("start_date", today)
       .order("start_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1)
@@ -102,7 +92,6 @@ async function Progress() {
         tz,
         joinedDay: profile?.created_at ? localDate(tz, new Date(profile.created_at)) : today,
         focusMetric: (focusRes.data?.metric as Metric | undefined) ?? null,
-        nextFocusMetric: (nextRes.data?.metric as Metric | undefined) ?? null,
         takes,
         exercises,
         tonalityDetail: tonality?.detail ?? null,

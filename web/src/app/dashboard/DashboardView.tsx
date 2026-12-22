@@ -25,7 +25,7 @@ import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
 export type DashboardData = {
   summary: string; // "4 weeks · 23 takes · 3 performances"
   performances: number; // in the last 4 weeks; 0: weekly averages, as before #96
-  focusLabel: string; // the coral card's eyebrow: "Weakest · next week’s focus"
+  focusLabel: string; // the coral card's eyebrow: "Weakest · this week’s focus"
   early: boolean; // fewer than 2 weeks: one dot each and a note
   ordered: Ordered;
   overall: OverallWeek[];
