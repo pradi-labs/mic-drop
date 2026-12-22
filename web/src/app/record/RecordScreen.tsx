@@ -179,17 +179,25 @@ export function UploadVideo({ onTake, onStage = false }: { onTake: (take: Take) 
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
+  // Reading a long video takes a while. If you go live or leave meanwhile, this is gone from the
+  // screen, and the video you moved on from must not become the take (#105 review).
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => void (shown.current = false);
+  }, []);
 
   async function onPick(file: File | undefined) {
     if (!file) return;
     setError("");
     setReading(true);
     try {
-      onTake(await takeFromVideo(file));
+      const take = await takeFromVideo(file);
+      if (shown.current) onTake(take);
     } catch (e) {
-      setError(e instanceof VideoError ? e.message : "Couldn't read that video. Try another one.");
+      if (shown.current) setError(e instanceof VideoError ? e.message : "Couldn't read that video. Try another one.");
     } finally {
-      setReading(false);
+      setReading(false); // even off screen: Next keeps this state, so the button would stay stuck
       if (input.current) input.current.value = ""; // picking the same file again still fires
     }
   }
