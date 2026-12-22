@@ -51,7 +51,20 @@ export type PerfPreview = {
   scoring?: { done: number; scored: boolean; overall: number | null };
 };
 
-export function PerformanceScreen({ name, week, prompts, preview }: { name: string; week: number; prompts: Prompt[]; preview?: PerfPreview }) {
+// `homeHref`: where leaving goes; the dev preview has its own Stage, which needs no sign-in.
+export function PerformanceScreen({
+  name,
+  week,
+  prompts,
+  preview,
+  homeHref = "/",
+}: {
+  name: string;
+  week: number;
+  prompts: Prompt[];
+  preview?: PerfPreview;
+  homeHref?: string;
+}) {
   const router = useRouter();
   const realRec = useRecorder();
   const rec = preview ? previewRecorder(realRec, preview) : realRec;
@@ -90,7 +103,7 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
       sessionStorage.setItem(CURTAIN_KEY, "1");
     } catch {}
     setPhase("left");
-    router.push("/");
+    router.push(homeHref);
   });
 
   function leave() {
@@ -142,22 +155,25 @@ export function PerformanceScreen({ name, week, prompts, preview }: { name: stri
       {closedLook ? (
         <>
           <ClosedCurtains />
-          <Valance open={false} />
-          {phase === "closed" && <TitleCard name={name} week={week} />}
+          <Valance />
         </>
       ) : (
         <>
           <Curtain width={lerp(half, drapeW, open)} height={drapeH} tie={open} z={5} />
           <Curtain width={lerp(half, drapeW, open)} height={drapeH} tie={open} flip z={5} />
-          <Valance open />
+          <Valance lit={open} />
           {phase === "opening" && (
             <div aria-hidden="true" className="absolute inset-x-0 top-[300px] z-[8] text-center text-[#FFF7EE]" style={{ opacity: opening < 0.5 ? 1 : Math.max(0, 1 - (stand - 0.5) / 0.5) }}>
-              <p className="font-voice text-[34px] italic leading-[1.1]">Curtains up.</p>
-              <p className="pt-2 text-[13px] leading-[1.4] text-[#FFF7EE]/70">Lights on you. One breath, then go.</p>
+              <div className="curtains-up">
+                <p className="font-voice text-[34px] italic leading-[1.1]">Curtains up.</p>
+                <p className="pt-2 text-[13px] leading-[1.4] text-[#FFF7EE]/70">Lights on you. One breath, then go.</p>
+              </div>
             </div>
           )}
         </>
       )}
+      {/* Stays through the opening so it can fade out as the curtains part (#119). */}
+      {(phase === "closed" || (phase === "opening" && held01 === null)) && <TitleCard name={name} week={week} leaving={phase === "opening"} />}
 
       {/* The live UI: close, timer, prompt or meter, record. Fades in once the stage is lit. */}
       <div
@@ -356,7 +372,7 @@ function Ovation({ take, preview, onAgain }: { take: Take; preview?: PerfPreview
       <MicFromBehind height={size.h} rise={1} />
       <Curtain width={drapeW} height={size.h} tie={1} z={5} />
       <Curtain width={drapeW} height={size.h} tie={1} flip z={5} />
-      <Valance open />
+      <Valance lit={1} />
       <Applause
         height={size.h}
         width={size.w}

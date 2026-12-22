@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
+import { ClosedStage } from "@/app/performance/ClosedStage";
 import { PerformanceScreen, type PerfPreview } from "@/app/performance/PerformanceScreen";
 
 // Development and Vercel previews only (lib/previews.ts): the Performance with sample data (Aditya, week 3).
@@ -9,7 +10,7 @@ import { PerformanceScreen, type PerfPreview } from "@/app/performance/Performan
 export default function Preview(props: PageProps<"/home-preview/performance">) {
   if (previewsOff()) notFound();
   return (
-    <Suspense fallback={<main className="min-h-dvh" />}>
+    <Suspense fallback={<ClosedStage />}>
       <WithPhase searchParams={props.searchParams} />
     </Suspense>
   );
@@ -39,5 +40,5 @@ async function WithPhase({ searchParams }: { searchParams: Promise<Record<string
       : q === "short"
         ? { phase: "bow", durationS: 22 }
         : undefined;
-  return <PerformanceScreen name="Aditya" week={3} prompts={PROMPTS} preview={preview} />;
+  return <PerformanceScreen name="Aditya" week={3} prompts={PROMPTS} preview={preview} homeHref="/home-preview" />;
 }
