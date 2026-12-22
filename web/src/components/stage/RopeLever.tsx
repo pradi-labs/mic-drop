@@ -22,6 +22,7 @@ export function RopeLever({
   href = "/performance",
   onPull,
   closing = false,
+  returning = false,
 }: {
   done: boolean;
   href?: string;
@@ -29,6 +30,8 @@ export function RopeLever({
   onPull?: () => void;
   // While the curtains close: the rope goes on down from where you let go, then fades.
   closing?: boolean;
+  // While they open again: it fades in with Stage, not at once on the closed curtains.
+  returning?: boolean;
 }) {
   const router = useRouter();
   const [pull, setPull] = useState(0);
@@ -78,7 +81,7 @@ export function RopeLever({
       className="absolute top-0 right-1.5 z-30 flex w-11 touch-none flex-col items-center disabled:cursor-default"
     >
       <span
-        className="flex flex-col items-center motion-reduce:transition-none!"
+        className={`flex flex-col items-center motion-reduce:transition-none! ${returning ? "rope-back" : ""}`}
         style={{
           transform: `translateY(${closing ? CLOSING_PX : pull}px)`,
           opacity: closing ? 0 : 1,

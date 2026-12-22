@@ -37,6 +37,7 @@ export function PerformanceRope({ done, href = "/performance" }: { done: boolean
       <RopeLever
         done={done}
         closing={mode === "closing"}
+        returning={mode === "reopening"}
         onPull={() => {
           router.prefetch(href);
           ropePulled();

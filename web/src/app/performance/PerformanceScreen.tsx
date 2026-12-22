@@ -155,13 +155,13 @@ export function PerformanceScreen({
       {closedLook ? (
         <>
           <ClosedCurtains />
-          <Valance open={false} />
+          <Valance />
         </>
       ) : (
         <>
           <Curtain width={lerp(half, drapeW, open)} height={drapeH} tie={open} z={5} />
           <Curtain width={lerp(half, drapeW, open)} height={drapeH} tie={open} flip z={5} />
-          <Valance open />
+          <Valance lit={open} />
           {phase === "opening" && (
             <div aria-hidden="true" className="absolute inset-x-0 top-[300px] z-[8] text-center text-[#FFF7EE]" style={{ opacity: opening < 0.5 ? 1 : Math.max(0, 1 - (stand - 0.5) / 0.5) }}>
               <div className="curtains-up">
@@ -372,7 +372,7 @@ function Ovation({ take, preview, onAgain }: { take: Take; preview?: PerfPreview
       <MicFromBehind height={size.h} rise={1} />
       <Curtain width={drapeW} height={size.h} tie={1} z={5} />
       <Curtain width={drapeW} height={size.h} tie={1} flip z={5} />
-      <Valance open />
+      <Valance lit={1} />
       <Applause
         height={size.h}
         width={size.w}
