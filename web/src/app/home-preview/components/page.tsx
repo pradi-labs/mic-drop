@@ -158,7 +158,7 @@ export default function Preview() {
           />
         </div>
         <div className="rounded-2xl border border-line bg-card p-4">
-          <WeeklyChart points={[{ label: "14 Dec", value: 6.8 }]} showRange={false} label="Volume, one week so far: 6.8" />
+          <WeeklyChart points={[{ label: "14 Dec", value: 6.8 }]} label="Volume, one week so far: 6.8" />
         </div>
       </Section>
 
