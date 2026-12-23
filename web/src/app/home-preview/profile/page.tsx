@@ -3,9 +3,11 @@ import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { ProfileView } from "@/app/profile/ProfileView";
 import { TabBarView } from "@/components/TabBar";
+import type { PushState } from "@/lib/push";
 
 // Development and Vercel previews only (lib/previews.ts): Profile with example values (#61). Changes pretend to save.
 // /home-preview/profile?state=filled (default) | empty
+// &reminder=20:00 (on) and &device=ask (default) | ready | blocked | install | unsupported
 export default function Preview(props: PageProps<"/home-preview/profile">) {
   if (previewsOff()) notFound();
   return (
@@ -21,17 +23,22 @@ export default function Preview(props: PageProps<"/home-preview/profile">) {
   );
 }
 
+const DEVICES: PushState[] = ["ready", "ask", "blocked", "install", "unsupported"];
+
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const empty = (await searchParams).state === "empty";
+  const params = await searchParams;
+  const empty = params.state === "empty";
+  const reminder = typeof params.reminder === "string" ? params.reminder : null;
   return (
     <ProfileView
       preview
+      previewDevice={DEVICES.find((d) => d === params.device)}
       userId="preview"
       email="prashasti@example.com"
       initial={
         empty
-          ? { name: "", words: [], timezone: "Asia/Kolkata" }
-          : { name: "Prashasti", words: ["warm", "clear", "calm"], timezone: "Asia/Kolkata" }
+          ? { name: "", words: [], timezone: "Asia/Kolkata", reminder }
+          : { name: "Prashasti", words: ["warm", "clear", "calm"], timezone: "Asia/Kolkata", reminder }
       }
     />
   );

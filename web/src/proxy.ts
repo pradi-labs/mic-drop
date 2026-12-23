@@ -52,8 +52,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static files, images, the manifest and icons.
+  // Skip static files, images, the manifest, the service worker and icons.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
   ],
 };

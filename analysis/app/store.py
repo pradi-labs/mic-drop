@@ -69,6 +69,8 @@ class Store(Protocol):
     def update_emotion_session(self, session_id: str, fields: dict) -> None: ...
     def save_emotion_take(self, row: dict) -> None: ...
     def update_emotion_take(self, recording_id: str, fields: dict) -> None: ...
+    def claim_reminders(self) -> list[dict]: ...
+    def delete_push_subscriptions(self, ids: list[str]) -> None: ...
 
 
 @_network_errors_as_store_errors
@@ -305,6 +307,16 @@ class SupabaseStore:
             "/rest/v1/emotion_takes", params={"recording_id": f"eq.{recording_id}"}, json=fields
         )
         self._check(r, "saving the emotion take score")
+
+    # ---------- Practice reminders ----------
+    def claim_reminders(self) -> list[dict]:
+        """The browsers to remind now. Claiming marks them handled, so nobody is reminded twice."""
+        r = self._http.post("/rest/v1/rpc/claim_reminders", json={})
+        return self._check(r, "reading the reminders due").json()
+
+    def delete_push_subscriptions(self, ids: list[str]) -> None:
+        r = self._http.delete("/rest/v1/push_subscriptions", params={"id": f"in.({','.join(ids)})"})
+        self._check(r, "removing old push subscriptions")
 
     def get_results(self, recording_id: str) -> dict:
         rid = {"recording_id": f"eq.{recording_id}"}

@@ -76,7 +76,7 @@ Changes to your default:
 - Grammar feedback (beta): added to the tonality call, at most 2 to 3 clear errors with the corrected version, never marking normal spoken patterns or Indian English usage as wrong. Not scored. See "Word choice" in section 1.4 for why it waits.
 - Clarity (beta), from pronunciation: an unscored card under Word choice listing only the few words a listener might miss ("3 words may be hard to catch"); tap one to replay just that word from the on-device audio, using the word timestamps. Not scored and never the focus metric. Whisper can't do this (it writes the word you meant, and Groq gives no per-word confidence), so it needs a pronunciation-assessment service: Azure AI Speech is the best fit (works without a script, scores each word, supports en-IN; **verify** whether the 5 free audio hours a month cover it), SpeechSuper is paid ($20/month minimum), and self-hosting a phoneme model is too big for our function. Biggest risk is accent bias: never flag normal Indian English sounds (v/w, retroflex t/d) as wrong, so only very low per-word accuracy counts. Read-aloud exercises, where the expected text is known, come first. Audio would also go to Microsoft: check their data retention first. Before building: a one-hour test running it on the 10 #16 clips and checking by ear whether the flagged words were really unclear.
 - More users: invites, onboarding polish, usage limits, paid plan, Hinglish support.
-- Reminders and notifications.
+- More reminders: chosen days, asking in onboarding. (One daily practice reminder is built: Profile.)
 
 ## 1.3 Architecture
 

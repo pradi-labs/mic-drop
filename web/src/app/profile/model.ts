@@ -7,6 +7,14 @@ export const WORD_MAX = 20;
 // The onboarding suggestions (ui-spec, "Your 5 words").
 export const SUGGESTIONS = ["confident", "warm", "clear", "calm", "funny", "sharp", "kind", "bold"];
 
+// What the reminder starts at when it's turned on.
+export const DEFAULT_REMINDER = "20:00";
+
+/** The database's "20:00:00" as the time field wants it, "20:00". */
+export function reminderTime(saved: string | null | undefined): string | null {
+  return saved ? saved.slice(0, 5) : null;
+}
+
 /** The greeting's name: spaces tidied and capped. Empty means "use the email" (null). */
 export function cleanName(raw: string): string | null {
   const name = raw.replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();

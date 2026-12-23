@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { deleteRecordings, type DeviceUsage, deviceUsage, saveOnDevice, setSaveOnDevice } from "@/lib/device/store";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -17,11 +17,12 @@ import {
   zoneGroups,
   zoneLabel,
 } from "./model";
+import { type PushState, turnOffHere } from "@/lib/push";
 import { dataChanged } from "@/lib/tabCache";
+import { type Field, Heading, INPUT, type Save, type Status, Switch } from "./parts";
+import { ReminderSection } from "./ReminderSection";
 
-type Initial = { name: string; words: string[]; timezone: string };
-type Status = "idle" | "saving" | "saved" | "failed";
-type Field = "display_name" | "five_words" | "timezone";
+type Initial = { name: string; words: string[]; timezone: string; reminder: string | null };
 
 /**
  * Each change saves on its own (no Save button), and says so next to the field. `preview` (the
@@ -63,21 +64,40 @@ export function ProfileView({
   email,
   initial,
   preview,
+  previewDevice,
 }: {
   userId: string;
   email: string;
   initial: Initial;
   preview?: boolean;
+  previewDevice?: PushState; // with preview: what this device allows
 }) {
   const { status, save } = useSave(userId, preview);
+  const [zone, setZone] = useState(initial.timezone); // the reminder names the zone it uses
+
+  /** Take this device off the reminders first, but never hold up signing out for it. */
+  async function signOut(e: FormEvent<HTMLFormElement>) {
+    if (preview) return;
+    e.preventDefault();
+    const form = e.currentTarget;
+    await Promise.race([turnOffHere(), new Promise((r) => setTimeout(r, 2000))]);
+    form.submit();
+  }
   return (
     <div className="flex flex-col">
       <NameSection initial={initial.name} placeholder={email.split("@")[0]} status={status.display_name} save={save} />
       <WordsSection initial={initial.words} status={status.five_words} save={save} />
-      <ZoneSection initial={initial.timezone} status={status.timezone} save={save} />
+      <ReminderSection
+        initial={initial.reminder}
+        zone={zone}
+        status={status.reminder_time}
+        save={save}
+        preview={preview ? (previewDevice ?? "ask") : undefined}
+      />
+      <ZoneSection initial={initial.timezone} status={status.timezone} save={save} onChange={setZone} />
       <RecordingsSection />
       <section className="mt-8 border-t border-line">
-        <form action="/auth/signout" method="post">
+        <form action="/auth/signout" method="post" onSubmit={signOut}>
           <button type="submit" className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left">
             <span className="flex min-w-0 flex-col gap-1">
               <span className="text-[15px] font-medium leading-[1.2]">Sign out</span>
@@ -93,32 +113,6 @@ export function ProfileView({
     </div>
   );
 }
-
-type Save = (field: Field, value: string | string[] | null) => Promise<boolean>;
-
-function Heading({ children, status, id }: { children: ReactNode; status?: Status; id?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 pb-3">
-      <h2 id={id} className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
-        {children}
-      </h2>
-      <SaveNote status={status} />
-    </div>
-  );
-}
-
-function SaveNote({ status }: { status?: Status }) {
-  return (
-    <span aria-live="polite" className="text-xs leading-none">
-      {status === "saving" && <span className="text-ink-2">Saving…</span>}
-      {status === "saved" && <span className="text-up">Saved</span>}
-      {status === "failed" && <span className="text-error">Couldn’t save. Try again.</span>}
-    </span>
-  );
-}
-
-const INPUT =
-  "h-12 w-full rounded-xl border border-line-strong bg-card px-3.5 text-[15px] outline-none placeholder:text-ink-2/70 focus:border-ink";
 
 function NameSection({ initial, placeholder, status, save }: { initial: string; placeholder: string; status?: Status; save: Save }) {
   const [value, setValue] = useState(initial);
@@ -249,7 +243,7 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
   );
 }
 
-function ZoneSection({ initial, status, save }: { initial: string; status?: Status; save: Save }) {
+function ZoneSection({ initial, status, save, onChange }: { initial: string; status?: Status; save: Save; onChange: (zone: string) => void }) {
   const [zone, setZone] = useState(initial);
   // The device's zone and the list are browser-only, so they arrive after the first render.
   const [device, setDevice] = useState<string | null>(null);
@@ -264,7 +258,8 @@ function ZoneSection({ initial, status, save }: { initial: string; status?: Stat
     if (next === zone) return;
     const before = zone;
     setZone(next);
-    if (!(await save("timezone", next))) setZone(before);
+    if (await save("timezone", next)) onChange(next);
+    else setZone(before);
   }
 
   return (
@@ -283,7 +278,7 @@ function ZoneSection({ initial, status, save }: { initial: string; status?: Stat
           </optgroup>
         ))}
       </select>
-      <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">When your day starts, for your streak and focus weeks.</p>
+      <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">When your day starts, for your streak, focus weeks and reminder.</p>
       {device && device !== zone && (
         <button type="button" onClick={() => change(device)} className="self-start pt-2 text-[13px] font-medium underline underline-offset-[3px]">
           Use this device’s zone: {zoneLabel(device)}
@@ -336,16 +331,7 @@ function RecordingsSection() {
             So you can play them back. The audio stays here; only scores and transcripts go to the server.
           </span>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label="Save recordings on this device"
-          onClick={toggle}
-          className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${on ? "bg-ink" : "bg-off"}`}
-        >
-          <span className={`absolute top-[3px] size-[26px] rounded-full bg-card shadow-sm transition-[left] ${on ? "left-[23px]" : "left-[3px]"}`} />
-        </button>
+        <Switch on={on} label="Save recordings on this device" onClick={toggle} />
       </div>
 
       <Row label="Space used" hint={usage === undefined ? " " : usage === null ? "This browser can’t save recordings." : `${usage.count} ${usage.count === 1 ? "recording" : "recordings"}`}>
