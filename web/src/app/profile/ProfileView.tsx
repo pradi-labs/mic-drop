@@ -94,8 +94,8 @@ export function ProfileView({
         save={save}
         preview={preview ? (previewDevice ?? "ask") : undefined}
       />
-      <ZoneSection initial={initial.timezone} status={status.timezone} save={save} onChange={setZone} />
       <RecordingsSection />
+      <ZoneSection initial={initial.timezone} status={status.timezone} save={save} onChange={setZone} />
       <section className="mt-8 border-t border-line">
         <form action="/auth/signout" method="post" onSubmit={signOut}>
           <button type="submit" className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left">
@@ -263,7 +263,7 @@ function ZoneSection({ initial, status, save, onChange }: { initial: string; sta
   }
 
   return (
-    <section className="flex flex-col border-t border-line pt-5 pb-6">
+    <section className="flex flex-col border-t border-line mt-6 pt-5">
       <Heading status={status}>
         <label htmlFor="profile-zone">Time zone</label>
       </Heading>
