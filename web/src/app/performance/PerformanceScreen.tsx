@@ -144,7 +144,7 @@ export function PerformanceScreen({
     <main ref={box} className="relative h-dvh overflow-clip bg-[#120A0E]" aria-label={`Week ${week} performance`}>
       {/* What you see from the stage (#97): the house ahead, the stage's edge, your mic in front. */}
       {closedLook ? (
-        <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
+        <div aria-hidden="true" className="absolute inset-0 bg-paper" />
       ) : (
         <>
           <House height={size.h} />
