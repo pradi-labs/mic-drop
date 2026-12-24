@@ -38,6 +38,13 @@
   --color-oak-light: var(--oak-light);
   --color-footlight: var(--footlight);
   --color-steel: var(--steel);
+  /* Green Room (#136). */
+  --color-room: var(--room);
+  --color-room-dark: var(--room-dark);
+  --color-room-light: var(--room-light);
+  --color-room-deep: var(--room-deep);
+  --color-room-tint: var(--room-tint);
+  --color-cream: var(--cream);
   --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
   --font-voice: var(--font-instrument-serif), Georgia, serif;

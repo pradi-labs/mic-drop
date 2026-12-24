@@ -245,10 +245,10 @@ function tipLine(status: string, hint: string, error: string): string {
   return "Quiet room, phone about 20 cm away.";
 }
 
-export function BackLink() {
+export function BackLink({ href = "/" }: { href?: string }) {
   return (
     <div className="min-w-11">
-      <Link href="/" aria-label="Back" className="flex size-11 items-center justify-center rounded-full">
+      <Link href={href} aria-label="Back" className="flex size-11 items-center justify-center rounded-full">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M15 18l-6-6 6-6" />
         </svg>

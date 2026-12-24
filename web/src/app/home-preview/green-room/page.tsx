@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { GreenRoomView } from "@/app/green-room/GreenRoomView";
+import { GreenRoomView, Hero } from "@/app/green-room/GreenRoomView";
 import { TabBarView } from "@/components/TabBar";
-import { greenRoom, type RoomRow } from "@/lib/greenroom/lineup";
+import { greenRoom, type Play, type RoomRow } from "@/lib/greenroom/lineup";
 import { previewsOff } from "@/lib/previews";
 import { METRICS, type Metric } from "@/lib/scorecard/model";
+import { TWISTERS } from "@/lib/stage/twisters";
 
 // Development and Vercel previews only (lib/previews.ts): the Green Room (#82) with the seeded
-// library and the tab bar. ?focus=rate|pause|melody|volume|tonality puts that metric first
-// (default pause); ?focus=none has none; ?state=empty is a list that didn't load.
+// library and the tab bar. ?focus=rate|pause|melody|volume|tonality picks this week's focus
+// (default melody); ?focus=none has none; ?state=empty is a list that didn't load; ?twister=4 is
+// the longest twister.
 const ROWS: Omit<RoomRow, "in_app" | "green_room">[] = [
   { id: "R1-pace-lock", metric: "rate", title: "Pace lock", instruction: "Read the passage at a steady 140 words a minute.", duration_s: 120, check_type: "wpm_band" },
   { id: "R5-rush-and-land", metric: "rate", title: "Rush and Land", instruction: "Rush the details, then slow right down for the moments that matter.", duration_s: 300, check_type: "rush_and_land" },
@@ -42,13 +44,23 @@ const GREEN_ROOM = [...IN_APP, "V2-land-the-last-word", "T2-land-it-down", "A1-t
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
+// Sample takes, as the analysis saves them. ?played=none for someone who hasn't played yet.
+const DAY = "2026-12-24";
+const PLAYS: Play[] = [
+  { exercise_id: "M1-siren", local_date: "2026-12-22", passed: true, result: { range_st: 12.6, min_semitones: 10 } },
+  { exercise_id: "M1-siren", local_date: "2026-12-21", passed: false, result: { range_st: 8.1, min_semitones: 10 } },
+  { exercise_id: "R5-rush-and-land", local_date: "2026-12-23", passed: true, result: { slower_pct: 31, min_slower_pct: 20 } },
+  { exercise_id: "V5-spotlight-flight", local_date: "2026-12-20", passed: true, result: { cleared: 17, gates: 20 } },
+  { exercise_id: "P1-swap-the-um", local_date: "2026-12-19", passed: true, result: { fillers_per_min: 1.2, max_per_min: 2 } },
+  ...[19, 20, 21, 22, 23].map((d) => ({ exercise_id: "A1-tongue-twister", local_date: `2026-12-${d}`, passed: true, result: { clear_pct: 95 } })),
+];
+
 export default function Preview(props: { searchParams: Query }) {
   if (previewsOff()) notFound();
   return (
     <>
-      <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
-        <h1 className="pb-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.01em]">Green Room</h1>
-        <Suspense fallback={null}>
+      <main className="flex flex-1 flex-col">
+        <Suspense fallback={<Hero />}>
           <WithFocus searchParams={props.searchParams} />
         </Suspense>
       </main>
@@ -58,8 +70,13 @@ export default function Preview(props: { searchParams: Query }) {
 }
 
 async function WithFocus({ searchParams }: { searchParams: Query }) {
-  const { focus: f, state } = await searchParams;
-  const focus = f === "none" ? null : METRICS.includes(f as Metric) ? (f as Metric) : "pause";
+  const { focus: f, state, played, twister } = await searchParams;
+  const focus = f === "none" ? null : METRICS.includes(f as Metric) ? (f as Metric) : "melody";
   const rows = state === "empty" ? [] : ROWS.map((r) => ({ ...r, in_app: IN_APP.includes(r.id), green_room: GREEN_ROOM.includes(r.id) }));
-  return <GreenRoomView sections={greenRoom(rows, focus)} />;
+  const plays = played === "none" ? [] : PLAYS;
+  return (
+    <GreenRoomView
+      data={{ userId: "preview", room: greenRoom(rows, focus, plays, DAY), day: DAY, twister: TWISTERS[Number(twister ?? 16) % TWISTERS.length], played: plays.length, week: 3 }}
+    />
+  );
 }

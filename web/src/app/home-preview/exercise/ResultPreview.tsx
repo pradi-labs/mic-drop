@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { Result } from "@/app/exercise/[id]/ExerciseScreen";
+import { SirenGame } from "@/app/exercise/[id]/SirenGame";
+import { TwisterGame, TwisterResult } from "@/app/exercise/[id]/TwisterGame";
 import { type ExerciseRow, type Figure, outcomeFrom } from "@/lib/exercise/model";
 import { CARDS } from "@/lib/exercise/rush";
 
@@ -53,6 +56,8 @@ function sirens(width: number): (number | null)[] {
 export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; state: "pass" | "fail" | "lastfail" | "unmeasured" }) {
   const passed = state === "pass" ? true : state === "unmeasured" ? null : false;
   const sung = exercise.check_type === "pitch_range";
+  if (passed && exercise.check_type === "tongue_twister")
+    return <TwisterResult exercise={exercise} outcome={{ passed, summary: "", figure: TWISTER.pass }} paces={[96, 128, 164]} streak={6} />;
   return (
     <Result
       exercise={exercise}
@@ -63,4 +68,14 @@ export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; stat
       onAgain={() => location.reload()}
     />
   );
+}
+
+/** The games mid-take (#136), without a mic: a sample glide past three rings, or round 2 of the twister. */
+export function PlayingPreview({ exercise, text }: { exercise: ExerciseRow; text: string }) {
+  const [rounds, setRounds] = useState([5.2]);
+  const nothing = () => {};
+  if (exercise.check_type === "tongue_twister")
+    return <TwisterGame exercise={exercise} text={text} rounds={rounds} elapsed={9} live onRound={() => setRounds((r) => [...r, 8])} onStop={nothing} />;
+  const pitches = Array.from({ length: 172 }, (_, i) => (i < 6 ? null : 45 + 6.2 * (1 - Math.cos(((i - 6) / 104) * 2 * Math.PI))));
+  return <SirenGame exercise={exercise} pitches={pitches} elapsed={12} live onStop={nothing} />;
 }

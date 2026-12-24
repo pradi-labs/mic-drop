@@ -6,7 +6,7 @@
 
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
-3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise, by metric plus Articulation, #82, #123) and Profile (streak, settings) have no design of their own: they follow the other screens.
+3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise you can play, #82, #136) has its own design, below. Profile (streak, settings) has none: it follows the other screens.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and streak flame.
 
 ## Files
@@ -121,6 +121,17 @@ Once there is a Performance in the last 4 weeks, the Dashboard is built around t
 - **After the first Performance** (the first ever, not the first in these 4 weeks): an info banner, "Your first performance is in. Next week's shows how far you've come.", one dot per card, and the Strongest and Weakest lines.
 - Previews: `/home-preview/dashboard?state=perf1`, `?state=perf3`, `?state=tie`, `?state=missing` and `?state=back`.
 
+## Green Room (#136)
+
+Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream` in `tokens.css`.
+
+- **Home:** a green velvet curtain with the title, "12 games played" (every saved exercise take) and the twister of the day on a lit mirror. The mirror grows with a long twister. Then "Warm up with your focus", all games in two columns, and rehearsal prep.
+- **Cards:** only exercises that open are shown, the rest of the library isn't. Each card has its best result in the exercise's own number; the twister has its streak, in days in a row with a pass. Names are the exercise's own (Spotlight Flight, Rush and Land), not the design's.
+- **Siren:** five rings, set from your lowest note so far. They're a guide: a pass is still the check's 10 semitones of range, which the board shows live.
+- **Twister:** three rounds, and you tap to start the next. No live pace, word marker or "Clean %": the phone can't measure those while you speak. The result has 2 stars for a pass, 3 from 95% clear, and each round's pace from your taps.
+- **Rehearsal prep** (`/green-room/prep`): the talk is saved in the browser only. Run-throughs are normal takes (`/record`), because the Performance opens once every 7 days.
+- **Not built:** Push and Land, and Spotlight Fly's rows. They'd replace Rush and Land and Spotlight Flight, with new pass rules.
+
 ## Shared components
 
 Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgement badges, Tonality row, agree / disagree thumbs, word choice card (dashed, "Not scored"), transcript, audio player, pitch line, record button (idle, recording, disabled, processing), level meter, banners, buttons (ink primary, ghost, text), bottom nav (4 tabs), weekly line chart, stage pieces (valance, curtain panel, tied-back curtain, mic stand, rope lever, title card). See v1 notes in each screen; states are drawn on the canvas.
@@ -132,7 +143,7 @@ Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgem
 3. The exercise gives a pass/fail result screen, not a Scorecard. The Performance gives the full Scorecard. *(Assumption: not yet confirmed.)*
 4. Performance: once every 7 days, counted from the last one (#116), 3 to 5 min, prompt from the workbook list, shuffle allowed before going live. Until the next one opens, /performance opens the Dashboard and the set's scorecard has no Re-record (a practice take's goes to /record); a failed set doesn't count. An unsent set that's sent again goes as practice if it was recorded more than 7 days ago, or if a set was taken in the last 7 days. Its weakest metric is the focus from that day, for 7 days; Stage's graph shows the exercise's own number (Siren's semitones), not the Dashboard score. After "Bravo." the Dashboard replaces /performance in history, so Back goes to Stage.
 5. Streak shows only on Profile.
-6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other. Its last group, **Articulation**, isn't a scored metric: it holds the tongue twister (#123), the day's twister from Stage said three times. It never shows on the Dashboard or becomes the focus.
+6. Green Room is for extra practice: today's exercise still lives on Stage. A pass there counts for the streak like any other. **Articulation** isn't a scored metric: it holds the tongue twister (#123), the day's twister from Stage said three times. It never shows on the Dashboard or becomes the focus.
 
 ## Accessibility
 
