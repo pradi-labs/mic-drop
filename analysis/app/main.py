@@ -26,7 +26,8 @@ from pydantic import BaseModel
 
 from app import range_score
 from app.audio import AudioError, to_wav, wav_duration
-from app.exercises import NEEDS_BASELINE, check
+from app.cards import read_cards
+from app.exercises import NEEDS_BASELINE, NEEDS_CARDS, NEEDS_USUAL_PACE, check
 from app.focus import SCORED_KINDS, first_focus, from_set, local_today
 from app.metrics import emotion as em
 from app.metrics import emotion_ml
@@ -351,7 +352,13 @@ def _save_exercise(store: Store, rec: dict, exercise: dict, analysis: dict) -> d
     """Check the take against the exercise's goal and save the day's session (raises StoreError)."""
     measures = (analysis.get("exercise") or {}).get("measures") or {}
     baseline = _baseline(store, rec, exercise)
+    marks = store.get_marks(rec["id"]) if exercise["check_type"] in NEEDS_CARDS else None
     try:
+        if exercise["check_type"] in NEEDS_CARDS:
+            count, duration = len(exercise["check_params"]["cards"]), analysis["duration_s"]
+            words = (analysis.get("transcript") or {}).get("words") or []
+            cards = read_cards(words, marks, count, duration)
+            measures = {**measures, **cards, "duration_s": duration}
         outcome = check(exercise, measures, baseline)
     except Exception:
         # A bug in a check (say, a check_params key missing from a new seed) shouldn't fail the
@@ -370,7 +377,11 @@ def _save_exercise(store: Store, rec: dict, exercise: dict, analysis: dict) -> d
 
 
 def _baseline(store: Store, rec: dict, exercise: dict) -> dict | None:
-    """P1 compares with the focus week's baseline take: {"fillers_per_min": its rate}."""
+    """P1 compares with the focus week's baseline take: {"fillers_per_min": its rate}. R5 with the
+    speaker's usual pace: {"wpm": words a minute}."""
+    if exercise["check_type"] in NEEDS_USUAL_PACE:
+        usual = store.get_usual_pace(rec["user_id"])
+        return {"wpm": usual} if usual else None
     metric = NEEDS_BASELINE.get(exercise["check_type"])
     if not metric:
         return None

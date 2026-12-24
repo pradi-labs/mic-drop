@@ -1,7 +1,8 @@
 "use client";
 
 import { Result } from "@/app/exercise/[id]/ExerciseScreen";
-import type { ExerciseRow, Figure } from "@/lib/exercise/model";
+import { type ExerciseRow, type Figure, outcomeFrom } from "@/lib/exercise/model";
+import { CARDS } from "@/lib/exercise/rush";
 
 // Sample results for the Siren (Exercise-Pass, Exercise-Fail): Aditya on a 5-day streak.
 const GOAL = "Goal 10 or more";
@@ -21,6 +22,23 @@ const TWISTER: Record<string, Figure | null> = {
   unmeasured: null,
 };
 
+// Rush and Land (#134), as the analysis replies.
+function rush(state: string) {
+  const wpm = state === "pass" ? [134, 141, 96, 138, 152, 91, 137, 131] : [118, 124, 112, 121, 130, 95, 122, 126];
+  const pass = state === "pass";
+  const result = {
+    slower_pct: pass ? 31 : 8,
+    min_slower_pct: 20,
+    fast_wpm: pass ? 141 : 123,
+    fast_goal_wpm: 124,
+    cards: CARDS.map((c, i) => ({ name: c.name, speed: c.speed, wpm: wpm[i] })),
+    tip: pass
+      ? "You rushed “What it taught you”. Pause before it, then give every word more room."
+      : "Pick up the fast cards: they were at 123 words a minute, aim for 124.",
+  };
+  return outcomeFrom({ exercise: { passed: pass, result } });
+}
+
 // Three sirens: wide when passing, narrower when not. Semitones from the median, every 70 ms.
 function sirens(width: number): (number | null)[] {
   return Array.from({ length: 857 }, (_, i) => (i < 40 ? null : -width * Math.cos(((i - 40) / 817) * 6 * Math.PI)));
@@ -32,7 +50,7 @@ export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; stat
   return (
     <Result
       exercise={exercise}
-      outcome={{ passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
+      outcome={exercise.check_type === "rush_and_land" && state !== "unmeasured" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
       track={sung && passed !== null ? sirens(passed ? 6.5 : 3.5) : null}
       tryNumber={state === "lastfail" ? 3 : 1}
       today={{ triesUsed: 0, streak: 5, doneToday: false }}

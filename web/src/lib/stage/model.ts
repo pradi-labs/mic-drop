@@ -48,6 +48,8 @@ function rawScore(result: Record<string, unknown>): number | null {
   if (n("range_score") != null) return fromRatio(n("range_score")! / RANGE_PASS);
   // At least a goal: M1 semitones, Spotlight Flight lines.
   if (n("range_st") != null && n("min_semitones")) return fromRatio(n("range_st")! / n("min_semitones")!);
+  // Rush and Land: how much slower the big moments were.
+  if (n("slower_pct") != null && n("min_slower_pct")) return fromRatio(n("slower_pct")! / n("min_slower_pct")!);
   // Spotlight Flight saves cleared and gates; the pass mark is 7 in 10 lines.
   if (n("cleared") != null && n("gates")) return fromRatio(n("cleared")! / Math.ceil(n("gates")! * 0.7));
   // At most a goal: P1 fillers, V2 end drop. Zero is as good as it gets.

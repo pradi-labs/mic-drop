@@ -1,6 +1,7 @@
 // The exercise screen (#43, plan 1.5 and 2.2): what it needs from the `exercises` row, and how
 // it reads the check that /analyze returns for a `kind = 'exercise'` take (#40, #45).
 
+import { type PaceRow, cardsOf, tapsNote } from "./rush";
 import { LABEL, type Metric } from "@/lib/scorecard/model";
 
 /** What an exercise practises: a scored metric, or Articulation (#123), which has exercises but no score. */
@@ -20,7 +21,7 @@ export type ExerciseRow = {
 };
 
 /** passed: true or false, or null when nothing could be measured ("try again", not "failed"). */
-export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null };
+export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null; cards?: PaceRow[] | null; note?: string | null };
 
 export const PACE_WPM = 140; // R1: the bar shows where you should be at this pace
 
@@ -35,6 +36,8 @@ export function outcomeFrom(reply: Record<string, unknown>): Outcome {
     passed,
     summary: summary ?? (passed === null ? "Couldn't measure this one. Try it again a little louder." : ""),
     figure: figureOf(resultFrom(reply)),
+    cards: cardsOf(resultFrom(reply)),
+    note: tapsNote(resultFrom(reply)),
   };
 }
 
@@ -75,6 +78,13 @@ export function figureOf(result: Record<string, unknown> | null | undefined): Fi
       goal: `Goal ${n("min_clear_pct")}% at ${n("min_pace_wpm")}+ words a minute`,
       tip: typeof result.tip === "string" ? result.tip : undefined,
     };
+  if (n("slower_pct") != null)
+    return {
+      number: `${n("slower_pct")}%`,
+      unit: "slower at your big moments",
+      goal: `Goal ${n("min_slower_pct")}%. Fast cards ${n("fast_wpm")} words a minute, goal ${n("fast_goal_wpm")}`,
+      tip: typeof result.tip === "string" ? result.tip : undefined,
+    };
   if (n("range_st") != null)
     return { number: one(n("range_st")!), unit: "semitones of range", goal: `Goal ${one(n("min_semitones") ?? 10)} or more` };
   if (n("fillers_per_min") != null) {
@@ -102,6 +112,7 @@ export function measureOf(result: Record<string, unknown> | null | undefined): M
   if (!result) return null;
   const n = (k: string) => (typeof result[k] === "number" ? (result[k] as number) : null);
   if (n("range_st") != null) return { value: n("range_st")!, unit: "semitones", goal: { min: n("min_semitones") ?? 10 }, better: "higher" };
+  if (n("slower_pct") != null) return { value: n("slower_pct")!, unit: "% slower", goal: { min: n("min_slower_pct") ?? 20 }, better: "higher" };
   if (n("fillers_per_min") != null) {
     const limit = n("max_per_min") ?? 2;
     const target = n("baseline_target");
