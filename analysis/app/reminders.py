@@ -8,6 +8,7 @@ is NEXT_PUBLIC_VAPID_PUBLIC_KEY in the web app: a new pair means everyone signs 
 import json
 import logging
 import os
+import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
@@ -37,6 +38,10 @@ Sender = Callable[[dict, str, str], int]  # (subscription, payload, key) -> HTTP
 
 
 def known_push_service(endpoint: str) -> bool:
+    # urlsplit and the library that sends disagree about these: for https://evil.com\@good.com
+    # one sees good.com and the other calls evil.com. No real push address has them.
+    if re.search(r"[\\@\s]", endpoint):
+        return False
     try:
         url = urlsplit(endpoint)
         port = url.port
