@@ -82,3 +82,17 @@ Free Hugging Face Docker Spaces now need a paid plan, so the analysis service ru
 | `analysis/` | FastAPI analysis service, deployed as the `mic-drop-analysis` Vercel project (see `analysis/README.md`) |
 
 Security rules, in plain words: each person sees only their own rows. The app can create recordings and tap agree or disagree, but only the analysis service can write scores, so nobody can give themselves a 5.
+
+## Practice reminders
+
+In this order. Until step 3 is done, Profile hides the reminder.
+
+1. **Database, before the web app deploys** (Profile reads the new column): run `supabase/migrations/20261223000000_practice_reminder.sql`.
+2. **Keys.** On your own machine, run `npx web-push generate-vapid-keys`. Never paste the private one in chat, an issue or git.
+   - Vercel, `mic-drop-analysis`: `VAPID_PRIVATE_KEY`.
+   - Vercel, the web app: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
+3. **Redeploy both** Vercel projects, so they pick up the keys.
+4. **Supabase, Vault:** add `analysis_url` (the analysis service's address, no slash at the end) and `analysis_token` (the same value as `ANALYSIS_TOKEN`).
+5. **Schedule:** run `supabase/migrations/20261223010000_practice_reminder_schedule.sql`.
+
+To pause every reminder: `select cron.unschedule('practice-reminders');`. New keys mean everyone has to turn reminders on again.

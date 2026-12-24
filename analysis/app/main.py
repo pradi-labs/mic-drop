@@ -24,7 +24,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from app import range_score
+from app import range_score, reminders
 from app.audio import AudioError, to_wav, wav_duration
 from app.cards import read_cards
 from app.exercises import NEEDS_BASELINE, NEEDS_CARDS, NEEDS_USUAL_PACE, check
@@ -84,6 +84,10 @@ def get_emotion_judge() -> range_score.Judge:
     return range_score.llm_judge
 
 
+def get_push_sender() -> reminders.Sender:
+    return reminders.send_push
+
+
 class AnalyzeRequest(BaseModel):
     recording_id: str
 
@@ -95,6 +99,22 @@ class EmotionScoreRequest(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"ok": True, "analyzer_version": ANALYZER_VERSION}
+
+
+@app.post("/reminders/send", dependencies=[Depends(require_token)])
+def send_reminders(
+    store: Annotated[Store, Depends(get_store)],
+    sender: Annotated[reminders.Sender, Depends(get_push_sender)],
+) -> dict:
+    """Called by the database every few minutes when someone is due (supabase/migrations)."""
+    key = os.environ.get("VAPID_PRIVATE_KEY", "")
+    if not key:  # before claiming, so a missing key doesn't use up today's reminders
+        raise HTTPException(status_code=503, detail="Reminders aren't set up yet.")
+    try:
+        return reminders.send_due(store, sender, key)
+    except StoreError as e:
+        log.error("reminders: %s", e)
+        raise HTTPException(status_code=502, detail="Couldn't read the reminders.")
 
 
 @app.post("/analyze", dependencies=[Depends(require_token)])

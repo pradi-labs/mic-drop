@@ -4,7 +4,7 @@ import { StreakCard } from "@/components/StreakCard";
 import { DEFAULT_TZ } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
-import { cleanWords, currentZone } from "./model";
+import { cleanWords, currentZone, reminderTime } from "./model";
 import { ProfileView } from "./ProfileView";
 
 // Profile (#61, plan 2.1 and 2.2): your name, your 5 words, time zone, recordings on this
@@ -33,7 +33,7 @@ async function WithProfile() {
   const [{ data: profile }, { data: streak }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, five_words, timezone")
+      .select("display_name, five_words, timezone, reminder_time")
       .eq("id", userId)
       .maybeSingle(),
     supabase
@@ -52,6 +52,7 @@ async function WithProfile() {
           name: profile?.display_name ?? "",
           words: cleanWords(profile?.five_words as string[] | null),
           timezone: currentZone(profile?.timezone || DEFAULT_TZ), // a row may hold an old name
+          reminder: reminderTime(profile?.reminder_time),
         }}
       />
     </>

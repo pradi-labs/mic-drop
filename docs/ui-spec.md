@@ -241,7 +241,7 @@ States: only one recording so far ("Come back after a few more takes"); normal; 
 - Your 5 words (edit).
 - "Save recordings on this device" switch (on by default) with a one-line explanation.
 - Space used by recordings on this device, plus "Delete recordings older than 30 / 90 days" and "Delete all recordings" (with a confirm step).
-- Reminder time (later; leave a slot).
+- Practice reminder: a switch and one time a day, sent as a notification. On iPhone it needs the app on the Home Screen, and the section says so.
 - Sign out.
 - About: version, and the credit line for the workbook method.
 
