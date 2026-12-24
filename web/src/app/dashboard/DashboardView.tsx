@@ -40,7 +40,7 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
   const { ordered, early } = data;
   const byPerf = data.performances > 0;
   const card = (c: MetricCard, kind: Kind) => (
-    <Card key={c.metric} card={c} kind={kind} early={early} byPerf={byPerf} focusLabel={data.focusLabel} quote={data.tonalityQuote} />
+    <Card key={c.metric} card={c} kind={kind} early={early} byPerf={byPerf} first={data.firstPerformance} focusLabel={data.focusLabel} quote={data.tonalityQuote} />
   );
   return (
     <>
@@ -87,6 +87,7 @@ function Card({
   kind,
   early,
   byPerf,
+  first,
   focusLabel,
   quote,
 }: {
@@ -94,6 +95,7 @@ function Card({
   kind: Kind;
   early: boolean;
   byPerf: boolean; // built from Performances (#96)
+  first: boolean; // the first Performance ever
   focusLabel: string;
   quote: string | null;
 }) {
@@ -146,7 +148,7 @@ function Card({
             </span>
           )}
           <span className="text-[11px] leading-none text-ink-2">
-            {byPerf ? (card.points.length > 1 ? "latest performance" : "your performance") : card.currentIsThisWeek ? "avg this week" : "avg last week"}
+            {byPerf ? (first ? "your performance" : "latest performance") : card.currentIsThisWeek ? "avg this week" : "avg last week"}
           </span>
         </div>
       </div>
@@ -154,6 +156,7 @@ function Card({
         points={card.points}
         tone={tone}
         compact={!big}
+        fillLast={!notScored}
         label={`${LABEL[metric]} ${byPerf ? "by performance" : "weekly average"}: ${said}`}
       />
       {!early && (line || change) && (

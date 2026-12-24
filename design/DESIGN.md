@@ -44,6 +44,7 @@ Bottom nav on all tab screens: Stage, Dashboard, Green Room, Profile (see Stage-
 - **Graph card (#116):** the exercise's own number (Siren's semitones, Rush and Land's % slower) on each of the focus's 7 days, counted from the Performance that picked it: each day's best try, against the goal. Not the 0 to 10 score. Future days as grey dots. "up 2.4 since Thu" on the right.
 - **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once a Performance is done, the rope turns grey, reads "Next on Thu" (Stage-PerfDone) and is disabled until that day, 7 days after the Performance (#116).
 - **No curtains on the Stage screen.** Curtains appear only when the Performance starts.
+- **Stage has the same background as the other tabs** (`--color-paper`): no wall colour and no spotlight glow, unlike the screens in `design/screens`.
 
 ## Performance animation spec
 
@@ -113,7 +114,7 @@ Preview: `/home-preview/performance?phase=applause` (`&done=0..4`, `&s=` the set
 
 Once there is a Performance in the last 4 weeks, the Dashboard is built around the latest one. Before that, it stays as above (weekly averages).
 
-- **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first). A metric that Performance couldn't score reads "Not scored" instead, never an older score, keeps its graph, and comes last in the rest.
+- **Each card's number** is the latest Performance's score, with "latest performance" under it ("your performance" when it's the first). A metric that Performance couldn't score reads "Not scored" instead, never an older score, keeps its graph (no filled dot), and comes last in the rest.
 - **Order:** Strongest (highest) first, then Weakest (lowest), then the rest low to high, then Overall. When metrics tie for lowest, Weakest is the one the Performance picked as the focus. The Weakest card's eyebrow reads "Weakest · this week's focus" when it's the focus, which the Performance picks from the day it's taken (#116), else "Weakest". It keeps "Practise in the Green Room".
 - **Each card's graph:** one point per Performance (newest per week), the latest one filled. No caption above it (#118). The change reads "up 0.8 since last week" (or "since 30 Nov" when a week was skipped). Daily takes and exercises aren't on these graphs.
 - **Overall:** "All five, each performance", shown from the first Performance. A bar per Performance (the mean of its five scores), with "Scorecard" under each one, opening it.

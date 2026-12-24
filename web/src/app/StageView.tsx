@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { PendingTake } from "@/app/record/SendAgain";
-import { Backdrop } from "@/components/stage/Backdrop";
 import { PerformanceRope } from "@/components/stage/PerformanceRope";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -37,7 +36,6 @@ const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
 export function StageView({ data, ropeHref }: { data: StageData; ropeHref?: string }) {
   return (
     <main className="relative flex flex-1 flex-col overflow-hidden">
-      <Backdrop />
       <h1 className="sr-only">Stage</h1>
       <PerformanceRope next={data.nextPerformance} href={ropeHref} />
       <div className="relative flex flex-1 flex-col gap-3.5 pt-16 pr-[54px] pb-6 pl-5">

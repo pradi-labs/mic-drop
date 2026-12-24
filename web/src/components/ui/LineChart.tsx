@@ -31,11 +31,13 @@ export function WeeklyChart({
   tone = "ink",
   label,
   compact = false,
+  fillLast = true,
 }: {
   points: WeekPoint[]; // oldest first
   tone?: Tone;
   label: string; // the chart's summary for screen readers
   compact?: boolean;
+  fillLast?: boolean; // a filled dot means the latest; false when the last point is an older one
 }) {
   const { H, BOTTOM } = SIZES[compact ? "compact" : "full"];
   const [tapped, setTapped] = useState<number | null>(null);
@@ -78,7 +80,7 @@ export function WeeklyChart({
         </svg>
         {/* Dots and tap targets in HTML, so they stay round and 44 px wide at any card width. */}
         {xy.map(([px, py], i) => {
-          const filled = i === last || i === tapped;
+          const filled = (fillLast && i === last) || i === tapped;
           const size = filled ? 10 : 7;
           return (
             <button

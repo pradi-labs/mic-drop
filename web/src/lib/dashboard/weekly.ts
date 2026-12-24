@@ -236,11 +236,12 @@ export function changeText(change: number | null, weeks: number): string | null 
   return `${change > 0 ? "up" : "down"} ${Math.abs(change)} in ${span}`;
 }
 
-/** "4 weeks · 23 takes · 3 performances", or "Week 1 · 3 takes so far". */
+/** "4 weeks · 23 takes · 3 performances" (left out before the first), or "Week 1 · 3 takes so far". */
 export function summaryLine(weeksWithData: number, week: number, takes: number, performances: number): string {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   if (weeksWithData < 2) return `Week ${week} · ${n(takes, "take", "takes")} so far`;
-  return `${weeksWithData} weeks · ${n(takes, "take", "takes")} · ${n(performances, "performance", "performances")}`;
+  const perfs = performances ? ` · ${n(performances, "performance", "performances")}` : "";
+  return `${weeksWithData} weeks · ${n(takes, "take", "takes")}${perfs}`;
 }
 
 // The serif lines on Strongest and Weakest (the number always sits beside them).
