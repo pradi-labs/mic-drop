@@ -69,9 +69,9 @@ export function slowerBy(rows: PaceRow[]): number | null {
   return fast && slow ? Math.floor(((fast - slow) / fast) * 100) : null;
 }
 
-/** Said above the bars when the check fell back to the taps. */
+/** Said above the bars when the voice wasn't heard: the taps timed them, and the take isn't scored. */
 export function tapsNote(result: Record<string, unknown> | null | undefined): string | null {
-  return result?.timed_by === "taps" ? "We couldn’t hear you clearly, so your taps timed this one." : null;
+  return result?.timed_by === "taps" ? "Timed by your taps, so you can still see your rhythm." : null;
 }
 
 /** The eight cards from a saved result, or null for any other exercise's. */

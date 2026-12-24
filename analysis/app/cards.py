@@ -5,10 +5,13 @@ each "Next" was tapped, in seconds, "words": how many words each card has}. The 
 time for every word, so each word goes on the card that was showing when it was said.
 
 When the voice wasn't picked up, the taps time the story instead, as round 1 does on the phone.
+Those paces are only shown: a take nobody was heard on can't pass (exercises.rush_and_land).
 """
 
 MIN_WORDS = 5  # fewer than this and a card's pace is mostly luck
-HEARD_SHARE = 0.5  # fewer of the story's words than this: the mic missed the voice
+# Fewer heard words a minute than this, over the whole take: the mic missed the voice. Not a share
+# of the card's words: people may tell it shorter in their own style. A guess, to tune.
+MIN_HEARD_WPM = 40
 MAX_TAP_WPM = 250  # faster than this was tapped through, not told
 
 
@@ -53,8 +56,7 @@ def read_cards(heard: list[dict], marks: object, count: int, duration_s: float) 
         return {"cards": None, "timed_by": None}
     taps, words = known
     cards = card_paces(heard, taps, count)
-    shown = sum(words[: len(taps) + 1])  # the cards reached before the recording stopped
-    if sum(c["words"] for c in cards) >= HEARD_SHARE * shown:
+    if sum(c["words"] for c in cards) >= MIN_HEARD_WPM * duration_s / 60:
         return {"cards": cards, "timed_by": "voice"}
     return {"cards": tap_paces(taps, words, duration_s), "timed_by": "taps"}
 

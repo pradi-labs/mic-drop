@@ -255,7 +255,7 @@ function TellStory({
   const onCard = elapsed - (marks[at - 1] ?? 0);
   return (
     <Screen exercise={exercise}>
-      <section className="flex flex-1 flex-col gap-5 pt-5">
+      <section className="flex flex-1 flex-col gap-4 pt-4 [@media(max-height:680px)]:gap-2.5 [@media(max-height:680px)]:pt-1">
         <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
           <p className={EYEBROW}>
             {exercise.title} · {tryNumber} of {TRIES_PER_DAY}
@@ -266,13 +266,14 @@ function TellStory({
         </div>
         <Dots at={at} />
         <SpeedTag speed={card.speed} feel={card.feel} />
-        <p aria-live="polite" className="text-[21px] leading-[1.45]">
+        {/* Smaller on a short screen, so the whole card shows above the bar: nobody can scroll while telling it. */}
+        <p aria-live="polite" className="text-[clamp(17px,2.6dvh,21px)] leading-[1.4]">
           {story.parts[at]}
         </p>
         <div className="flex-1" />
       </section>
-      <div className="sticky bottom-0 -mx-5 -mb-8 flex flex-col gap-3 bg-paper px-5 pt-3 pb-8">
-        <LevelMeter levels={levels} live={live} height={40} />
+      <div className="sticky bottom-0 -mx-5 -mb-8 flex flex-col gap-2.5 bg-paper px-5 pt-2.5 pb-5">
+        <LevelMeter levels={levels} live={live} height={20} />
         <Button onClick={next ? onNext : onFinish} disabled={!live || onCard < MIN_CARD_S}>
           {next ? "Next card" : "Finish"}
         </Button>

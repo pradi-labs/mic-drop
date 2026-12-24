@@ -102,11 +102,12 @@ def judge_marks(heard, marks, duration=210.0):
     return check({"check_type": "rush_and_land", "check_params": PARAMS}, m, {"wpm": 113.0})
 
 
-@pytest.mark.parametrize("heard", [[], story(140, 90)[:3], story(140, 90)[::3]])
-def test_the_taps_time_a_story_the_mic_missed(heard):
-    # Silence, the odd word Whisper makes up, or only a third of the words.
+@pytest.mark.parametrize("heard", [[], story(140, 90)[:3], story(140, 90)[::4]])
+def test_the_taps_time_a_story_the_mic_missed_but_it_cant_pass(heard):
+    # Silence, the odd word Whisper makes up, or only a quarter of the words.
     r = judge_marks(heard, STORY)
-    assert (r["passed"], r["result"]["timed_by"]) == (True, "taps")
+    assert (r["passed"], r["result"]["timed_by"]) == (None, "taps")
+    assert "slower_pct" not in r["result"]  # Stage's graph would count it
     assert [c["wpm"] for c in r["result"]["cards"]] == [140, 140, 90, 140, 140, 90, 140, 90]
 
 
@@ -115,13 +116,24 @@ def test_a_voice_that_was_heard_is_never_timed_by_taps():
     assert (r["passed"], r["result"]["timed_by"]) == (False, "voice")
 
 
-def test_flat_taps_dont_pass_and_tapping_through_isnt_timed():
-    even = [w * 60 / 125 for w in WORDS]
-    flat = [round(sum(even[: i + 1]), 2) for i in range(7)]
-    assert judge_marks([], {"taps": flat, "words": WORDS}, sum(even))["passed"] is False
-    assert (
-        judge_marks([], {"taps": [3.0 * i for i in range(1, 8)], "words": WORDS})["passed"] is None
-    )
+def test_a_shorter_retelling_is_timed_by_the_voice():
+    # Flat at 110 words a minute, with 45% of the fast cards' words and 65% of the slow ones'.
+    heard, taps, t = [], [], 0.0
+    for n, speed in zip(WORDS, SPEEDS, strict=True):
+        for _ in range(round(n * (0.45 if speed == "fast" else 0.65))):
+            heard.append({"start": t, "end": t + 60 / 110, "filler": False})
+            t += 60 / 110
+        t += 1
+        taps.append(round(t, 2))
+    marks = {"taps": taps[:-1], "words": WORDS}
+    r = judge_marks(heard, marks, max(t, 120.0))
+    assert (r["passed"], r["result"]["timed_by"]) == (False, "voice")
+    assert r["result"]["slower_pct"] <= 2
+
+
+def test_cards_tapped_through_show_no_bars():
+    r = judge_marks([], {"taps": [3.0 * i for i in range(1, 8)], "words": WORDS})
+    assert r["passed"] is None and "cards" not in r["result"]
 
 
 def test_stopped_before_the_last_cards_times_only_the_ones_shown():

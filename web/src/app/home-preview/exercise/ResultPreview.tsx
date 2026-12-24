@@ -24,6 +24,12 @@ const TWISTER: Record<string, Figure | null> = {
 
 // Rush and Land (#134), as the analysis replies.
 function rush(state: string) {
+  if (state === "unmeasured") {
+    const taps = [132, 140, 88, 135, 146, 92, 139, 95];
+    const cards = CARDS.map((c, i) => ({ name: c.name, speed: c.speed, wpm: taps[i] }));
+    const summary = "We couldn't hear you, so this one doesn't count. Try again closer to the mic.";
+    return outcomeFrom({ exercise: { passed: null, result: { summary, cards, timed_by: "taps" } } });
+  }
   const wpm = state === "pass" ? [134, 141, 96, 138, 152, 91, 137, 131] : [118, 124, 112, 121, 130, 95, 122, 126];
   const pass = state === "pass";
   const result = {
@@ -50,7 +56,7 @@ export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; stat
   return (
     <Result
       exercise={exercise}
-      outcome={exercise.check_type === "rush_and_land" && state !== "unmeasured" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
+      outcome={exercise.check_type === "rush_and_land" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
       track={sung && passed !== null ? sirens(passed ? 6.5 : 3.5) : null}
       tryNumber={state === "lastfail" ? 3 : 1}
       today={{ triesUsed: 0, streak: 5, doneToday: false }}

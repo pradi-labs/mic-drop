@@ -158,9 +158,15 @@ def rush_and_land(params: dict, m: dict, baseline: dict | None = None) -> dict:
     fast = [c for p, c in zip(plan, cards, strict=True) if p["speed"] == "fast" and c["wpm"]]
     slow = [r for r in rows if r["speed"] == "slow" and r["wpm"]]
     need = params["min_slow"]
-    by_taps = m.get("timed_by") == "taps"
-    if by_taps and (len(fast) < params["min_fast"] or len(slow) < need):
-        return _unmeasured("We couldn't hear you, and the cards went by too fast to time.")
+    if m.get("timed_by") == "taps":
+        # Nobody was heard, so it can't pass. The bars still show the rhythm of the taps, without
+        # the numbers a check gives, which Stage's graph would count.
+        out = _unmeasured(
+            "We couldn't hear you, so this one doesn't count. Try again closer to the mic."
+        )
+        if len(fast) >= params["min_fast"] and len(slow) >= need:
+            out["result"] |= {"cards": rows, "timed_by": "taps"}
+        return out
     if len(fast) < params["min_fast"]:
         return _unmeasured("Couldn't hear enough on the fast cards. Try again closer to the mic.")
     if len(slow) < need:
