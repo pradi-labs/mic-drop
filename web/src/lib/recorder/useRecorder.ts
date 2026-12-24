@@ -48,7 +48,7 @@ function toMeter(dbfs: number): number {
 
 const noSubscribe = () => () => {};
 
-export function useRecorder({ pitch = false }: { pitch?: boolean } = {}) {
+export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: { pitch?: boolean; maxSeconds?: number } = {}) {
   // Read on the client only; the server render assumes support so the HTML matches.
   const supported = useSyncExternalStore(noSubscribe, isSupported, () => true);
   const [rawStatus, setStatus] = useState<RecorderStatus>("checking");
@@ -231,7 +231,7 @@ export function useRecorder({ pitch = false }: { pitch?: boolean } = {}) {
       let lastClip = 0;
       const tick = (now: number) => {
         const secs = (now - startedAtRef.current) / 1000;
-        if (secs >= HARD_STOP_SECONDS) {
+        if (secs >= maxSeconds) {
           recorder.stop();
           return;
         }
@@ -262,7 +262,7 @@ export function useRecorder({ pitch = false }: { pitch?: boolean } = {}) {
       };
       rafRef.current = requestAnimationFrame(tick);
     },
-    [releaseMic, pitch],
+    [releaseMic, pitch, maxSeconds],
   );
 
   /** Back to the ready state, dropping the last take (Re-record). */

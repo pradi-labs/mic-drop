@@ -11,6 +11,7 @@ import { METRICS, type Metric } from "@/lib/scorecard/model";
 // (default pause); ?focus=none has none; ?state=empty is a list that didn't load.
 const ROWS: Omit<RoomRow, "in_app" | "green_room">[] = [
   { id: "R1-pace-lock", metric: "rate", title: "Pace lock", instruction: "Read the passage at a steady 140 words a minute.", duration_s: 120, check_type: "wpm_band" },
+  { id: "R5-rush-and-land", metric: "rate", title: "Rush and Land", instruction: "Rush the details, then slow right down for the moments that matter.", duration_s: 300, check_type: "rush_and_land" },
   { id: "R2-three-gears", metric: "rate", title: "Three gears", instruction: "Say the same lines slow, normal, then fast.", duration_s: 120, check_type: "three_gears" },
   { id: "R3-slow-key-line", metric: "rate", title: "Slow the key line", instruction: "Answer a prompt, and say your most important sentence slower.", duration_s: 120, check_type: "key_line_slower" },
   { id: "R4-breath-per-idea", metric: "rate", title: "Breath per idea", instruction: "Breathe only at each / mark.", duration_s: 120, check_type: "pause_at_marks" },
@@ -35,7 +36,7 @@ const ROWS: Omit<RoomRow, "in_app" | "green_room">[] = [
   { id: "A1-tongue-twister", metric: "articulation", title: "Tongue twister", instruction: "Say today's twister three times, clearly and at a good pace.", duration_s: 60, check_type: "tongue_twister" },
 ];
 
-const IN_APP = ["R1-pace-lock", "P1-swap-the-um", "M1-siren", "V5-spotlight-flight", "T5-emotion-range"];
+const IN_APP = ["R5-rush-and-land", "P1-swap-the-um", "M1-siren", "V5-spotlight-flight", "T5-emotion-range"];
 // #81: the app's five and the extras the analysis can check.
 const GREEN_ROOM = [...IN_APP, "V2-land-the-last-word", "T2-land-it-down", "A1-tongue-twister"];
 

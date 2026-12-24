@@ -7,6 +7,9 @@ export type RoomRow = { id: string; metric: Group; title: string; instruction: s
 export type RoomExercise = RoomRow & { href: string; onStage: boolean };
 export type RoomSection = { metric: Group; focus: boolean; open: RoomExercise[]; soon: RoomRow[] };
 
+/** Replaced, not coming soon: Pace lock, by Rush and Land (#134). Its row stays for past takes. */
+const RETIRED = new Set(["R1-pace-lock"]);
+
 /** Emotion range has its own screen (#70); the rest, Spotlight Flight's game included, open here. */
 const hrefFor = (row: RoomRow) => (row.check_type === "emotion_range" ? "/range" : `/exercise/${row.id}`);
 
@@ -25,7 +28,7 @@ export function greenRoom(rows: RoomRow[], focus: Metric | null): RoomSection[] 
       metric,
       focus: metric === focus,
       open: mine.filter((r) => r.green_room).map((r) => ({ ...r, href: hrefFor(r), onStage: metric === focus && r.in_app })),
-      soon: mine.filter((r) => !r.green_room),
+      soon: mine.filter((r) => !r.green_room && !RETIRED.has(r.id)),
     };
   });
 }

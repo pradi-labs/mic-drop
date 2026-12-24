@@ -142,6 +142,70 @@ def tongue_twister(params: dict, m: dict, baseline: dict | None = None) -> dict:
     }  # fmt: skip
 
 
+def rush_and_land(params: dict, m: dict, baseline: dict | None = None) -> dict:
+    """R5 Rush and Land (#134): the fast cards at least fast_ratio times the speaker's usual pace,
+    and min_slow of the slow cards at least min_slower_pct slower than those fast cards.
+
+    Both matter: without the first, dragging the slow cards would be enough. The fast goal stops
+    at max_fast_wpm, so someone who already talks fast isn't pushed to gabble."""
+    plan, cards = params["cards"], m.get("cards")
+    if (m.get("duration_s") or 0) < params["min_s"]:
+        return _unmeasured("That was too short to check. Tell the whole story, all eight cards.")
+    if not cards:
+        return _unmeasured("The card taps didn't save with this take. Try it again.")
+    rows = [{"name": p["name"], "speed": p["speed"], "wpm": c["wpm"]}
+            for p, c in zip(plan, cards, strict=True)]  # fmt: skip
+    fast = [c for p, c in zip(plan, cards, strict=True) if p["speed"] == "fast" and c["wpm"]]
+    slow = [r for r in rows if r["speed"] == "slow" and r["wpm"]]
+    need = params["min_slow"]
+    if m.get("timed_by") == "taps":
+        # Nobody was heard, so it can't pass. The bars still show the rhythm of the taps, without
+        # the numbers a check gives, which Stage's graph would count.
+        out = _unmeasured(
+            "We couldn't hear you, so this one doesn't count. Try again closer to the mic."
+        )
+        if len(fast) >= params["min_fast"] and len(slow) >= need:
+            out["result"] |= {"cards": rows, "timed_by": "taps"}
+        return out
+    if len(fast) < params["min_fast"]:
+        return _unmeasured("Couldn't hear enough on the fast cards. Try again closer to the mic.")
+    if len(slow) < need:
+        return _unmeasured("Too little on the slow cards. Tell each one in full.")
+
+    fast_wpm = round(sum(c["words"] for c in fast) / (sum(c["seconds"] for c in fast) / 60))
+    usual = (baseline or {}).get("wpm")
+    fast_goal = (
+        min(round(usual * params["fast_ratio"]), params["max_fast_wpm"])
+        if usual
+        else params["default_fast_wpm"]
+    )
+    goal = params["min_slower_pct"]
+    for r in slow:  # 19.9% isn't 20%
+        r["slower_pct"] = max(0, math.floor(100 * (fast_wpm - r["wpm"]) / fast_wpm))
+    ranked = sorted(slow, key=lambda r: r["slower_pct"], reverse=True)
+    # The headline is the one that decides the pass: with 2 of 3 needed, the second best.
+    slower = ranked[need - 1]["slower_pct"]
+    landed = sum(1 for r in slow if r["slower_pct"] >= goal)
+    quick = fast_wpm >= fast_goal
+    rushed = ranked[-1]
+    if not quick:
+        tip = (
+            f"Pick up the fast cards: they were at {fast_wpm} words a minute, aim for {fast_goal}."
+        )
+    elif rushed["slower_pct"] < goal:
+        tip = f"You rushed “{rushed['name']}”. Pause before it, then give every word more room."
+    else:
+        tip = f"Every big moment landed. “{ranked[0]['name']}” was your best."
+    return {
+        "passed": quick and landed >= need,
+        "result": {"slower_pct": slower, "min_slower_pct": goal, "landed": landed,
+                   "min_landed": need, "fast_wpm": fast_wpm, "fast_goal_wpm": fast_goal,
+                   "usual_wpm": usual, "cards": rows, "timed_by": m.get("timed_by"), "tip": tip,
+                   "summary": f"{slower}% slower at your big moments, goal {goal}%. "
+                              f"Fast cards at {fast_wpm} words a minute, goal {fast_goal}."},
+    }  # fmt: skip
+
+
 Check = Callable[[dict, dict, dict | None], dict]
 CHECKS: dict[str, Check] = {
     "wpm_band": wpm_band,
@@ -150,6 +214,7 @@ CHECKS: dict[str, Check] = {
     "end_drop": end_drop,
     "falling_endings": falling_endings,
     "tongue_twister": tongue_twister,
+    "rush_and_land": rush_and_land,
 }
 # Checks that need no words: the take isn't sent for a transcript (M1 is hummed on "ng").
 NO_WORDS = {"pitch_range"}
@@ -157,6 +222,10 @@ NO_WORDS = {"pitch_range"}
 REPEATS = {"tongue_twister"}
 # Checks that compare with the focus week's baseline take.
 NEEDS_BASELINE = {"filler_rate": "pause"}
+# Checks that compare with the speaker's usual pace.
+NEEDS_USUAL_PACE = {"rush_and_land"}
+# Checks that read the take card by card, so they need when each card was tapped (app.cards).
+NEEDS_CARDS = {"rush_and_land"}
 
 
 def check(exercise: dict, measures: dict, baseline: dict | None = None) -> dict:

@@ -287,6 +287,7 @@ Lowest score wins. On a tie, measured metrics come before tonality (they're more
 | # | Exercise | Steps | Time | How the app checks it |
 |---|---|---|---|---|
 | R1 | **Pace lock** (public-speaking drill) | Read a 150-word passage aiming for 140 wpm; a progress bar shows where you should be | 2 min | Measured WPM between 125 and 155 |
+| R5 | **Rush and Land** (storytelling practice, #134; replaces R1 in the app) | Read a story whose look shows the speed, then tell a longer one in your own style on eight cards: fast for details and energy, slow for the big moments | About 5 min | Fast cards 10% above your usual pace (never past 160 wpm), and 2 of 3 slow cards at least 20% slower than them |
 | R2 | **Three gears** (acting and voice drill) | Say the same 3 sentences slow, normal, fast | 2 min | Each gear at least 20% faster than the one before |
 | R3 | **Slow the key line** (public-speaking practice) | Answer a prompt; say the single most important sentence noticeably slower | 2 min | That sentence's WPM at least 20% below your answer's average |
 | R4 | **Breath per idea** (voice-training practice) | Read a passage marked with `/`; breathe only at each `/` | 2 min | Pauses detected at 80% or more of the `/` marks |

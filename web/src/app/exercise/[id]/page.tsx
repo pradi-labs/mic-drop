@@ -7,6 +7,8 @@ import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { twisterFor } from "@/lib/stage/twisters";
 import { localDate } from "@/lib/home/model";
+import { RushAndLand } from "./RushAndLand";
+import { cardsOf, tapsNote } from "@/lib/exercise/rush";
 import { GameExercise } from "./GameExercise";
 import { Failed } from "@/app/record/submit";
 import { NOT_IN_APP } from "@/lib/analysis/failure";
@@ -60,8 +62,9 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   const passedThis = takes.some((t) => t.passed);
   if (passedThis || takes.length >= TRIES_PER_DAY) {
     const pass = takes.find((t) => t.passed) ?? takes[0];
-    const summary = (pass?.result as { summary?: unknown } | null)?.summary;
-    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} />;
+    const result = pass?.result as Record<string, unknown> | null | undefined;
+    const summary = result?.summary;
+    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} note={tapsNote(result)} />;
   }
 
   // An old link to a library exercise (#58): the analysis would refuse the take, so say so before
@@ -80,6 +83,9 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
       />
     );
   }
+
+  // A story read, then one told on eight cards (#134).
+  if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day={day} today={today} />;
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
   // The tongue twister (#123) is the day's, the same one Stage shows.

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { StreakMoment } from "@/components/StreakMoment";
+import { PaceBars } from "@/components/PaceBars";
 import { PitchLine } from "@/components/PitchLine";
 import { Measured } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -12,6 +13,7 @@ import { fromSubmit, type Failure } from "@/lib/analysis/failure";
 import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
 import { saveOnDevice, deleteRecording, getDevice, saveRecording } from "@/lib/device/store";
 import { GROUP_LABEL, type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
+import type { Marks } from "@/lib/exercise/rush";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
@@ -93,7 +95,7 @@ export function ExerciseScreen({ exercise, prompt, today }: { exercise: Exercise
 }
 
 /** The frame every exercise screen shares: back on the left, the metric on the right. */
-function Screen({ exercise, children, busy }: { exercise: ExerciseRow; children: React.ReactNode; busy?: boolean }) {
+export function Screen({ exercise, children, busy }: { exercise: ExerciseRow; children: React.ReactNode; busy?: boolean }) {
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8" aria-busy={busy || undefined}>
       <header className="-mx-2.5 flex items-center justify-between gap-2">
@@ -150,7 +152,7 @@ export function Intro({ exercise, prompt }: { exercise: ExerciseRow; prompt: Pro
         </div>
       )}
       <div className="flex flex-col gap-3 pt-5">
-        <p className="text-sm font-medium leading-none">{exercise.goal.replace(/\.$/, "")}</p>
+        <p className="text-sm font-medium leading-[1.35]">{exercise.goal.replace(/\.$/, "")}</p>
         {exercise.check_type === "pitch_range" && <SirenDemo />}
       </div>
     </>
@@ -243,9 +245,10 @@ function PaceBar({ share }: { share: number }) {
 type Phase = "sending" | "checking" | "result" | "failed";
 
 /** Save on the device, upload, check, then show pass or fail. */
-function Check({
+export function Check({
   exercise,
   take,
+  marks,
   track,
   tryNumber,
   today,
@@ -253,6 +256,7 @@ function Check({
 }: {
   exercise: ExerciseRow;
   take: Take;
+  marks?: Marks; // Rush and Land: when each card was tapped, and its words
   track: (number | null)[] | null;
   tryNumber: number;
   today: Today;
@@ -261,6 +265,7 @@ function Check({
   const [phase, setPhase] = useState<Phase>("sending");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [seen, setSeen] = useState(false); // the card-by-card result, before the streak moment
   const uploaded = useRef(false);
   const saved = useRef(false);
   const started = useRef(false);
@@ -273,7 +278,7 @@ function Check({
         if (saveOnDevice() && !saved.current) {
           saved.current = await saveRecording(take, "exercise").then(() => true, () => false);
         }
-        await uploadTake(take, { kind: "exercise", exerciseId: exercise.id, device: await getDevice(), savedOnDevice: saved.current });
+        await uploadTake(take, { kind: "exercise", exerciseId: exercise.id, marks, device: await getDevice(), savedOnDevice: saved.current });
         uploaded.current = true;
       }
       setPhase("checking");
@@ -304,9 +309,11 @@ function Check({
   if (phase === "failed" && failure)
     return <Failed failure={failure} onRetry={() => void run()} onRerecord={again} />;
   // Today's first pass: the streak moment, then Stage (#79). A later pass shows the result.
-  if (phase === "result" && outcome?.passed === true && !today.doneToday) return <StreakMoment days={today.streak + 1} />;
+  // Rush and Land shows its eight cards first: they're the point of the exercise.
+  const firstPass = outcome?.passed === true && !today.doneToday;
+  if (phase === "result" && firstPass && (seen || !outcome.cards)) return <StreakMoment days={today.streak + 1} />;
   if (phase === "result" && outcome)
-    return <Result exercise={exercise} outcome={outcome} track={track} tryNumber={tryNumber} today={today} onAgain={again} />;
+    return <Result exercise={exercise} outcome={outcome} track={track} tryNumber={tryNumber} today={today} onAgain={again} onDone={firstPass ? () => setSeen(true) : undefined} />;
   return <Checking exercise={exercise} phase={phase} />;
 }
 
@@ -343,6 +350,7 @@ export function Result({
   tryNumber = 1,
   today = { triesUsed: 0, streak: 0, doneToday: false },
   onAgain,
+  onDone,
 }: {
   exercise: ExerciseRow;
   outcome: Outcome;
@@ -350,8 +358,9 @@ export function Result({
   tryNumber?: number;
   today?: Today;
   onAgain: () => void;
+  onDone?: () => void; // instead of the link back to Stage
 }) {
-  const { passed, summary, figure } = outcome;
+  const { passed, summary, figure, cards, note } = outcome;
   const left = Math.max(0, TRIES_PER_DAY - tryNumber);
   // The streak counts today once, however many passes.
   const day = today.doneToday ? Math.max(1, today.streak) : today.streak + 1;
@@ -389,6 +398,11 @@ export function Result({
       ) : (
         summary && <p className="pt-7 font-display text-xl font-medium leading-[1.3]">{summary}</p>
       )}
+      {cards && (
+        <div className="pt-7">
+          <PaceBars rows={cards} note={note} />
+        </div>
+      )}
       {voiced && passed !== null && (
         <div className="pt-5">
           <PitchLine track={track!} tone={TRACK_TONE[String(passed) as "true" | "false"]} height={64} zones label="Your siren pitch line" />
@@ -396,7 +410,9 @@ export function Result({
       )}
       <div className="flex-1" />
       <div className="flex flex-col gap-2.5 pt-6">
-        {passed === true ? (
+        {passed === true && onDone ? (
+          <Button onClick={onDone}>Done for today</Button>
+        ) : passed === true ? (
           <ButtonLink href="/">Done for today, back to Stage</ButtonLink>
         ) : passed === false && !left ? (
           <>

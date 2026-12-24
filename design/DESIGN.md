@@ -30,6 +30,7 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
 | `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Built around the latest Performance (#96); before the first one, weekly averages over the last 4 weeks |
 | `/signin`, `/onboarding/*` | Onb-1 … Onb-6b, Edge-LinkExpired | Baseline take still uses the record layout (Onb-5) |
+| `/exercise/R5-rush-and-land` | none (follows the exercise screens) | Rush and Land (#134). Round 1: a story to read, a part at a time; fast text is tight and slanted, slow text is big and open. Round 2: a longer story in plain text on eight cards while recording, 3 to 4 minutes, told in your own style (seven stories, one a day). The result shows a bar per card, before the streak moment |
 | `/green-room` | none (follows the Dashboard's cards) | Every exercise, by metric, this week's focus first (#82). Exercises with the `green_room` flag open; the rest say "Coming soon". `/green-room#pause` goes to a section |
 | `/profile` | placeholder + Settings | Streak lives here only. Settings content as in `Settings.html` |
 | any | Edge-MicBlocked, Edge-Offline, Edge-SlowAnalysis, Edge-TooShort, Edge-Banners | Shared error and banner patterns |
@@ -40,7 +41,7 @@ Bottom nav on all tab screens: Stage, Dashboard, Green Room, Profile (see Stage-
 
 - **Tongue twister (#122, in place of the quote):** one per day, the same all day, from a list of 40 (`lib/stage/twisters.ts`): thirty of our own and ten traditional ones. Serif italic; the long ones are set smaller. "Today's tongue twister" under it.
 - **Focus card:** "This week's focus · Day 3 of 7", metric name, "Started at 2 · now 3 / 5", coral progress bar for the week. Below a hairline: today's exercise (name, duration, one-line instruction) and the 72 px yellow mic labelled "Start" → `/exercise/[id]`. Done state: "Siren passed", result, green tick "Done today" → exercise result.
-- **Graph card (#116):** the exercise's own number (Siren's semitones, Pace lock's words a minute) on each of the focus's 7 days, counted from the Performance that picked it: each day's best try, against the goal. Not the 0 to 10 score. Future days as grey dots. "up 2.4 since Thu" on the right.
+- **Graph card (#116):** the exercise's own number (Siren's semitones, Rush and Land's % slower) on each of the focus's 7 days, counted from the Performance that picked it: each day's best try, against the goal. Not the 0 to 10 score. Future days as grey dots. "up 2.4 since Thu" on the right.
 - **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once a Performance is done, the rope turns grey, reads "Next on Thu" (Stage-PerfDone) and is disabled until that day, 7 days after the Performance (#116).
 - **No curtains on the Stage screen.** Curtains appear only when the Performance starts.
 - **Stage has the same background as the other tabs** (`--color-paper`): no wall colour and no spotlight glow, unlike the screens in `design/screens`.

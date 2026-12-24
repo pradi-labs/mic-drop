@@ -9,7 +9,7 @@ import { TWISTERS } from "@/lib/stage/twisters";
 // Development and Vercel previews only (lib/previews.ts): Stage with sample data (Aditya, Melody focus, day 3 of 7).
 // /home-preview?state=today (default) | done | perfdone | new
 // &twister=0..39: that tongue twister (4 is the longest)
-// &ex=pace: Pace lock instead of Siren, whose numbers and unit are the longest
+// &ex=rush: Rush and Land instead of Siren, whose numbers and unit are the longest
 export default function Preview(props: PageProps<"/">) {
   if (previewsOff()) notFound();
   return (
@@ -30,12 +30,12 @@ const SIREN = {
   duration_s: 60,
 };
 
-const PACE = {
-  id: "R1-pace-lock",
+const RUSH = {
+  id: "R5-rush-and-land",
   metric: "rate" as const,
-  title: "Pace lock",
-  instruction: "Read the passage at a steady 130 to 150 words a minute.",
-  duration_s: 60,
+  title: "Rush and Land",
+  instruction: "Rush the details, then slow right down for the moments that matter.",
+  duration_s: 300,
 };
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -68,14 +68,14 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 10 or more" } } : null,
     nextPerformance: state === "perfdone" ? "2026-12-26" : null,
   };
-  if (params.ex === "pace" && data.focus) {
-    data.exercise = PACE;
+  if (params.ex === "rush" && data.focus) {
+    data.exercise = RUSH;
     data.focus.metric = "rate";
     data.focus.chart = {
-      unit: "words a minute",
-      goal: { min: 130, max: 150 },
-      better: "band",
-      days: data.focus.chart!.days.map((d, i) => ({ ...d, value: [185, 170, 145][i] })),
+      unit: "% slower",
+      goal: { min: 20 },
+      better: "higher",
+      days: data.focus.chart!.days.map((d, i) => ({ ...d, value: [6, 14, 27][i] })),
     };
   }
   return <StageView data={data} ropeHref="/home-preview/performance" />;

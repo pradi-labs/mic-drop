@@ -52,6 +52,8 @@ class FakeStore:
         }
         self.baseline_scores: dict[tuple[str, str], dict] = {}
         self.sessions: dict[str, dict] = {}
+        self.usual_pace: float | None = None
+        self.marks: object = None
 
     def get_recording(self, recording_id):
         return dict(self.row) if self.row and self.row["id"] == recording_id else None
@@ -107,6 +109,12 @@ class FakeStore:
 
     def get_score(self, recording_id, metric):
         return self.baseline_scores.get((recording_id, metric))
+
+    def get_usual_pace(self, user_id):
+        return self.usual_pace
+
+    def get_marks(self, recording_id):
+        return self.marks
 
     def save_exercise_session(self, row):
         self.sessions[row["recording_id"]] = {**row, "id": "session-1"}  # upsert on recording_id
@@ -487,6 +495,27 @@ def test_swap_the_um_passes_on_half_the_baseline_rate(run, tmp_path):
     result = r.json()["exercise"]
     assert result["passed"] is True  # over 2 a minute, but under half of 8
     assert result["result"]["baseline_target"] == 4.0
+
+
+@needs_ffmpeg
+def test_rush_and_land_reads_the_taps_and_the_usual_pace(run, tmp_path):
+    from test_cards import MARKS, PARAMS, WORDS, story
+
+    store = FakeStore(exercise_row("R5-rush-and-land"), {PATH: clip(tmp_path, 3.0)})
+    store.exercises["R5-rush-and-land"] = {
+        "id": "R5-rush-and-land", "metric": "rate", "check_type": "rush_and_land",
+        "check_params": PARAMS, "in_app": True,
+    }  # fmt: skip
+    store.usual_pace, store.marks = 113.0, {"taps": MARKS, "words": WORDS}
+
+    def analyzer(wav, exercise=None, context=None):
+        return {"analyzer_version": "t", "duration_s": 240.0, "timings_s": {},
+                "transcript": {"text": "", "words": story(fast=140, slow=90)},
+                "exercise": {"check_type": exercise, "measures": {}}}  # fmt: skip
+
+    body = run(store, analyzer=analyzer).json()["exercise"]
+    assert body["passed"] is True
+    assert body["result"]["fast_goal_wpm"] == 124 and len(body["result"]["cards"]) == 8
 
 
 @needs_ffmpeg

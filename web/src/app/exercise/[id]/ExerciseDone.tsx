@@ -1,11 +1,13 @@
 import { BackLink } from "@/app/record/RecordScreen";
+import { PaceBars } from "@/components/PaceBars";
 import { ButtonLink } from "@/components/ui/Button";
 import { GROUP_LABEL, type ExerciseRow } from "@/lib/exercise/model";
+import type { PaceRow } from "@/lib/exercise/rush";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 
 // An exercise that's finished for today: passed, or all its tries used. No recorder, so a 4th
 // try (or one after a pass) can't start; tomorrow it opens as usual.
-export function ExerciseDone({ exercise, passed, summary }: { exercise: ExerciseRow; passed: boolean; summary: string | null }) {
+export function ExerciseDone({ exercise, passed, summary, cards = null, note = null }: { exercise: ExerciseRow; passed: boolean; summary: string | null; cards?: PaceRow[] | null; note?: string | null }) {
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
@@ -24,6 +26,11 @@ export function ExerciseDone({ exercise, passed, summary }: { exercise: Exercise
           {passed ? `${exercise.title} opens again tomorrow.` : "The streak picks up with tomorrow’s pass."}
         </p>
       </section>
+      {cards && (
+        <div className="py-7">
+          <PaceBars rows={cards} note={note} />
+        </div>
+      )}
       <div className="flex-1" />
       <ButtonLink href="/">Back to Stage</ButtonLink>
     </main>

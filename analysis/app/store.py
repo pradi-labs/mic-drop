@@ -59,6 +59,8 @@ class Store(Protocol):
     def set_focus_week(self, row: dict) -> dict: ...
     def get_exercise(self, exercise_id: str) -> dict | None: ...
     def get_score(self, recording_id: str, metric: str) -> dict | None: ...
+    def get_usual_pace(self, user_id: str) -> float | None: ...
+    def get_marks(self, recording_id: str) -> object: ...
     def save_exercise_session(self, row: dict) -> dict: ...
     def get_exercise_session(self, recording_id: str) -> dict | None: ...
     def get_emotion_session(self, session_id: str) -> dict | None: ...
@@ -212,6 +214,28 @@ class SupabaseStore:
         )  # fmt: skip
         rows = self._check(r, "reading the baseline score").json()
         return rows[0] if rows else None
+
+    def get_usual_pace(self, user_id: str) -> float | None:
+        """Words a minute on the latest Performance, or on the latest scored take without one."""
+        for only in ({"recordings.kind": "eq.performance"}, {}):
+            r = self._http.get(
+                "/rest/v1/scores",
+                params={"user_id": f"eq.{user_id}", "metric": "eq.rate", "value": "gt.0",
+                        "select": "value,recordings!inner(kind)", **only,
+                        "order": "created_at.desc", "limit": "1"},
+            )  # fmt: skip
+            rows = self._check(r, "reading the usual pace").json()
+            if rows:
+                return float(rows[0]["value"])
+        return None
+
+    def get_marks(self, recording_id: str) -> object:
+        """When each card was tapped, and its words (#134). Read on its own, so other takes don't need the column."""
+        r = self._http.get(
+            "/rest/v1/recordings", params={"id": f"eq.{recording_id}", "select": "marks"}
+        )
+        rows = self._check(r, "reading the card taps").json()
+        return rows[0]["marks"] if rows else None
 
     def save_exercise_session(self, row: dict) -> dict:
         """Upsert on recording_id (unique), so a retry overwrites instead of adding a day."""

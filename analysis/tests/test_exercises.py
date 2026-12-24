@@ -163,7 +163,7 @@ def test_every_green_room_exercise_has_a_check():
     seed = Path(__file__).resolve().parents[2] / "supabase" / "seed" / "exercises.json"
     listed = [e for e in json.loads(seed.read_text()) if e.get("in_app") or e.get("green_room")]
     assert {e["id"] for e in listed} == {
-        "R1-pace-lock", "P1-swap-the-um", "M1-siren", "V2-land-the-last-word",
+        "R5-rush-and-land", "P1-swap-the-um", "M1-siren", "V2-land-the-last-word",
         "T2-land-it-down", "T5-emotion-range", "A1-tongue-twister",
     }  # fmt: skip
     for e in listed:

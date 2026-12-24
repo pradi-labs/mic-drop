@@ -5,28 +5,28 @@ import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
 import { StreakMoment } from "@/components/StreakMoment";
 import { TWISTERS } from "@/lib/stage/twisters";
+import { RushAndLand } from "@/app/exercise/[id]/RushAndLand";
 import { ResultPreview } from "./ResultPreview";
 
 // Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
-// /home-preview/exercise?ex=r1|p1|m1|a1&state=intro (default; tap to record for real) | steps (the intro
+// /home-preview/exercise?ex=r5|p1|m1|a1&state=intro (default; tap to record for real) | steps (the intro
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
 // | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
-  r1: {
-    id: "R1-pace-lock",
+  r5: {
+    id: "R5-rush-and-land",
     metric: "rate",
-    title: "Pace lock",
-    instruction: "Read the passage at a steady 140 words a minute.",
+    title: "Rush and Land",
+    instruction: "Rush the details, then slow right down for the moments that matter.",
     steps: [
-      "Read the passage aloud at a calm, steady pace.",
-      "Watch the bar: it shows where you should be at 140 words a minute.",
-      "If you get ahead of the bar, slow down. If you fall behind, pick it up.",
+      "Read a short story. The look of each line tells you the speed.",
+      "Then tell a longer one in your own style, on eight cards. The words are there for you.",
+      "Go fast through the details and the energy. Slow down for the big moments.",
     ],
-    duration_s: 120,
-    script:
-      "Most people think good speakers talk fast because they are confident. The opposite is usually true. Confident speakers are not in a hurry. They know the room will wait for them, so they give each idea the time it needs to land.",
-    goal: "Goal: 125 to 155 words a minute.",
-    check_type: "wpm_band",
+    duration_s: 300,
+    script: null,
+    goal: "Goal: fast cards quicker than your usual, and 2 of 3 big moments 20% slower.",
+    check_type: "rush_and_land",
   },
   p1: {
     id: "P1-swap-the-um",
@@ -94,5 +94,6 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
         <Intro exercise={exercise} prompt={prompt} />
       </main>
     );
+  if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day="2026-12-24" today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
   return <ExerciseScreen exercise={exercise} prompt={prompt} today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
 }

@@ -5,6 +5,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { Device } from "@/lib/device/store";
 import { extensionFor, type Take } from "@/lib/recorder/take";
+import type { Marks } from "@/lib/exercise/rush";
 import { dataChanged, dataUnsettled } from "@/lib/tabCache";
 
 const BUCKET = "recordings";
@@ -33,6 +34,8 @@ export async function uploadTake(
     exerciseId?: string;
     // Emotion range takes (#70): the session and "neutral" or the emotion's id.
     emotion?: { sessionId: string; emotion: string };
+    // Rush and Land (#134): when each card was tapped, in seconds, and how many words it has.
+    marks?: Marks;
     device: Device | null;
     savedOnDevice: boolean;
   },
@@ -65,6 +68,7 @@ export async function uploadTake(
     error: null,
     // Only on emotion takes, so other takes don't depend on these columns existing.
     ...(opts.emotion ? { emotion_session_id: opts.emotion.sessionId, emotion: opts.emotion.emotion } : {}),
+    ...(opts.marks ? { marks: opts.marks } : {}),
   });
   if (row.error) throw new SubmitError(row.error.message, "row");
   dataChanged(); // a new take: Stage, the Dashboard and Profile count it
