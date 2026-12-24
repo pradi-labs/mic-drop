@@ -58,7 +58,7 @@ export function PerformanceRope({ next, href = "/performance" }: { next: string 
           else setMode("idle");
         }}
       >
-        <div data-wall className="absolute inset-0" style={{ background: "linear-gradient(180deg, var(--stage-wall), var(--stage-wall-2))" }} />
+        <div data-wall className="absolute inset-0 bg-paper" />
         <ClosedCurtains />
         <div data-valance className="absolute inset-x-0 top-0 z-[6]">
           <Valance />

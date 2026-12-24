@@ -43,6 +43,7 @@ Bottom nav on all tab screens: Stage, Dashboard, Green Room, Profile (see Stage-
 - **Graph card (#116):** the exercise's own number (Siren's semitones, Pace lock's words a minute) on each of the focus's 7 days, counted from the Performance that picked it: each day's best try, against the goal. Not the 0 to 10 score. Future days as grey dots. "up 2.4 since Thu" on the right.
 - **Rope lever:** gold rope from the top edge on the right, tassel, vertical label "Pull · performance". Tap or drag down starts the Performance. Once a Performance is done, the rope turns grey, reads "Next on Thu" (Stage-PerfDone) and is disabled until that day, 7 days after the Performance (#116).
 - **No curtains on the Stage screen.** Curtains appear only when the Performance starts.
+- **Stage has the same background as the other tabs** (`--color-paper`): no wall colour and no spotlight glow, unlike the screens in `design/screens`.
 
 ## Performance animation spec
 

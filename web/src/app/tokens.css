@@ -84,9 +84,6 @@
 
 /* Stage illustration (Stage screen and Performance only) */
 :root {
-  --stage-wall: #F6EEE3;         /* backdrop top */
-  --stage-wall-2: #EBDDCB;       /* backdrop bottom */
-  --stage-spot: rgba(255,240,205,0.9); /* soft spotlight glow */
   --velvet: #6E1626;             /* curtain base */
   --velvet-dark: #3E0A15;        /* curtain fold shadow */
   --velvet-light: #9C2B3A;       /* curtain fold highlight */
