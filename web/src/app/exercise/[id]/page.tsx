@@ -6,6 +6,7 @@ import { ExerciseDone } from "./ExerciseDone";
 import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { twisterFor } from "@/lib/stage/twisters";
+import { twisterStreak } from "@/lib/greenroom/lineup";
 import { localDate } from "@/lib/home/model";
 import { RushAndLand } from "./RushAndLand";
 import { cardsOf, tapsNote } from "@/lib/exercise/rush";
@@ -92,6 +93,14 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   let prompt: Prompt | null = null;
   if (exercise.check_type === "tongue_twister") {
     prompt = { id: "", text: twisterFor(day), label: "Today’s twister" };
+    const { data: passes } = await supabase
+      .from("exercise_sessions")
+      .select("local_date, passed")
+      .eq("user_id", userId)
+      .eq("exercise_id", exercise.id)
+      .eq("passed", true)
+      .order("local_date", { ascending: false });
+    today.twisterStreak = twisterStreak(passes ?? [], day);
   } else if (!exercise.script && exercise.check_type !== "pitch_range") {
     const { data: prompts } = await supabase.from("prompts").select("id, text");
     prompt = pickOne(prompts ?? []) ?? { id: "", text: "Tell me about yourself." };

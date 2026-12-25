@@ -6,11 +6,12 @@ import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
 import { StreakMoment } from "@/components/StreakMoment";
 import { TWISTERS } from "@/lib/stage/twisters";
 import { RushAndLand } from "@/app/exercise/[id]/RushAndLand";
-import { ResultPreview } from "./ResultPreview";
+import { PlayingPreview, ResultPreview } from "./ResultPreview";
 
 // Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
 // /home-preview/exercise?ex=r5|p1|m1|a1&state=intro (default; tap to record for real) | steps (the intro
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
+// | playing (m1 and a1: the game mid-take, with a sample voice, #136)
 // | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
   r5: {
@@ -88,6 +89,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
   if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
   const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : exercise.id === "A1-tongue-twister" ? { id: "", text: TWISTERS[Number(q.twister ?? 0) % TWISTERS.length], label: "Today’s twister" } : null;
+  if (state === "playing" && (exercise.check_type === "pitch_range" || prompt?.label)) return <PlayingPreview exercise={exercise} text={prompt?.text ?? ""} />;
   if (state === "steps")
     return (
       <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">

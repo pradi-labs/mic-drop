@@ -1,19 +1,22 @@
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { talkTake } from "@/lib/greenroom/prep";
 import { RecordScreen } from "./RecordScreen";
 
 // Record: speak for 60 to 120 s. ui-spec → Core screens → Record.
 // Design: design/screens/Record-Ready, Record-Recording, Record-Stopped, Record-TooShort,
 // Edge-MicBlocked; Onb-5-Baseline for the first take.
-export default function RecordPage() {
+// ?talk=... from the rehearsal plan (#136): your own talk, so no prompt.
+export default function RecordPage(props: PageProps<"/record">) {
   return (
     <Suspense fallback={<main className="min-h-dvh" />}>
-      <WithPrompts />
+      <WithPrompts searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function WithPrompts() {
+async function WithPrompts({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const talk = talkTake((await searchParams).talk);
   const supabase = await createClient();
   const [{ data }, { count }] = await Promise.all([
     supabase.from("prompts").select("id, text").order("id"),
@@ -25,7 +28,7 @@ async function WithPrompts() {
   // "New prompt" walks through this order on the client.
   const prompts = shuffled(data ?? []);
   if (prompts.length === 0) prompts.push({ id: "", text: "Tell me about yourself." });
-  return <RecordScreen prompts={prompts} baseline={count === 0} />;
+  return <RecordScreen key={talk?.text} prompts={prompts} talk={talk} baseline={count === 0} />;
 }
 
 function shuffled<T>(items: T[]): T[] {

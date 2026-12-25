@@ -96,6 +96,16 @@
   --stage-dim: #3B2D33;          /* optional dimmed performance backdrop */
 }
 
+/* Green Room (#136): its green curtain, and the board the games are played on */
+:root {
+  --room: #1E5B47;               /* curtain highlight, chips and labels on white: 7.9:1 */
+  --room-dark: #123C2F;          /* curtain fold shadow */
+  --room-light: #2F7A60;
+  --room-deep: #0B2A21;          /* the board's edge */
+  --room-tint: #E2F2EA;
+  --cream: #FFF7EA;              /* text on green */
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --stagger-score: 0ms; }
 }
