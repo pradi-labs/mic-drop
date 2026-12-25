@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StreakMoment } from "@/components/StreakMoment";
 import { MicIcon } from "@/components/MicIcon";
-import { BackLink, MicBlocked } from "@/app/record/RecordScreen";
+import { MicBlocked } from "@/app/record/RecordScreen";
 import {
   type Beat,
   type Calibration,
@@ -29,6 +29,7 @@ import {
 } from "@/lib/game/flight";
 import { useLiveLevel } from "@/lib/game/useLiveLevel";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
+import { ExerciseBack } from "./ExerciseBack";
 
 /** What the round sends home: saved as an exercise session (passed counts for the streak). */
 export type FlightOutcome = {
@@ -377,7 +378,7 @@ function Screen({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center">
-        <BackLink />
+        <ExerciseBack />
       </header>
       <div className="flex flex-1 flex-col pt-4">{children}</div>
     </main>

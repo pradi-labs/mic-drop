@@ -2,6 +2,7 @@
 // Kept in this browser only, under the person's id: there's no table for it.
 
 import { addDays } from "@/lib/home/model";
+import { HARD_STOP_SECONDS } from "@/lib/recorder/take";
 
 export const KINDS = ["Interview", "Presentation", "Toast", "Pitch"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -15,11 +16,23 @@ export type PlanStep = { day: string; title: string; note: string; action: { lab
 const OUT_LOUD: Record<Kind, string> = {
   Interview: "Answer “Tell me about yourself” in 2 minutes",
   Presentation: "Your opening 2 minutes, out loud",
-  Toast: "The whole toast, standing up",
+  Toast: "Your toast out loud, standing up",
   Pitch: "Your 2-minute version, no slides",
 };
 
-const warmUp = { label: "Start today’s warm-up", href: "/exercise/A1-tongue-twister" };
+const warmUp = { label: "Start today’s warm-up", href: "/exercise/A1-tongue-twister?from=green-room" };
+
+export const TAKE_MINUTES = HARD_STOP_SECONDS / 60;
+
+/**
+ * What /record shows instead of a prompt when it's opened from the plan (`/record?talk=toast`, or
+ * `?talk=dress` for the dress rehearsal). null for anything else: a normal take with a prompt.
+ */
+export function talkTake(talk: string | string[] | undefined): { label: string; text: string } | null {
+  if (talk === "dress") return { label: "Dress rehearsal", text: `Your talk, from the very start. Recording stops at ${TAKE_MINUTES} minutes.` };
+  const kind = KINDS.find((k) => k.toLowerCase() === talk);
+  return kind ? { label: "Run-through", text: `${OUT_LOUD[kind]}.` } : null;
+}
 
 /** Days from `today` to the talk. Negative once it's over. */
 export function daysTo(talk: Talk, today: string): number {
@@ -32,9 +45,9 @@ export function planFor(talk: Talk, today: string): PlanStep[] {
   if (left < 0) return [];
   const day = talk.when.slice(0, 10);
   const steps: PlanStep[] = [
-    { day: addDays(day, -3), title: "Run-through", note: OUT_LOUD[talk.kind], action: { label: "Start today’s run-through", href: "/record" } },
-    { day: addDays(day, -2), title: "Warm-up + Spotlight Flight", note: "Fill a big room without shouting", action: { label: "Start Spotlight Flight", href: "/exercise/V5-spotlight-flight" } },
-    { day: addDays(day, -1), title: "Dress rehearsal", note: "One scored take, start to finish", action: { label: "Start the dress rehearsal", href: "/record" } },
+    { day: addDays(day, -3), title: "Run-through", note: OUT_LOUD[talk.kind], action: { label: "Start today’s run-through", href: `/record?talk=${talk.kind.toLowerCase()}` } },
+    { day: addDays(day, -2), title: "Warm-up + Spotlight Flight", note: "Fill a big room without shouting", action: { label: "Start Spotlight Flight", href: "/exercise/V5-spotlight-flight?from=green-room" } },
+    { day: addDays(day, -1), title: "Dress rehearsal", note: talk.minutes > TAKE_MINUTES ? `Your first ${TAKE_MINUTES} minutes, as one scored take` : "One scored take, start to finish", action: { label: "Start the dress rehearsal", href: "/record?talk=dress" } },
     { day, title: "The day", note: "5-minute warm-up, then go", action: warmUp },
   ].filter((s) => s.day >= today);
   return left > 3 ? [{ day: today, title: "Warm-up · 5 min", note: "Tongue twister + Siren", action: warmUp }, ...steps] : steps;

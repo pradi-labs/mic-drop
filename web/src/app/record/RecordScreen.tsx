@@ -34,12 +34,14 @@ const ghost = `${button} border-line-strong bg-card text-ink`;
 
 // `baseline`: the last onboarding step (Onb-5). The take is sent as the baseline, which picks
 // the first focus week.
-export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[]; baseline?: boolean }) {
+// `talk`: from the rehearsal plan (#136), which has its own words instead of a prompt.
+export function RecordScreen({ prompts, talk = null, baseline = false }: { prompts: Prompt[]; talk?: { label: string; text: string } | null; baseline?: boolean }) {
   const rec = useRecorder();
   const [promptIndex, setPromptIndex] = useState(0);
   const [confirmShort, setConfirmShort] = useState(false);
   const [video, setVideo] = useState<Take | null>(null); // the sound of an uploaded video (#93)
-  const prompt = prompts[promptIndex % prompts.length];
+  const prompt = talk ? { id: "", text: talk.text } : prompts[promptIndex % prompts.length];
+  const back = talk ? "/green-room/prep" : "/";
 
   const recording = rec.status === "recording";
   const stopped = rec.status === "stopped" && rec.take;
@@ -59,6 +61,7 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
         key={video.id}
         take={video}
         baseline={baseline}
+        talk={!!talk}
         fromVideo
         onRerecord={() => {
           void deleteRecording(video.id);
@@ -76,6 +79,7 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
         key={rec.take.id}
         take={rec.take}
         baseline={baseline}
+        talk={!!talk}
         onRerecord={() => {
           // A take you re-record over was never scored: don't keep it on the device.
           void deleteRecording(rec.take!.id);
@@ -93,8 +97,8 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
         </div>
       )}
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink />
-        <Timer elapsed={rec.elapsed} active={recording || rec.status === "starting"} aim={baseline ? "Aim for about 2 min" : undefined} />
+        <BackLink href={back} />
+        <Timer elapsed={rec.elapsed} active={recording || rec.status === "starting"} talk={!!talk} aim={talk ? "Up to 5 min" : baseline ? "Aim for about 2 min" : undefined} />
       </header>
 
       {recording && (
@@ -106,12 +110,12 @@ export function RecordScreen({ prompts, baseline = false }: { prompts: Prompt[];
 
       <section className="flex flex-col gap-3 pt-5">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
-          {baseline ? "Your first take · just talk, no prep" : "Your prompt"}
+          {talk ? talk.label : baseline ? "Your first take · just talk, no prep" : "Your prompt"}
         </p>
         <p className="font-display text-[26px] font-medium leading-[1.25]" aria-live="polite">
           {prompt.text}
         </p>
-        {!recording && rec.status !== "starting" && prompts.length > 1 && (
+        {!recording && rec.status !== "starting" && !talk && prompts.length > 1 && (
           <button
             type="button"
             onClick={() => setPromptIndex((i) => i + 1)}
@@ -257,10 +261,13 @@ export function BackLink({ href = "/" }: { href?: string }) {
   );
 }
 
-function Timer({ elapsed, active, aim = "Aim for 60 to 120 s" }: { elapsed: number; active: boolean; aim?: string }) {
+// `talk`: a rehearsal runs up to the 5 minute stop, so there's no 60 to 120 s to aim for.
+function Timer({ elapsed, active, talk, aim = "Aim for 60 to 120 s" }: { elapsed: number; active: boolean; talk: boolean; aim?: string }) {
   let label = aim;
   let tone = "text-ink-2";
-  if (active && elapsed >= TARGET_MAX_SECONDS) {
+  if (talk) {
+    if (active && elapsed >= 1 && elapsed < MIN_SECONDS) label = "Under the minimum";
+  } else if (active && elapsed >= TARGET_MAX_SECONDS) {
     label = "Wrap it up";
     tone = "text-warn";
   } else if (active && elapsed >= TARGET_MIN_SECONDS) {
@@ -329,23 +336,28 @@ function TooShortSheet({
 function Stopped({
   take,
   baseline,
+  talk,
   fromVideo = false,
   onRerecord,
 }: {
   take: Take;
   baseline: boolean;
+  talk: boolean; // a rehearsal (#136): back to its plan, and any length up to the stop is fine
   fromVideo?: boolean; // the sound of an uploaded video (#93)
   onRerecord: () => void;
 }) {
   const d = take.durationS;
+  const back = talk ? "/green-room/prep" : "/";
   const tooShort = d < MIN_SECONDS;
   const rangeLabel = tooShort
     ? "too short"
-    : d < TARGET_MIN_SECONDS
-      ? "under 60 s"
-      : d > TARGET_MAX_SECONDS
-        ? "over 2 min"
-        : "in range";
+    : talk
+      ? ""
+      : d < TARGET_MIN_SECONDS
+        ? "under 60 s"
+        : d > TARGET_MAX_SECONDS
+          ? "over 2 min"
+          : "in range";
   const saved = useSavedOnDevice(take, baseline ? "baseline" : "daily");
   const submit = useSubmit(take, saved.state === "saved", baseline ? "baseline" : undefined);
 
@@ -360,7 +372,7 @@ function Stopped({
         onRerecord={onRerecord}
         top={
           <header className="-mx-2.5 flex items-center justify-between gap-2">
-            <BackLink />
+            <BackLink href={back} />
           </header>
         }
       />
@@ -375,7 +387,7 @@ function Stopped({
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink />
+        <BackLink href={back} />
       </header>
       <section className="flex flex-col gap-3 pt-6">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">

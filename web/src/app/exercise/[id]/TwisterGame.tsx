@@ -32,7 +32,13 @@ export function TwisterGame({
 }) {
   const at = rounds.length;
   const next = ROUNDS[at + 1];
-  const size = text.length > 150 ? "text-[21px] [@media(max-height:680px)]:text-[18px]" : text.length > 90 ? "text-[27px]" : "text-[34px]";
+  // Smaller on short phones, so the stop button stays on the screen with every twister.
+  const size =
+    text.length > 150
+      ? "text-[21px] [@media(max-height:680px)]:text-[18px]"
+      : text.length > 90
+        ? "text-[27px] [@media(max-height:680px)]:text-[21px]"
+        : "text-[34px] [@media(max-height:680px)]:text-[24px]";
   return (
     <GameScreen exercise={exercise} title={TITLE} line="Lips, teeth, tip of the tongue. Three rounds, each one faster.">
       <Board className="mt-3.5 flex max-h-[400px] flex-1 flex-col gap-4 p-3.5 [@media(max-height:680px)]:gap-2">

@@ -129,7 +129,7 @@ Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream`
 - **Cards:** only exercises that open are shown, the rest of the library isn't. Each card has its best result in the exercise's own number; the twister has its streak, in days in a row with a pass. Names are the exercise's own (Spotlight Flight, Rush and Land), not the design's.
 - **Siren:** five rings, set from your lowest note so far. They're a guide: a pass is still the check's 10 semitones of range, which the board shows live.
 - **Twister:** three rounds, and you tap to start the next. No live pace, word marker or "Clean %": the phone can't measure those while you speak. The result has 2 stars for a pass, 3 from 95% clear, and each round's pace from your taps.
-- **Rehearsal prep** (`/green-room/prep`): the talk is saved in the browser only. Run-throughs are normal takes (`/record`), because the Performance opens once every 7 days.
+- **Rehearsal prep** (`/green-room/prep`): the talk is saved in the browser only. Run-throughs are normal takes, because the Performance opens once every 7 days. `/record?talk=...` shows what to rehearse instead of a prompt, and a take stops at 5 minutes, so a longer talk rehearses its first 5.
 - **Not built:** Push and Land, and Spotlight Fly's rows. They'd replace Rush and Land and Spotlight Flight, with new pass rules.
 
 ## Shared components

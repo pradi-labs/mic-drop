@@ -25,7 +25,7 @@ export type Room = { focus: RoomGame | null; games: RoomGame[] };
 export const TWISTER_ID = "A1-tongue-twister";
 
 /** Emotion range has its own screen (#70); the rest, Spotlight Flight's game included, open here. */
-const hrefFor = (row: RoomRow) => (row.check_type === "emotion_range" ? "/range" : `/exercise/${row.id}`);
+const hrefFor = (row: RoomRow) => (row.check_type === "emotion_range" ? "/range" : `/exercise/${row.id}?from=green-room`);
 
 /** The card's one line. The exercise's own instruction is written for its first screen, so it's longer. */
 const BLURB: Record<string, string> = {
@@ -73,6 +73,8 @@ const one = (v: number) => (Math.round(v * 10) / 10).toString();
 
 /** The best take by the exercise's own number, as Stage's graph picks it. */
 function bestText(plays: Play[]): string {
+  const endings = bestEndings(plays);
+  if (endings) return endings;
   const measured = plays.flatMap((p) => {
     const m = measureOf(p.result);
     return m ? [{ m, score: exerciseScore(p.result, p.passed) ?? 0, result: p.result as Record<string, unknown> }] : [];
@@ -84,9 +86,26 @@ function bestText(plays: Play[]): string {
     return (b.m.better === "higher" ? b.m.value > a.m.value : b.m.value < a.m.value) ? b : a;
   });
   const { value, unit } = best.m;
+  if (best.result.slower_pct != null && value <= 0) return "Not there yet"; // no slower at the big moments, or faster
   if (unit === "lines cleared") return `Best ${value} of ${best.result.gates} lines`;
   if (unit.startsWith("%")) return `Best ${one(value)}${unit}`;
   return `Best ${one(value)} ${unit}`;
+}
+
+/**
+ * Land it down: "Best 8 of 8 endings". Its goal moves with how many endings were heard, so takes
+ * compare by share. Not in measureOf: Stage's graph has one goal line for the whole week.
+ */
+function bestEndings(plays: Play[]): string | null {
+  let best: { falling: number; measured: number } | null = null;
+  for (const { result } of plays) {
+    const falling = result?.falling;
+    const measured = result?.measured;
+    if (typeof falling !== "number" || typeof measured !== "number" || !measured) continue;
+    const ahead = best ? falling / measured - best.falling / best.measured : 1;
+    if (ahead > 0 || (ahead === 0 && falling > best!.falling)) best = { falling, measured };
+  }
+  return best && `Best ${best.falling} of ${best.measured} endings`;
 }
 
 /** Days in a row with a clean twister, up to today, or yesterday while today's isn't done yet. */

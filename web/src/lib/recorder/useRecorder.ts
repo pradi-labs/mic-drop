@@ -269,6 +269,7 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
   const reset = useCallback(() => {
     setTake(null);
     setElapsed(0);
+    setPitches([]);
     setLevels(Array(METER_BARS).fill(0));
     setHint("ok");
     setStatus("ready");

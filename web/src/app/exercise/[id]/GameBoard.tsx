@@ -1,14 +1,14 @@
-import { BackLink } from "@/app/record/RecordScreen";
 import { GROUP_LABEL, type ExerciseRow } from "@/lib/exercise/model";
+import { ExerciseBack } from "./ExerciseBack";
 
 // The Green Room's game screens (#136): the title and one line on how to play, a green board
 // with its numbers along the top, and whatever goes under it.
 
 export function GameScreen({ exercise, title, line, children }: { exercise: ExerciseRow; title: string; line?: string; children: React.ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-7">
+    <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-7 [@media(max-height:680px)]:pt-5 [@media(max-height:680px)]:pb-4">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink href="/green-room" />
+        <ExerciseBack />
         <span className="rounded-full border border-room px-[9px] py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-room">
           {GROUP_LABEL[exercise.metric]}
         </span>

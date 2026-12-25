@@ -1,9 +1,9 @@
-import { BackLink } from "@/app/record/RecordScreen";
 import { PaceBars } from "@/components/PaceBars";
 import { ButtonLink } from "@/components/ui/Button";
 import { GROUP_LABEL, type ExerciseRow } from "@/lib/exercise/model";
 import type { PaceRow } from "@/lib/exercise/rush";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
+import { ExerciseBack } from "./ExerciseBack";
 
 // An exercise that's finished for today: passed, or all its tries used. No recorder, so a 4th
 // try (or one after a pass) can't start; tomorrow it opens as usual.
@@ -11,7 +11,7 @@ export function ExerciseDone({ exercise, passed, summary, cards = null, note = n
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink />
+        <ExerciseBack />
         <span className="rounded-full border border-coral px-[9px] py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">
           {GROUP_LABEL[exercise.metric]}
         </span>

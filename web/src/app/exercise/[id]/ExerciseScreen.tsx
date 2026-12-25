@@ -7,7 +7,7 @@ import { PitchLine } from "@/components/PitchLine";
 import { Measured } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
-import { BackLink, LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
+import { LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
 import { Failed } from "@/app/record/submit";
 import { SirenGame } from "./SirenGame";
 import { TwisterGame, TwisterResult } from "./TwisterGame";
@@ -20,6 +20,7 @@ import { roundPaces } from "@/lib/game/rounds";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
+import { ExerciseBack } from "./ExerciseBack";
 
 /** `label` is the card's heading when it isn't a question to answer ("Today's twister"). */
 export type Prompt = { id: string; text: string; label?: string };
@@ -117,7 +118,7 @@ export function Screen({ exercise, children, busy }: { exercise: ExerciseRow; ch
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8" aria-busy={busy || undefined}>
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink />
+        <ExerciseBack />
         <span className="rounded-full border border-coral px-[9px] py-1.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">
           {GROUP_LABEL[exercise.metric]}
         </span>
