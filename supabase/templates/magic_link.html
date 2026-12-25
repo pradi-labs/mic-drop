@@ -1,7 +1,7 @@
 <!--
   Supabase → Authentication → Emails → Magic link (also use it for "Confirm signup").
   Subject: {{ .Token }} is your Mic Drop verification code
-  Paste from the <div> down, without this note: it would be sent with the email.
+  Paste from the "<div style=..." line down, without this note: it would be sent with the email.
   Editable only with a custom SMTP sender (docs/setup.md 1.6). Keep {{ .Token }}: the home screen
   app signs in with the code (SignInForm). {{ .ConfirmationURL }} is for a computer, where the
   browser that asked is the one the link opens in.
@@ -14,7 +14,7 @@
   <p style="margin:0 0 4px;">Your Mic Drop verification code is:</p>
   <p style="margin:0 0 16px;font-size:28px;font-weight:600;letter-spacing:4px;">{{ .Token }}</p>
   <p style="margin:0 0 24px;">
-    Copy it into Mic Drop, on the screen that asked for it. It takes you straight to today's take.
+    Copy it into Mic Drop, on the screen that asked for it. It signs you straight in.
   </p>
   <p style="margin:0 0 16px;">Hi,</p>
   <p style="margin:0 0 16px;">
