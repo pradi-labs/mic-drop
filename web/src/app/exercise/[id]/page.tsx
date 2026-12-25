@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ExerciseSkeleton } from "@/components/ScreenSkeletons";
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseDone } from "./ExerciseDone";
@@ -17,7 +18,7 @@ import { NOT_IN_APP } from "@/lib/analysis/failure";
 // An exercise (#43): steps, record, check, pass or fail. Plan 1.5, 2.2 Exercise.
 export default function ExercisePage(props: PageProps<"/exercise/[id]">) {
   return (
-    <Suspense fallback={<main className="min-h-dvh" />}>
+    <Suspense fallback={<ExerciseSkeleton />}>
       <WithExercise params={props.params} />
     </Suspense>
   );

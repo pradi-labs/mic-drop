@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { MicIcon } from "@/components/MicIcon";
-import { RoomCurtain } from "@/components/RoomCurtain";
 import { GROUP_LABEL, durationText } from "@/lib/exercise/model";
 import { type Room, type RoomGame, TWISTER_ID } from "@/lib/greenroom/lineup";
 import { ART, GameArt } from "./GameArt";
+import { Hero, MirrorFrame } from "./Hero";
 import { PrepCard } from "./PrepCard";
 import { ScrollToHash } from "./ScrollToHash";
 import { TryAgain } from "./TryAgain";
@@ -79,78 +79,32 @@ export function GreenRoomView({ data }: { data: RoomData }) {
   );
 }
 
-/** The curtain at the top, with the title. It stays the same height while the rest loads. */
-export function Hero({ played, children }: { played?: number; children?: React.ReactNode }) {
-  return (
-    <header className="relative min-h-[340px] px-5 pt-[52px] pb-[35px]">
-      <RoomCurtain />
-      <div className="relative flex min-h-[34px] items-center justify-between gap-3">
-        <h1 className="font-display text-[26px] font-medium leading-none tracking-[-0.01em] text-cream">Green Room</h1>
-        {!!played && (
-          <span className="tabular inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-white/12 px-2.5 py-[7px] text-xs font-medium leading-none text-cream">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="stroke-footlight" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 21h6M10 17h4" />
-            </svg>
-            {played} {played === 1 ? "game" : "games"} played
-          </span>
-        )}
-      </div>
-      {children}
-      {/* The shelf under the mirror. */}
-      <span aria-hidden="true" className="absolute inset-x-5 bottom-[22px] h-2.5 rounded-[3px] bg-linear-to-b from-gold to-gold-dark" />
-    </header>
-  );
-}
-
-function Bulbs({ n, className }: { n: number; className: string }) {
-  return (
-    <span aria-hidden="true" className={`absolute flex justify-between ${className}`}>
-      {Array.from({ length: n }, (_, i) => (
-        <span
-          key={i}
-          className="size-3.5 rounded-full shadow-[0_0_10px_3px_rgba(255,214,130,0.65)]"
-          style={{ background: "radial-gradient(circle at 40% 35%, #FFFFFF, #FFF1C9 45%, #F3C66B 100%)" }}
-        />
-      ))}
-    </span>
-  );
-}
-
-// The dressing-room mirror. It grows with the twister: the longest is five times the shortest.
+// The twister on the mirror, which grows with it: the longest is five times the shortest.
 function Mirror({ href, text, day }: { href: string; text: string; day: string }) {
   const date = new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
   const size = text.length > 150 ? "text-[17px]" : text.length > 90 ? "text-[20px]" : "text-2xl";
   return (
-    <section aria-labelledby="twister-title" className="relative mx-3.5 mt-[26px]">
-      <Bulbs n={6} className="inset-x-[11px] -top-[15px]" />
-      <Bulbs n={5} className="inset-y-[9px] -left-[7px] flex-col" />
-      <Bulbs n={5} className="inset-y-[9px] -right-[7px] flex-col" />
-      <div
-        className="relative flex min-h-[178px] flex-col justify-between gap-3 overflow-hidden rounded-[14px] border-[5px] border-gold px-[18px] py-4 shadow-[inset_0_0_0_1px_var(--gold-dark),0_10px_30px_rgba(0,0,0,0.35)]"
-        style={{ background: "linear-gradient(160deg, #FFFBF2 0%, #F6EEDF 55%, #EDE2CF 100%)" }}
-      >
-        <span aria-hidden="true" className="absolute -left-10 -top-[30px] h-[260px] w-[140px] rotate-[28deg]" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.55), rgba(255,255,255,0))" }} />
-        <div className="relative flex items-center justify-between gap-2">
-          <h2 id="twister-title" className={`${CAPS} tracking-[0.12em] text-room`}>
-            Twister of the day
-          </h2>
-          <span className="text-[11px] font-medium leading-none text-ink-2">{date}</span>
-        </div>
-        <p className={`relative font-voice italic leading-[1.2] ${size}`}>&ldquo;{text}&rdquo;</p>
-        <div className="relative flex items-center justify-between gap-3">
-          <span className="text-xs leading-[1.3] text-ink-2">Say it 3 times, faster each time</span>
-          <Link
-            href={href}
-            aria-label="Try the twister of the day"
-            // 34 px to look at, 44 px to tap.
-            className="relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium leading-none text-on-ink after:absolute after:-inset-y-[5px] after:inset-x-0"
-          >
-            <MicIcon size={14} />
-            Try it
-          </Link>
-        </div>
+    <MirrorFrame labelledBy="twister-title">
+      <div className="relative flex items-center justify-between gap-2">
+        <h2 id="twister-title" className={`${CAPS} tracking-[0.12em] text-room`}>
+          Twister of the day
+        </h2>
+        <span className="text-[11px] font-medium leading-none text-ink-2">{date}</span>
       </div>
-    </section>
+      <p className={`relative font-voice italic leading-[1.2] ${size}`}>&ldquo;{text}&rdquo;</p>
+      <div className="relative flex items-center justify-between gap-3">
+        <span className="text-xs leading-[1.3] text-ink-2">Say it 3 times, faster each time</span>
+        <Link
+          href={href}
+          aria-label="Try the twister of the day"
+          // 34 px to look at, 44 px to tap.
+          className="relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium leading-none text-on-ink after:absolute after:-inset-y-[5px] after:inset-x-0"
+        >
+          <MicIcon size={14} />
+          Try it
+        </Link>
+      </div>
+    </MirrorFrame>
   );
 }
 

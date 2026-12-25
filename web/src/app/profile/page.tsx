@@ -5,6 +5,7 @@ import { DEFAULT_TZ } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
 import { cleanWords, currentZone, reminderTime } from "./model";
+import { ProfileSkeleton } from "./ProfileSkeleton";
 import { ProfileView } from "./ProfileView";
 
 // Profile (#61, plan 2.1 and 2.2): your name, your 5 words, time zone, recordings on this
@@ -14,7 +15,7 @@ export default function Profile() {
   return (
     <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
       <h1 className="pb-5 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.01em]">Profile</h1>
-      <Suspense fallback={<div className="min-h-[480px]" />}>
+      <Suspense fallback={<ProfileSkeleton />}>
         <WithProfile />
       </Suspense>
     </main>

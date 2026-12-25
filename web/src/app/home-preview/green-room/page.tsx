@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { GreenRoomView, Hero } from "@/app/green-room/GreenRoomView";
+import { GreenRoomSkeleton } from "@/app/green-room/GreenRoomSkeleton";
+import { GreenRoomView } from "@/app/green-room/GreenRoomView";
 import { TabBarView } from "@/components/TabBar";
 import { greenRoom, type Play, type RoomRow } from "@/lib/greenroom/lineup";
 import { previewsOff } from "@/lib/previews";
@@ -60,7 +61,7 @@ export default function Preview(props: { searchParams: Query }) {
   return (
     <>
       <main className="flex flex-1 flex-col">
-        <Suspense fallback={<Hero />}>
+        <Suspense fallback={<GreenRoomSkeleton />}>
           <WithFocus searchParams={props.searchParams} />
         </Suspense>
       </main>
@@ -71,6 +72,7 @@ export default function Preview(props: { searchParams: Query }) {
 
 async function WithFocus({ searchParams }: { searchParams: Query }) {
   const { focus: f, state, played, twister } = await searchParams;
+  if (state === "loading") return <GreenRoomSkeleton />;
   const focus = f === "none" ? null : METRICS.includes(f as Metric) ? (f as Metric) : "melody";
   const rows = state === "empty" ? [] : ROWS.map((r) => ({ ...r, in_app: IN_APP.includes(r.id), green_room: GREEN_ROOM.includes(r.id) }));
   const plays = played === "none" ? [] : PLAYS;

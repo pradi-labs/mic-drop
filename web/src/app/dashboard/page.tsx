@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
 import { Suspense } from "react";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardView } from "./DashboardView";
 import { dashboardData, windowStart } from "@/lib/dashboard/load";
 import type { ExerciseTake, ScoredTake } from "@/lib/dashboard/weekly";
@@ -16,7 +17,7 @@ export default function Dashboard() {
   return (
     <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">
       <h1 className="pb-4 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.01em]">Dashboard</h1>
-      <Suspense fallback={<div className="min-h-[360px]" />}>
+      <Suspense fallback={<DashboardSkeleton />}>
         <Progress />
       </Suspense>
     </main>

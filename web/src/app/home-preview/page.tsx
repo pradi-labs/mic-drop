@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
+import { StageSkeleton } from "@/app/StageSkeleton";
 import { KeepClosed } from "@/components/stage/KeepClosed";
 import { StageView, type StageData } from "@/app/StageView";
 import { TabBarView } from "@/components/TabBar";
@@ -41,6 +42,7 @@ const RUSH = {
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const state = String(params.state ?? "today");
+  if (state === "loading") return <main className="flex flex-1 flex-col"><StageSkeleton /></main>;
   const done = state === "done" || state === "perfdone";
   const data: StageData = {
     twister: TWISTERS[Number(params.twister ?? 0) % TWISTERS.length] ?? TWISTERS[0],

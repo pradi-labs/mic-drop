@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useLayoutEffect, useTransition } from "react";
+import { useLayoutEffect, useState, useTransition } from "react";
 import { takeChanged } from "@/lib/tabCache";
+import { TabSkeleton } from "./TabSkeleton";
 
 // The four main screens (design v2). The exercise, the Performance and the scorecard open
 // full screen over Stage, so the bar shows on these four paths only.
@@ -22,9 +23,14 @@ const TABS = [
 export function TabBar() {
   const path = usePathname();
   const isTab = TABS.some((t) => t.href === path);
-  useFreshOnReturn(isTab ? path : null);
+  const refreshing = useFreshOnReturn(isTab ? path : null);
   if (!isTab) return null;
-  return <TabBarView current={path} />;
+  return (
+    <>
+      {refreshing && <TabSkeleton path={path} />}
+      <TabBarView current={path} />
+    </>
+  );
 }
 
 /**
@@ -32,10 +38,12 @@ export function TabBar() {
  * (#88). If anything was saved since (lib/tabCache.ts), the cached copy is out of date: fetch it
  * again, and keep the screen hidden until the fresh one is in, so an old score or an exercise
  * not yet done never shows. The refresh empties the cache, so the other tabs load fresh too.
+ * Returns whether it's hidden now, so the bar can show the tab's skeleton (#139).
  */
-function useFreshOnReturn(path: string | null) {
+function useFreshOnReturn(path: string | null): boolean {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const [late, setLate] = useState(false);
   // Before paint, so the cached copy isn't shown for a frame.
   useLayoutEffect(() => {
     if (path && takeChanged()) startRefresh(() => router.refresh());
@@ -45,9 +53,16 @@ function useFreshOnReturn(path: string | null) {
     if (!refreshing) return void delete root.dataset.refreshing;
     root.dataset.refreshing = "";
     // Never stuck hidden: offline, or a refresh that doesn't come back.
-    const id = setTimeout(() => delete root.dataset.refreshing, 5000);
-    return () => clearTimeout(id);
+    const id = setTimeout(() => {
+      delete root.dataset.refreshing;
+      setLate(true);
+    }, 5000);
+    return () => {
+      clearTimeout(id);
+      setLate(false);
+    };
   }, [refreshing]);
+  return refreshing && !late;
 }
 
 /** The bar itself, with `current` marked. The dev preview of Stage shows it too. */

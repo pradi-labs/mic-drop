@@ -3,6 +3,7 @@ import { SendAgain } from "@/app/record/SendAgain";
 import type { Kind } from "@/lib/analysis/submit";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ScorecardSkeleton } from "@/components/ScreenSkeletons";
 import { createClient } from "@/lib/supabase/server";
 import { overall, type Features, type ScoreRow } from "@/lib/scorecard/model";
 import type { Transcript } from "@/lib/scorecard/words";
@@ -18,7 +19,7 @@ import { weekNumber } from "@/lib/stage/week";
 // Reads `scores` and `analyses`; row-level security already limits both to the owner.
 export default function ScorecardPage({ params }: PageProps<"/scorecard/[id]">) {
   return (
-    <Suspense fallback={<main className="min-h-dvh" />}>
+    <Suspense fallback={<ScorecardSkeleton />}>
       <Scorecard params={params} />
     </Suspense>
   );

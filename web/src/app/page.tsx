@@ -1,6 +1,7 @@
 import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { StageSkeleton } from "./StageSkeleton";
 import { StageView, type StageData } from "./StageView";
 import { KeepClosed } from "@/components/stage/KeepClosed";
 import { inAppExercises } from "@/lib/exercise/inApp";
@@ -17,7 +18,7 @@ import { TAB_DATA_LIFE } from "@/lib/tabCache";
 // it, and the next Performance opens 7 days after the last (#116).
 export default function Stage() {
   return (
-    <Suspense fallback={<KeepClosed><main className="flex-1" /></KeepClosed>}>
+    <Suspense fallback={<KeepClosed><main className="flex flex-1 flex-col"><StageSkeleton /></main></KeepClosed>}>
       <Today />
     </Suspense>
   );

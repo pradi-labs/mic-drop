@@ -6,13 +6,14 @@ import type { Metric } from "@/lib/scorecard/model";
 import { twisterFor } from "@/lib/stage/twisters";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
-import { GreenRoomView, Hero } from "./GreenRoomView";
+import { GreenRoomSkeleton } from "./GreenRoomSkeleton";
+import { GreenRoomView } from "./GreenRoomView";
 
 // Green Room (#82, #136): the twister of the day, this week's focus and every game.
 export default function GreenRoom() {
   return (
     <main className="flex flex-1 flex-col">
-      <Suspense fallback={<Hero />}>
+      <Suspense fallback={<GreenRoomSkeleton />}>
         <Games />
       </Suspense>
     </main>

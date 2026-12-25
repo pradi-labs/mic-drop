@@ -136,6 +136,8 @@ Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream`
 
 Score bars (5 rising bars + number), metric row, weakest card, Measured / Judgement badges, Tonality row, agree / disagree thumbs, word choice card (dashed, "Not scored"), transcript, audio player, pitch line, record button (idle, recording, disabled, processing), level meter, banners, buttons (ink primary, ghost, text), bottom nav (4 tabs), weekly line chart, stage pieces (valance, curtain panel, tied-back curtain, mic stand, rope lever, title card). See v1 notes in each screen; states are drawn on the canvas.
 
+**Skeletons (#139).** While a page's data loads, it shows grey shapes (`--off`) in its own layout, so nothing jumps when the content lands: `components/ui/Skeleton.tsx`, with each page's shapes next to its view. A tab reopened after a save shows its skeleton too, until the fresh copy is in. The shapes fade in after 120 ms, so quick loads don't flash, then pulse slowly; under reduced motion they stay still. Screen readers hear "Loading". The title, the Green Room's curtain and mirror, and Back are real from the start.
+
 ## Decisions and assumptions (confirm with Aditya if unsure)
 
 1. Light theme only; ink primary buttons; yellow only for record/mic and streak.

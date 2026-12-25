@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
+import { DashboardSkeleton } from "@/app/dashboard/DashboardSkeleton";
 import { DashboardView } from "@/app/dashboard/DashboardView";
 import { TabBarView } from "@/components/TabBar";
 import { dashboardData } from "@/lib/dashboard/load";
@@ -84,6 +85,7 @@ const RANGE_ROWS: RangeSessionRow[] = (
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = String((await searchParams).state ?? "full");
+  if (state === "loading") return <DashboardSkeleton />;
   if (state === "empty") return <DashboardView data={null} />;
   const missing = state === "missing"; // the latest Performance couldn't score Melody
   const back = state === "back"; // one Performance in the 4 weeks, others long before
