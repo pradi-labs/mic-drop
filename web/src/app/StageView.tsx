@@ -8,7 +8,7 @@ import { MicLink } from "@/components/ui/RecordButton";
 import { durationText, type Figure } from "@/lib/exercise/model";
 import type { Exercise } from "@/lib/home/model";
 import { LABEL, type Metric, SCORE_MAX } from "@/lib/scorecard/model";
-import { type MeasureChartData, measureDelta } from "@/lib/stage/model";
+import { type MeasureChartData, measureDelta, MOVE_ON_SCORE } from "@/lib/stage/model";
 
 // Stage (design v2): today's line, this week's focus with today's exercise behind one yellow
 // mic, the focus metric day by day, and the rope that starts the weekly Performance.
@@ -92,6 +92,12 @@ function FocusCard({
           <p className="tabular text-[13px] leading-[1.3] text-ink-2">
             Started at {fmt(startScore)}
             {nowScore != null && ` · now ${fmt(nowScore)}`} / {SCORE_MAX}
+          </p>
+        )}
+        {/* Why it can stay the same after a Performance (#144). The 4 weeks: MAX_FOCUS_DAYS in the analysis. */}
+        {startScore != null && startScore < MOVE_ON_SCORE && (
+          <p className="text-[13px] leading-[1.35] text-ink-2">
+            Your focus until a performance scores it {MOVE_ON_SCORE}, for up to 4 weeks.
           </p>
         )}
       </div>

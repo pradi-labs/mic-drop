@@ -182,9 +182,9 @@ export function performanceCards(perfs: (ScoredTake & { day: string })[]): Metri
 
 /**
  * Strongest (highest) first, then Weakest (lowest), then the rest low to high. Scores are whole
- * numbers, so ties for lowest are common: the focus the Performance picked wins, else the order
- * the analysis breaks ties in, so the coral card is always the real focus. Metrics the latest
- * Performance couldn't score come last.
+ * numbers, so ties for lowest are common: the focus wins a tie, else the order the analysis breaks
+ * ties in. The focus stays until it scores 8 (#144), so it isn't always the lowest: then its own
+ * card says so. Metrics the latest Performance couldn't score come last.
  */
 export function orderByPerformance(cards: MetricCard[], focusMetric: Metric | null): Ordered {
   const scored = cards.filter((c) => c.current != null).sort((a, b) => a.current! - b.current!);

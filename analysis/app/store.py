@@ -55,6 +55,7 @@ class Store(Protocol):
     def get_context(self, user_id: str, prompt_id: str | None) -> dict: ...
     def get_timezone(self, user_id: str) -> str | None: ...
     def latest_focus_week(self, user_id: str, on: date | None = None) -> dict | None: ...
+    def focus_history(self, user_id: str, on: date) -> list[dict]: ...
     def start_focus_week(self, row: dict) -> dict: ...
     def set_focus_week(self, row: dict) -> dict: ...
     def get_exercise(self, exercise_id: str) -> dict | None: ...
@@ -178,6 +179,20 @@ class SupabaseStore:
         r = self._http.get("/rest/v1/focus_weeks", params=params)
         rows = self._check(r, "reading the focus week").json()
         return rows[0] if rows else None
+
+    def focus_history(self, user_id: str, on: date) -> list[dict]:
+        """The focus rows that have started by that day, newest first: a year of weekly ones."""
+        r = self._http.get(
+            "/rest/v1/focus_weeks",
+            params={
+                "user_id": f"eq.{user_id}",
+                "start_date": f"lte.{on.isoformat()}",
+                "select": "metric,start_date",
+                "order": "start_date.desc,created_at.desc",
+                "limit": "52",
+            },
+        )
+        return self._check(r, "reading the focus history").json()
 
     def start_focus_week(self, row: dict) -> dict:
         r = self._http.post(

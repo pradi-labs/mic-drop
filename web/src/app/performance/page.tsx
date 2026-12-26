@@ -9,7 +9,7 @@ import { freshFirst, weekNumber } from "@/lib/stage/week";
 import { createClient } from "@/lib/supabase/server";
 
 // The weekly Performance (design v2, Perf-2 to Perf-6). Full screen, no tab bar.
-// Saved as a `performance` take (#83): its weakest metric becomes the focus at once (#116).
+// Saved as a `performance` take (#83): it keeps the focus or moves it on at once (#116, #144).
 // One per 7 days: until the next one opens, the page opens the Dashboard instead.
 export default function Performance() {
   return (

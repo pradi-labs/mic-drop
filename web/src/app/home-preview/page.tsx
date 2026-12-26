@@ -50,7 +50,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
         : {
             metric: "melody",
             day: 3,
-            startScore: 4,
+            startScore: Number(params.start ?? 4),
             nowScore: done ? 9.1 : 6,
             // The focus started on Saturday 19 Dec (#116): Siren's semitones on each day.
             chart: {
