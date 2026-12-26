@@ -8,9 +8,9 @@ import { cleanWords, currentZone, reminderTime } from "./model";
 import { ProfileSkeleton } from "./ProfileSkeleton";
 import { ProfileView } from "./ProfileView";
 
-// Profile (#61, plan 2.1 and 2.2): your name, your 5 words, time zone, recordings on this
-// device and sign out; the streak on top (design v2: the streak lives here only).
-// Design: design/screens/Settings.html (Settings is Profile since #59).
+// Profile (#61, #142): the streak (design v2: it lives here only), the reminder, your name, your
+// 5 words, then settings: recordings on this device, time zone and sign out.
+// Layout: design/DESIGN.md, Profile.
 export default function Profile() {
   return (
     <main className="flex flex-1 flex-col px-5 pt-[52px] pb-8">

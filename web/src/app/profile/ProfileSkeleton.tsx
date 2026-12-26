@@ -1,6 +1,6 @@
 import { Bone, BoneCard, Skeleton } from "@/components/ui/Skeleton";
 
-/** Profile while it loads (#139): the streak, your name, your 5 words and the reminder. */
+/** Profile while it loads (#139): the streak, reminder, name, 5 words and settings. */
 export function ProfileSkeleton() {
   return (
     <Skeleton className="flex flex-col">
@@ -12,29 +12,32 @@ export function ProfileSkeleton() {
           </div>
         ))}
       </BoneCard>
-      <div className="pb-6">
-        <Bone className="mb-3 h-[11px] w-20" />
-        <Bone className="h-12 w-full rounded-xl" />
-        <Bone className="mt-2.5 h-[13px] w-56" />
+      <div className="pb-5">
+        <div className="flex min-h-11 items-center justify-between gap-4">
+          <Bone className="h-[15px] w-44" />
+          <Bone className="h-8 w-[52px] rounded-full" />
+        </div>
       </div>
       <div className="border-t border-line pt-5 pb-6">
-        <Bone className="mb-3 h-[11px] w-36" />
-        <Bone className="h-[13px] w-full" />
-        <Bone className="mt-1 mb-3.5 h-[13px] w-4/5" />
-        <div className="flex flex-wrap gap-2 pb-3">
+        <Bone className="mb-3 h-[11px] w-20" />
+        <Bone className="h-12 w-full rounded-xl" />
+      </div>
+      <div className="border-t border-line pt-5 pb-6">
+        <Bone className="mb-3 h-[11px] w-24" />
+        <div className="flex flex-wrap gap-2">
           {["w-20", "w-24", "w-20"].map((w, i) => (
             <Bone key={i} className={`h-9 rounded-full ${w}`} />
           ))}
         </div>
-        <Bone className="h-12 w-full rounded-xl" />
       </div>
-      <div className="flex items-center justify-between gap-4 border-t border-line pt-5 pb-6">
-        <div className="flex flex-1 flex-col gap-2">
-          <Bone className="h-[11px] w-32" />
-          <Bone className="h-[15px] w-48 max-w-full" />
-          <Bone className="h-[13px] w-full" />
-        </div>
-        <Bone className="h-8 w-[52px] rounded-full" />
+      <div className="border-t border-line pt-5">
+        <Bone className="mb-3 h-[11px] w-16" />
+        {["w-44", "w-20", "w-16"].map((w, i) => (
+          <div key={i} className="flex min-h-14 items-center justify-between gap-4 border-t border-line">
+            <Bone className={`h-[15px] ${w}`} />
+            <Bone className="h-[13px] w-24" />
+          </div>
+        ))}
       </div>
     </Skeleton>
   );
