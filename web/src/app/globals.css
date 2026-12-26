@@ -188,7 +188,19 @@ body {
   .applause-motion { display: none; }
 }
 
-/* A tab whose cached copy is out of date stays hidden until the fresh one is in (#88, TabBar). */
+/* Skeletons (#139): in after a moment, so a page that loads at once doesn't flash grey, then a
+   slow pulse. Under reduced motion they're simply there. */
+@keyframes skeleton-in { from { opacity: 0; } }
+@keyframes skeleton-pulse { 50% { opacity: 0.55; } }
+.skeleton {
+  animation: skeleton-in 200ms ease-out 120ms backwards, skeleton-pulse 1.6s ease-in-out 600ms infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+/* A tab whose cached copy is out of date stays hidden until the fresh one is in (#88, TabBar). Its
+   skeleton shows meanwhile (TabSkeleton). */
 :root[data-refreshing] main {
   visibility: hidden;
 }

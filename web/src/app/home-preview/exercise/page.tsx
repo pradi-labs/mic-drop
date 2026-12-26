@@ -3,6 +3,7 @@ import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import type { ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseScreen, Intro } from "@/app/exercise/[id]/ExerciseScreen";
+import { ExerciseSkeleton, RecordSkeleton } from "@/components/ScreenSkeletons";
 import { StreakMoment } from "@/components/StreakMoment";
 import { TWISTERS } from "@/lib/stage/twisters";
 import { RushAndLand } from "@/app/exercise/[id]/RushAndLand";
@@ -86,6 +87,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const q = await searchParams;
   const exercise = ROWS[String(q.ex ?? "m1")] ?? ROWS.m1;
   const state = String(q.state ?? "intro");
+  if (state === "loading") return q.ex === "record" ? <RecordSkeleton /> : <ExerciseSkeleton />;
   if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
   if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
   const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : exercise.id === "A1-tongue-twister" ? { id: "", text: TWISTERS[Number(q.twister ?? 0) % TWISTERS.length], label: "Today’s twister" } : null;

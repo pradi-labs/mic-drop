@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ExerciseSkeleton } from "@/components/ScreenSkeletons";
 import { createClient } from "@/lib/supabase/server";
 import type { Emotion, Sentence } from "@/lib/range/model";
 import { RangeScreen } from "./RangeScreen";
@@ -6,7 +7,7 @@ import { RangeScreen } from "./RangeScreen";
 // Emotion range (#70): the tonality exercise. Full screen, no tab bar.
 export default function RangePage() {
   return (
-    <Suspense fallback={<main className="min-h-dvh" />}>
+    <Suspense fallback={<ExerciseSkeleton />}>
       <WithBanks />
     </Suspense>
   );

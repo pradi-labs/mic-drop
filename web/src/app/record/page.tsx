@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { RecordSkeleton } from "@/components/ScreenSkeletons";
 import { createClient } from "@/lib/supabase/server";
 import { talkTake } from "@/lib/greenroom/prep";
 import { RecordScreen } from "./RecordScreen";
@@ -9,7 +10,7 @@ import { RecordScreen } from "./RecordScreen";
 // ?talk=... from the rehearsal plan (#136): your own talk, so no prompt.
 export default function RecordPage(props: PageProps<"/record">) {
   return (
-    <Suspense fallback={<main className="min-h-dvh" />}>
+    <Suspense fallback={<RecordSkeleton />}>
       <WithPrompts searchParams={props.searchParams} />
     </Suspense>
   );

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
+import { ProfileSkeleton } from "@/app/profile/ProfileSkeleton";
 import { ProfileView } from "@/app/profile/ProfileView";
 import { StreakCard } from "@/components/StreakCard";
 import { TabBarView } from "@/components/TabBar";
@@ -28,6 +29,7 @@ const DEVICES: PushState[] = ["ready", "ask", "blocked", "install", "unsupported
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
+  if (params.state === "loading") return <ProfileSkeleton />;
   const empty = params.state === "empty";
   const reminder = typeof params.reminder === "string" ? params.reminder : null;
   return (

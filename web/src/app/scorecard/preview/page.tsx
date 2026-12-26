@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import type { Features, ScoreRow } from "@/lib/scorecard/model";
 import { ScorecardView } from "../[id]/ScorecardView";
 import { Failed, Waiting } from "@/app/record/submit";
+import { RangeReportSkeleton, ScorecardSkeleton } from "@/components/ScreenSkeletons";
 import { fromRowError, fromSubmit } from "@/lib/analysis/failure";
 import { samplePauseDetail, samplePitchTrack, sampleTranscript, sampleWordChoice } from "./sample";
 
@@ -46,6 +47,8 @@ function row(metric: ScoreRow["metric"], score: number | null, value: number | n
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const state = (await searchParams).state;
+  if (state === "loading") return <ScorecardSkeleton />;
+  if (state === "loading-range") return <RangeReportSkeleton />;
   if (state === "waiting" || state === "uploading") return <Waiting phase={state === "waiting" ? "analysing" : "uploading"} />;
   if (state === "failed") return <Failed failure={fromRowError("analysis: ValueError: boom")} />;
   if (state === "limit") return <Failed failure={fromRowError("transcript: The free transcription limit is used up for now.")} />;

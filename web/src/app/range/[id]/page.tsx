@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { RangeReportSkeleton } from "@/components/ScreenSkeletons";
 import { createClient } from "@/lib/supabase/server";
 import { latestTakes, type Profile, type SessionRow } from "@/lib/range/report";
 import { RangeReport } from "./RangeReport";
@@ -8,7 +9,7 @@ import { RangeReport } from "./RangeReport";
 // emotion's score, reason, tip and measured changes, with your takes from this phone.
 export default function RangeReportPage(props: PageProps<"/range/[id]">) {
   return (
-    <Suspense fallback={<main className="min-h-dvh" />}>
+    <Suspense fallback={<RangeReportSkeleton />}>
       <Report params={props.params} />
     </Suspense>
   );
