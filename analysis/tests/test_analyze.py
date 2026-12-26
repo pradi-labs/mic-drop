@@ -429,11 +429,14 @@ def test_a_focus_history_that_cant_be_read_never_fails_the_performance(run, tmp_
 @needs_ffmpeg
 def test_a_performance_switches_the_focus_at_once(run, tmp_path):
     # #116: a focus that moves does so from the day of the Performance, not next Monday. Pause
-    # has had its 4 weeks (#144).
+    # has had its 4 Performances (#144).
     store = FakeStore(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
     today = local_today(store.timezone)
-    old = (today - timedelta(days=30)).isoformat()
-    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": old, "id": "w0"}]
+    store.weeks = [
+        {"user_id": USER, "metric": "pause", "id": f"w{d}",
+         "start_date": (today - timedelta(days=d)).isoformat()}
+        for d in (28, 21, 14, 7)
+    ]  # fmt: skip
     r = run(store)
     assert r.status_code == 200
     started = r.json()["focus_week"]

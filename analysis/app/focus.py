@@ -2,10 +2,13 @@
 
 - The first scored take (the baseline) picks the first focus, from that day.
 - Each Performance then keeps it or moves it, from the day it was taken. Below 8 on the focus:
-  keep it. At 8 or more: that Performance's weakest metric. After 4 weeks on one metric it moves
-  to the weakest of the others, so nobody gets stuck, unless they're all at 8 or more.
+  keep it. At 8 or more: that Performance's weakest metric.
+- The 4th Performance on one metric moves it on even below 8, so nobody gets stuck. It goes to the
+  metric they haven't worked on for the longest, so someone who isn't improving still gets to all
+  five. It stays if the others are all at 8 or more.
+- Performances are counted, not weeks: a long break uses up none of the 4.
 - Every Performance saves a row, so the web app counts 7 days from the last one either way. The
-  same metric in a row is one run, and the 4 weeks count from the run's first day.
+  same metric in a row is one run.
 - Practice takes, exercises and mic checks never change it.
 
 Every read of "the focus" takes the newest row that has started: start_date on or before today.
@@ -15,6 +18,7 @@ Rows saved before #116 can start on a later Monday; those still wait for their d
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.pipeline import TIE_ORDER
 from app.pipeline import weakest as weakest_of
 
 SCORED_KINDS = ("baseline", "daily", "performance")  # exercises and mic checks never pick one
@@ -23,7 +27,7 @@ SCORED_KINDS = ("baseline", "daily", "performance")  # exercises and mic checks 
 SET_KINDS = ("performance",)
 DEFAULT_TZ = "Asia/Kolkata"
 MOVE_ON_SCORE = 8  # a Performance that scores the focus this or more moves it on (#144)
-MAX_FOCUS_DAYS = 28  # 4 weeks on one metric, then the next one even below the score
+MAX_PERFORMANCES = 4  # on one metric, then the next one even below the score
 
 
 def local_today(tz: str | None, now: datetime | None = None) -> date:
@@ -55,18 +59,27 @@ def first_focus(rec: dict, weakest: str | None, current: dict | None, today: dat
     return _row(rec, weakest, today)
 
 
-def run_start(history: list[dict]) -> date:
-    """The first day of the current focus: back through the rows in a row with its metric.
-    `history` is the started focus rows, newest first, and not empty."""
-    start = history[0]["start_date"]
-    for row in history:
-        if row["metric"] != history[0]["metric"]:
-            break
-        start = row["start_date"]
-    return date.fromisoformat(start[:10])
+def run_length(history: list[dict]) -> int:
+    """How many rows in a row have the current focus: the one that picked it, and one for each
+    Performance that kept it. `history` is the started focus rows, newest first, not empty."""
+    metric = history[0]["metric"]
+    return next((i for i, row in enumerate(history) if row["metric"] != metric), len(history))
 
 
-def next_metric(weakest: str, metrics: dict[str, dict], history: list[dict], today: date) -> str:
+def longest_ago(metrics: dict[str, dict], history: list[dict]) -> str | None:
+    """Of the metrics scored below 8, the one not worked on for the longest: the weakest of those
+    never worked on, then the one whose last turn ended first."""
+    below = {
+        name: m
+        for name, m in metrics.items()
+        if name in TIE_ORDER and m.get("score") is not None and m["score"] < MOVE_ON_SCORE
+    }
+    worked = [row["metric"] for row in history]
+    never = {name: m for name, m in below.items() if name not in worked}
+    return weakest_of(never) or max(below, key=worked.index, default=None)
+
+
+def next_metric(weakest: str, metrics: dict[str, dict], history: list[dict]) -> str:
     """What to work on after a Performance (#144): the same metric, or the next one."""
     if not history:
         return weakest
@@ -74,13 +87,9 @@ def next_metric(weakest: str, metrics: dict[str, dict], history: list[dict], tod
     score = (metrics.get(current) or {}).get("score")
     if score is not None and score >= MOVE_ON_SCORE:
         return weakest
-    if (today - run_start(history)).days >= MAX_FOCUS_DAYS:
-        others = {
-            name: m
-            for name, m in metrics.items()
-            if name != current and m.get("score") is not None and m["score"] < MOVE_ON_SCORE
-        }
-        return weakest_of(others) or current
+    if run_length(history) >= MAX_PERFORMANCES:
+        others = {name: m for name, m in metrics.items() if name != current}
+        return longest_ago(others, history) or current
     return current  # below 8, or this Performance couldn't score it
 
 
@@ -90,4 +99,6 @@ def from_set(
     """The focus after a Performance, from today (#116). Saved over any row for the same day."""
     if rec.get("kind") not in SET_KINDS or not weakest:
         return None
-    return _row(rec, next_metric(weakest, metrics, history, today), today)
+    # Analysed again: it keeps its pick, and doesn't count as one more Performance.
+    own = next((r for r in history if r.get("baseline_recording_id") == rec["id"]), None)
+    return _row(rec, own["metric"] if own else next_metric(weakest, metrics, history), today)
