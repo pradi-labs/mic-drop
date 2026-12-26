@@ -32,16 +32,19 @@ export const TITLE_MAX = 80;
 const LONG = 14; // words: a longer sentence is split at its commas, or before a joining word
 const SHORT = 4; // a piece this long is better than a shorter one
 const JOINERS = new Set(["and", "but", "so", "because", "which", "that", "when", "while", "where", "who", "if", "then", "or"]);
-const ABBREVIATION = /(?:^|\s)(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|no|e\.g|i\.e|approx|rs)\.$/i;
+const ABBREVIATION = /(?:^|\s)(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|e\.g|i\.e|approx|rs)\.$/i;
+const NUMBER = /(?:^|\s)no\.$/i; // "no. 5" is short for number, "I said no." ends the sentence
 
 export const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 function sentences(paragraph: string): string[] {
   const out: string[] = [];
   let now = "";
-  for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+  const words = paragraph.split(/\s+/).filter(Boolean);
+  for (const [i, word] of words.entries()) {
     now = now ? `${now} ${word}` : word;
-    if (/[.!?…][)"'”’\]]*$/.test(word) && !ABBREVIATION.test(now)) {
+    const short = ABBREVIATION.test(now) || (NUMBER.test(now) && /^\d/.test(words[i + 1] ?? ""));
+    if (/[.!?…][)"'”’\]]*$/.test(word) && !short) {
       out.push(now);
       now = "";
     }
@@ -74,17 +77,32 @@ export function phrasesOf(body: string): Phrase[] {
 
 export const isMarked = (p: Phrase) => p.cues.length > 0 || p.pause;
 
-/** The script's words changed: the phrases before and after the change keep their marks. */
+/** The script's words changed: every phrase that's still there, in the same order, keeps its marks. */
 export function keepMarks(old: Phrase[], next: Phrase[]): Phrase[] {
-  const same = (a: Phrase, b: Phrase) => a.text === b.text;
+  // The same start and end first, so only what's between them needs comparing.
   const most = Math.min(old.length, next.length);
   let head = 0;
-  while (head < most && same(old[head], next[head])) head++;
+  while (head < most && old[head].text === next[head].text) head++;
   let tail = 0;
-  while (tail < most - head && same(old[old.length - 1 - tail], next[next.length - 1 - tail])) tail++;
+  while (tail < most - head && old[old.length - 1 - tail].text === next[next.length - 1 - tail].text) tail++;
+  const a = old.slice(head, old.length - tail);
+  const b = next.slice(head, next.length - tail);
+
+  // Longest common subsequence: same[i][j] is how many phrases a[i..] and b[j..] share, in order.
+  const same = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--) same[i][j] = a[i].text === b[j].text ? same[i + 1][j + 1] + 1 : Math.max(same[i + 1][j], same[i][j + 1]);
+  const middle: (Phrase | null)[] = b.map(() => null);
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (a[i].text === b[j].text) middle[j++] = a[i++];
+    else if (same[i + 1][j] >= same[i][j + 1]) i++;
+    else j++;
+  }
+
+  const from = [...old.slice(0, head), ...middle, ...old.slice(old.length - tail)];
   return next.map((p, i) => {
-    const from = i < head ? old[i] : i >= next.length - tail ? old[old.length - (next.length - i)] : null;
-    return from ? { ...from, end: p.end, pause: from.pause && i < next.length - 1 } : p;
+    const was = from[i];
+    return was ? { ...was, end: p.end, pause: was.pause && i < next.length - 1 } : p;
   });
 }
 

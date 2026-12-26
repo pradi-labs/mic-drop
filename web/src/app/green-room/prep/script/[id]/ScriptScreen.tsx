@@ -6,7 +6,7 @@ import { BackLink } from "@/components/BackLink";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { applyMarks, isMarked, keepMarks, type Mark, MAX_CHARS, MAX_WORDS, partsOf, type Phrase, phrasesOf, readingTime, type Script, TITLE_MAX, titleFrom, wordCount } from "@/lib/greenroom/script";
-import { askForMarks, deleteScript, loadScript, saveScript } from "@/lib/greenroom/scriptStore";
+import { askForMarks, deleteScript, draftKey, loadScript, readDraft, saveScript, writeDraft } from "@/lib/greenroom/scriptStore";
 import { CueKey, CuePanel, MarkedPhrase } from "./marks";
 
 type Marking = "no" | "asking" | { error: string };
@@ -29,13 +29,29 @@ export function ScriptScreen({ id, home = "/green-room", sample }: { id: string;
   const [marking, setMarking] = useState<Marking>("no");
   const [saveFailed, setSaveFailed] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [gone, setGone] = useState(false);
+  const isNew = useRef(!sample?.script); // nothing saved with this id yet
+  const here = useRef(true); // false once they've left this page
+  const draft = useRef<string | null>(null); // where a new script's words are kept until it's saved
 
   useEffect(() => {
     if (sample) return;
     let on = true;
-    void loadScript(id).then((s) => on && setScript(s), () => on && setScript("error"));
+    void loadScript(id).then(
+      (s) => {
+        if (!on) return;
+        isNew.current = s === null;
+        setScript(s);
+      },
+      () => on && setScript("error"),
+    );
     return () => void (on = false);
   }, [id, sample]);
+
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
 
   // One save at a time and in order, so an older one can't land last.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -43,11 +59,15 @@ export function ScriptScreen({ id, home = "/green-room", sample }: { id: string;
   function save(next: Script): Promise<boolean> {
     setScript(next);
     latest.current = next;
-    if (sample) return Promise.resolve(true);
     const done = queue.current.then(async () => {
-      const ok = await saveScript(next);
-      if (latest.current === next) setSaveFailed(!ok);
-      return ok;
+      const got = sample ? "saved" : await saveScript(next, isNew.current);
+      if (got === "saved" && isNew.current) {
+        isNew.current = false;
+        if (draft.current) writeDraft(draft.current, null);
+      }
+      if (got === "gone") setGone(true);
+      if (latest.current === next) setSaveFailed(got === "failed");
+      return got === "saved";
     });
     queue.current = done;
     return done;
@@ -61,6 +81,11 @@ export function ScriptScreen({ id, home = "/green-room", sample }: { id: string;
     const got = await (sample?.marks ?? askForMarks)(s.phrases.slice(...range).map((p) => p.text));
     if ("error" in got) return setMarking(got);
     setMarking("no");
+    if (!here.current && !sample) {
+      // They left while it was marking, and may have changed or deleted the script since.
+      const now = await loadScript(id).catch(() => null);
+      if (JSON.stringify(now) !== JSON.stringify(s)) return;
+    }
     setShowKey(true);
     void save({ ...s, phrases: applyMarks(s.phrases, range, got.marks) });
   }
@@ -73,9 +98,18 @@ export function ScriptScreen({ id, home = "/green-room", sample }: { id: string;
       </Shell>
     );
 
+  if (gone)
+    return (
+      <Shell back={back}>
+        <p className="pt-6 text-[15px] leading-normal text-ink-2">This script was deleted, so your last change isn’t saved.</p>
+      </Shell>
+    );
+
   if (!script || editing)
     return (
       <Editor
+        draft={draft}
+        sample={!!sample}
         id={id}
         script={script}
         back={back}
@@ -158,6 +192,7 @@ export function ScriptScreen({ id, home = "/green-room", sample }: { id: string;
         </Button>
         {marked && <p className="text-center text-xs leading-[1.4] text-ink-2">This replaces the marks {parts.length > 1 ? "on this part" : "you see now"}.</p>}
         <Delete
+          disabled={busy}
           onDelete={async () => {
             await queue.current; // a save still on its way would bring it back
             if (!sample && !(await deleteScript(id))) return false;
@@ -182,13 +217,45 @@ function Shell({ back, children }: { back: string; children: React.ReactNode }) 
   );
 }
 
-function Editor({ id, script, back, onSave, onCancel }: { id: string; script: Script | null; back: string; onSave: (s: Script, ask: boolean) => Promise<boolean>; onCancel?: () => void }) {
+type EditorProps = {
+  id: string;
+  script: Script | null;
+  back: string;
+  draft: React.RefObject<string | null>;
+  sample: boolean;
+  onSave: (s: Script, ask: boolean) => Promise<boolean>;
+  onCancel?: () => void;
+};
+
+function Editor({ id, script, back, draft, sample, onSave, onCancel }: EditorProps) {
   const [title, setTitle] = useState(script?.title ?? "");
   const [body, setBody] = useState(script?.body ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const words = wordCount(body);
   const tooLong = words > MAX_WORDS || body.length > MAX_CHARS;
+
+  // A new script starts with what they typed last time and didn't save.
+  const adding = !script;
+  useEffect(() => {
+    if (!adding) return;
+    let on = true;
+    void (sample ? Promise.resolve("micdrop-script-draft:sample") : draftKey()).then(
+      (key) => {
+        if (!on || !key) return;
+        draft.current = key;
+        const kept = readDraft(key);
+        if (!kept) return;
+        setTitle((t) => t || kept.title);
+        setBody((b) => b || kept.body);
+      },
+      () => {}, // no draft, then
+    );
+    return () => void (on = false);
+  }, [adding, sample, draft]);
+  const keep = (d: { title: string; body: string }) => {
+    if (adding && draft.current) writeDraft(draft.current, d);
+  };
 
   async function submit(ask: boolean) {
     if (!words) return setError("Add your script first.");
@@ -215,7 +282,11 @@ function Editor({ id, script, back, onSave, onCancel }: { id: string; script: Sc
       >
         <label className="flex flex-col gap-1.5 text-[13px] font-medium">
           Its name
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={TITLE_MAX} placeholder="Opening for Friday’s pitch" className="h-12 w-full min-w-0 rounded-xl border border-line-strong bg-card px-3.5 text-base font-normal placeholder:text-ink-2/70" />
+          <input value={title} onChange={(e) => {
+              setTitle(e.target.value);
+              keep({ title: e.target.value, body });
+            }}
+            maxLength={TITLE_MAX} placeholder="Opening for Friday’s pitch" className="h-12 w-full min-w-0 rounded-xl border border-line-strong bg-card px-3.5 text-base font-normal placeholder:text-ink-2/70" />
         </label>
         <label className="flex flex-1 flex-col gap-1.5 text-[13px] font-medium">
           Your words
@@ -223,6 +294,7 @@ function Editor({ id, script, back, onSave, onCancel }: { id: string; script: Sc
             value={body}
             onChange={(e) => {
               setBody(e.target.value);
+              keep({ title, body: e.target.value });
               setError("");
             }}
             aria-describedby="script-count"
@@ -261,11 +333,11 @@ function Editor({ id, script, back, onSave, onCancel }: { id: string; script: Sc
   );
 }
 
-function Delete({ onDelete }: { onDelete: () => Promise<boolean> }) {
+function Delete({ disabled, onDelete }: { disabled: boolean; onDelete: () => Promise<boolean> }) {
   const [step, setStep] = useState<"idle" | "sure" | "busy" | "failed">("idle");
   if (step === "idle")
     return (
-      <Button variant="text" className="self-center" onClick={() => setStep("sure")}>
+      <Button variant="text" className="self-center" disabled={disabled} onClick={() => setStep("sure")}>
         Delete this script
       </Button>
     );
@@ -279,7 +351,7 @@ function Delete({ onDelete }: { onDelete: () => Promise<boolean> }) {
           Keep it
         </Button>
         <Button
-          disabled={step === "busy"}
+          disabled={disabled || step === "busy"}
           onClick={async () => {
             setStep("busy");
             if (!(await onDelete().catch(() => false))) setStep("failed");

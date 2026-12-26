@@ -38,6 +38,35 @@ create policy "change own scripts" on public.scripts
 create policy "delete own scripts" on public.scripts
   for delete to authenticated using (user_id = (select auth.uid()));
 
+-- When each person last asked the AI to mark a part, so one person can't use up the free allowance
+-- everyone shares. Only claim_script_marking() touches it.
+create table public.script_markings (
+  user_id uuid primary key references public.profiles on delete cascade,
+  asked timestamptz[] not null
+);
+alter table public.script_markings enable row level security;
+revoke all on public.script_markings from anon, authenticated;
+
+-- Takes one of the caller's 15 markings in any 24 hours (the longest script has five parts, so
+-- that's three goes at it). False when there are none left. One statement, so two at once can't
+-- both take the last one.
+create function public.claim_script_marking() returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.script_markings as m (user_id, asked)
+  values (auth.uid(), array[now()])
+  on conflict (user_id) do update
+    set asked = array(select t from unnest(m.asked) t where t > now() - interval '24 hours') || now()
+    where (select count(*) from unnest(m.asked) t where t > now() - interval '24 hours') < 15;
+  return found;
+end;
+$$;
+revoke execute on function public.claim_script_marking() from public, anon;
+grant execute on function public.claim_script_marking() to authenticated;
+
 -- One talk each. starts_at is the clock time where the talk is, so it has no time zone.
 create table public.talks (
   user_id uuid primary key default auth.uid() references public.profiles on delete cascade,
