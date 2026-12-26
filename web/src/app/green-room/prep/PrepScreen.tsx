@@ -6,17 +6,19 @@ import { RoomCurtain } from "@/components/RoomCurtain";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { countdown, daysTo, type Kind, KINDS, LENGTHS, phoneToday, planFor, shortDay, type Talk, whenText } from "@/lib/greenroom/prep";
 import { useTalk } from "@/lib/greenroom/useTalk";
+import { type ScriptRow } from "@/lib/greenroom/scriptStore";
+import { ScriptList } from "./ScriptList";
 
 const FIELD = "h-[46px] w-full min-w-0 rounded-[12px] border border-line-strong bg-card px-3 text-base text-ink"; // 16 px, or iPhone zooms in
 
 /** Rehearsal prep (#136): what the talk is and when, then a plan that counts down to it. */
-export function PrepScreen({ userId, home = "/green-room" }: { userId: string; home?: string }) {
+export function PrepScreen({ userId, home = "/green-room", scripts }: { userId: string; home?: string; scripts?: ScriptRow[] }) {
   const { talk, save } = useTalk(userId);
   const [editing, setEditing] = useState(false);
   if (talk === undefined) return <main className="min-h-dvh" />;
   const today = phoneToday();
   if (!talk || editing || daysTo(talk, today) < 0)
-    return <Form talk={talk && editing ? talk : null} past={talk && !editing ? talk : null} today={today} home={home} onSave={(t) => save(t) && (setEditing(false), true)} onCancel={editing ? () => setEditing(false) : undefined} />;
+    return <Form talk={talk && editing ? talk : null} past={talk && !editing ? talk : null} today={today} home={home} onSave={(t) => save(t) && (setEditing(false), true)} onCancel={editing ? () => setEditing(false) : undefined} below={!editing && <ScriptList home={home} sample={scripts} />} />;
 
   const steps = planFor(talk, today);
   const now = steps.find((s) => s.day === today);
@@ -59,10 +61,10 @@ export function PrepScreen({ userId, home = "/green-room" }: { userId: string; h
             </li>
           ))}
         </ol>
+        <ScriptList home={home} sample={scripts} />
         <div className="flex-1" />
         <div className="flex flex-col gap-3 pt-[18px]">
           <ButtonLink href={(now ?? steps[0]).action.href}>{now?.action.label ?? "Warm up anyway"}</ButtonLink>
-          <p className="text-center text-xs leading-[1.4] text-ink-2">Saved on this phone only.</p>
         </div>
       </div>
     </main>
@@ -86,7 +88,7 @@ function Top({ home, children }: { home: string; children: React.ReactNode }) {
   );
 }
 
-function Form({ talk, past, today, home, onSave, onCancel }: { talk: Talk | null; past: Talk | null; today: string; home: string; onSave: (t: Talk) => boolean; onCancel?: () => void }) {
+function Form({ talk, past, today, home, onSave, onCancel, below }: { talk: Talk | null; past: Talk | null; today: string; home: string; onSave: (t: Talk) => boolean; onCancel?: () => void; below?: React.ReactNode }) {
   const [kind, setKind] = useState<Kind>(talk?.kind ?? "Interview");
   const [title, setTitle] = useState(talk?.title ?? "");
   const [when, setWhen] = useState(talk?.when ?? "");
@@ -157,6 +159,7 @@ function Form({ talk, past, today, home, onSave, onCancel }: { talk: Talk | null
           )}
         </div>
       </form>
+      {below && <div className="px-5 pt-4">{below}</div>}
     </main>
   );
 }

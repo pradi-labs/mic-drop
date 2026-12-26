@@ -6,8 +6,8 @@ marks the take done and only then deletes the temporary copy. An exercise take (
 scores: its check's pass or fail goes to `exercise_sessions` instead. An Emotion range take (#70)
 saves its measured features to `emotion_takes`; the last one in scores the session
 (app/range_score.py), and POST /emotion/score retries that. The browser never calls this
-directly: the Next.js routes /api/analyze and /api/emotion/score forward requests and add
-ANALYSIS_TOKEN.
+directly: the Next.js routes /api/analyze, /api/emotion/score and /api/script/mark forward requests
+and add ANALYSIS_TOKEN. POST /script/mark marks how to say a script (app/script_marks.py).
 """
 
 import hmac
@@ -22,9 +22,9 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app import range_score, reminders
+from app import range_score, reminders, script_marks
 from app.audio import AudioError, to_wav, wav_duration
 from app.cards import read_cards
 from app.exercises import NEEDS_BASELINE, NEEDS_CARDS, NEEDS_USUAL_PACE, check
@@ -94,6 +94,17 @@ class AnalyzeRequest(BaseModel):
 
 class EmotionScoreRequest(BaseModel):
     session_id: str
+
+
+class ScriptMarkRequest(BaseModel):
+    phrases: list[str] = Field(min_length=1, max_length=script_marks.MAX_PHRASES)
+
+
+Marker = Callable[[list[str]], dict]
+
+
+def get_script_marker() -> Marker:
+    return script_marks.mark
 
 
 @app.get("/health")
@@ -342,6 +353,18 @@ def emotion_score(
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found.")
     return session
+
+
+@app.post("/script/mark", dependencies=[Depends(require_token)])
+def mark_script(
+    req: ScriptMarkRequest, marker: Annotated[Marker, Depends(get_script_marker)]
+) -> dict:
+    """How to say one part of a script: phrases in, marks out. Reads and saves nothing."""
+    if not all(p.strip() for p in req.phrases):
+        raise HTTPException(status_code=422, detail="a phrase is empty")
+    if sum(map(len, req.phrases)) > script_marks.MAX_PART_CHARS:
+        raise HTTPException(status_code=422, detail="That part is too long to mark at once.")
+    return marker(req.phrases)
 
 
 def _exercise(store: Store, rec: dict) -> dict | None:

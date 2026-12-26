@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { PrepScreen } from "./PrepScreen";
 
-// Rehearsal prep (#136). The talk is kept in the browser, under the person's id.
+// Rehearsal prep (#136), with the talk and the person's scripts (docs/prd-marked-script.md).
 export default function PrepPage() {
   return (
     <Suspense fallback={<main className="min-h-dvh" />}>
