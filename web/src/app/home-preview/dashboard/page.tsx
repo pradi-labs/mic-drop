@@ -12,6 +12,7 @@ import { METRICS, type Metric } from "@/lib/scorecard/model";
 // Development and Vercel previews only (lib/previews.ts): Dashboard with sample data (Aditya, Melody focus week, Thu 17 Dec 2026).
 // /home-preview/dashboard?state=full (default) | early | empty: weekly averages, before any Performance.
 // ?state=perf1 | perf3: built around the latest Performance (#96), after one and after three.
+// ?state=kept: the focus (Pause) stays below 8 while Melody is the weakest (#144).
 // ?state=tie: whole-number scores, as real ones are, with Rate and Pause tied for lowest (Pause is the focus).
 // ?state=missing: the latest Performance couldn't score Melody. ?state=back: the first in 4 weeks, but not the first ever.
 export default function Preview(props: PageProps<"/home-preview/dashboard">) {
@@ -89,7 +90,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "empty") return <DashboardView data={null} />;
   const missing = state === "missing"; // the latest Performance couldn't score Melody
   const back = state === "back"; // one Performance in the 4 weeks, others long before
-  const perf = state === "perf1" || back ? 2 : state === "perf3" || state === "tie" || missing ? 4 : 0; // weeks of takes: the baseline, then Performances
+  const perf = state === "perf1" || back ? 2 : state === "perf3" || state === "kept" || state === "tie" || missing ? 4 : 0; // weeks of takes: the baseline, then Performances
   if (perf)
     return (
       <DashboardView
@@ -97,7 +98,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
           today: TODAY,
           tz: TZ,
           joinedDay: DAYS[4 - perf],
-          focusMetric: state === "tie" ? "pause" : missing ? "tonality" : "melody", // the latest Performance's pick (#116)
+          focusMetric: state === "tie" || state === "kept" ? "pause" : missing ? "tonality" : "melody",
           takes: takes(perf, "performance", state === "tie" ? TIE_SCORES : WEEK_SCORES).map((t, i) =>
             missing && i === perf - 1 ? { ...t, scores: t.scores.map((s) => (s.metric === "melody" ? { ...s, score: null, value: null } : s)) } : t,
           ),

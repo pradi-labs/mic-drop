@@ -28,7 +28,7 @@ from app import range_score, reminders
 from app.audio import AudioError, to_wav, wav_duration
 from app.cards import read_cards
 from app.exercises import NEEDS_BASELINE, NEEDS_CARDS, NEEDS_USUAL_PACE, check
-from app.focus import SCORED_KINDS, first_focus, from_set, local_today
+from app.focus import SCORED_KINDS, SET_KINDS, first_focus, from_set, local_today
 from app.metrics import emotion as em
 from app.metrics import emotion_ml
 from app.pipeline import ANALYZER_VERSION, analyze_wav
@@ -215,7 +215,7 @@ def analyze(
     t_saved = time.perf_counter()
     _delete(store, rid, path)
     # After the delete, so nothing about the focus week can keep the user's audio in Storage.
-    focus = _focus(store, rec, analysis.get("weakest"))
+    focus = _focus(store, rec, analysis.get("weakest"), analysis.get("metrics") or {})
     # One line per take in Vercel's runtime logs (#24): where the time went, cold start aside.
     stages = {
         "download": t_download - t0,
@@ -230,7 +230,7 @@ def analyze(
         **_result(rid, round(duration, 2)),
         "analysis": analysis_row,
         "scores": score_rows,
-        "focus_week": focus,  # set only when this take started a focus (#41, #116)
+        "focus_week": focus,  # set only when this take saved a focus (#41, #116)
         **({"exercise": _reply(session)} if session else {}),
     }
 
@@ -417,9 +417,9 @@ def _reply(session: dict) -> dict:
     return {"passed": session.get("passed"), "result": session.get("result")}
 
 
-def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
-    """The focus this take starts, from today (#83, #116): a Performance's weakest metric, or
-    the first focus when the user has none yet. Returns the row it started, else None. Never
+def _focus(store: Store, rec: dict, weakest: str | None, metrics: dict[str, dict]) -> dict | None:
+    """The focus this take saves, from today (#83, #116): a Performance keeps the focus or moves
+    it on (#144), and the first scored take picks one. Returns the row it saved, else None. Never
     fails the take: the scores are saved, the audio is deleted, and the next scored take tries
     again. So anything that goes wrong here (the database, the network, a bug) is logged."""
     if rec.get("kind") not in SCORED_KINDS or not weakest:
@@ -430,9 +430,9 @@ def _focus(store: Store, rec: dict, weakest: str | None) -> dict | None:
         log.exception("focus week %s: the user's day", rec["id"])
         return None
     try:
-        row = from_set(rec, weakest, today)
-        if row:
-            return store.set_focus_week(row)
+        if rec["kind"] in SET_KINDS:
+            history = store.focus_history(rec["user_id"], on=today)
+            return store.set_focus_week(from_set(rec, weakest, metrics, history, today))
         row = first_focus(rec, weakest, store.latest_focus_week(rec["user_id"], on=today), today)
         return store.start_focus_week(row) if row else None
     except StoreError as e:

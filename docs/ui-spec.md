@@ -15,7 +15,7 @@ Mic Drop is a fitness tracker for your voice: you record yourself speaking, get 
 - **Core loop:** record (60 to 120 seconds, audio only) → scorecard (5 metrics, weakest highlighted) → one exercise for this week's focus metric → streak → re-record to watch the score move.
 - **The 5 metrics** (from Vinh Giang's *Record & Review* workbook): Rate of speech, Pause, Melody (pitch variation), Volume, Tonality.
 - **Measured vs judged:** four metrics are calculated from the audio (Rate, Pause, Melody, Volume) and always show the number behind the score, e.g. "152 words/min". Tonality is an AI judgement and must look different: a "Judgement" badge and a short written reason instead of a number. Designing this distinction clearly is one of the most important jobs in the UI.
-- **Focus week:** the app does not switch focus daily. The weakest metric becomes the focus for 7 days (the workbook's "one thing per week"), then a re-test picks the next one.
+- **Focus week:** the app does not switch focus daily. The weakest metric becomes the focus for 7 days (the workbook's "one thing per week"), then a re-test keeps it until it scores 8, for at most 4 weeks, or picks the next one (#144).
 - **Audio stays on the device.** Recordings are saved in the browser on the phone or laptop that made them, not on a server. The server keeps only scores, transcript and a pitch line.
 
 ## Platform and constraints

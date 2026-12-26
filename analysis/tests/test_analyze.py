@@ -91,6 +91,11 @@ class FakeStore:
                 and (on is None or w["start_date"] <= on.isoformat())]  # fmt: skip
         return max(mine, key=lambda w: w["start_date"]) if mine else None
 
+    def focus_history(self, user_id, on):
+        mine = [w for w in self.weeks if w["user_id"] == user_id
+                and w["start_date"] <= on.isoformat()]  # fmt: skip
+        return sorted(mine, key=lambda w: w["start_date"], reverse=True)
+
     def start_focus_week(self, row):
         if any((w["user_id"], w["start_date"]) == (row["user_id"], row["start_date"])
                for w in self.weeks):  # fmt: skip
@@ -399,11 +404,35 @@ def test_a_scored_take_starts_a_focus_week_and_the_next_keeps_it(run, tmp_path):
 
 
 @needs_ffmpeg
-def test_a_performance_switches_the_focus_at_once(run, tmp_path):
-    # #116: the weakest metric is the focus from the day of the Performance, not next Monday.
+def test_a_performance_below_8_keeps_the_focus(run, tmp_path):
+    # #144: the fake take scores Melody lowest (3), but Pause, the focus, is only at 4.
     store = FakeStore(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
     today = local_today(store.timezone)
     old = (today - timedelta(days=9)).isoformat()
+    store.weeks = [{"user_id": USER, "metric": "pause", "start_date": old, "id": "w0"}]
+    kept = run(store).json()["focus_week"]
+    assert (kept["metric"], kept["start_date"]) == ("pause", today.isoformat())
+    assert kept["baseline_recording_id"] == RID and len(store.weeks) == 2
+
+
+@needs_ffmpeg
+def test_a_focus_history_that_cant_be_read_never_fails_the_performance(run, tmp_path):
+    class NoHistory(FakeStore):
+        def focus_history(self, user_id, on):
+            raise StoreError("boom")
+
+    store = NoHistory(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
+    r = run(store)
+    assert r.status_code == 200 and r.json()["focus_week"] is None and store.weeks == []
+
+
+@needs_ffmpeg
+def test_a_performance_switches_the_focus_at_once(run, tmp_path):
+    # #116: a focus that moves does so from the day of the Performance, not next Monday. Pause
+    # has had its 4 weeks (#144).
+    store = FakeStore(row(kind="performance"), {PATH: clip(tmp_path, 3.0)})
+    today = local_today(store.timezone)
+    old = (today - timedelta(days=30)).isoformat()
     store.weeks = [{"user_id": USER, "metric": "pause", "start_date": old, "id": "w0"}]
     r = run(store)
     assert r.status_code == 200

@@ -14,7 +14,7 @@ import {
   STRONG_LINE,
 } from "@/lib/dashboard/weekly";
 import type { RangeSession } from "@/lib/range/history";
-import { LABEL, SCORE_MAX, valueText } from "@/lib/scorecard/model";
+import { LABEL, type Metric, SCORE_MAX, valueText } from "@/lib/scorecard/model";
 
 // Dashboard (design v2: Dash-Full, Dash-Early, Dash-Tapped): Strongest, the focus, the rest low
 // to high, then Overall. Once a Performance is in (#96), each card is the latest Performance's
@@ -27,6 +27,7 @@ export type DashboardData = {
   performances: number; // in the last 4 weeks; 0: weekly averages, as before #96
   firstPerformance: boolean; // the only one so far, not only in these 4 weeks
   focusLabel: string; // the coral card's eyebrow: "Weakest · this week’s focus"
+  otherFocus: Metric | null; // the focus when it isn't the coral card (#144): its own card says so
   early: boolean; // fewer than 2 weeks: one dot each and a note
   ordered: Ordered;
   overall: OverallWeek[];
@@ -40,7 +41,7 @@ export function DashboardView({ data }: { data: DashboardData | null }) {
   const { ordered, early } = data;
   const byPerf = data.performances > 0;
   const card = (c: MetricCard, kind: Kind) => (
-    <Card key={c.metric} card={c} kind={kind} early={early} byPerf={byPerf} first={data.firstPerformance} focusLabel={data.focusLabel} quote={data.tonalityQuote} />
+    <Card key={c.metric} card={c} kind={kind} early={early} byPerf={byPerf} first={data.firstPerformance} focusLabel={data.focusLabel} isFocus={c.metric === data.otherFocus} quote={data.tonalityQuote} />
   );
   return (
     <>
@@ -89,6 +90,7 @@ function Card({
   byPerf,
   first,
   focusLabel,
+  isFocus,
   quote,
 }: {
   card: MetricCard;
@@ -97,6 +99,7 @@ function Card({
   byPerf: boolean; // built from Performances (#96)
   first: boolean; // the first Performance ever
   focusLabel: string;
+  isFocus: boolean; // the focus, on a card that isn't the coral one
   quote: string | null;
 }) {
   const { metric } = card;
@@ -117,6 +120,11 @@ function Card({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           {kind === "strongest" && <Eyebrow tone="up">Strongest</Eyebrow>}
+          {isFocus && (
+            <Eyebrow tone="coral" nowrap>
+              This week’s focus
+            </Eyebrow>
+          )}
           {/* One line on narrow phones: it runs into the free space beside the number. */}
           {focused && (
             <Eyebrow tone="coral" nowrap>

@@ -62,6 +62,13 @@ def test_this_weeks_focus_skips_next_weeks_saved_ahead():
     assert "start_date" not in seen[1].url.params
 
 
+def test_the_focus_history_is_newest_first_up_to_today():
+    s, seen = recording_store([{"metric": "melody", "start_date": "2026-12-14"}])
+    assert s.focus_history("u", on=date(2026, 12, 19))[0]["metric"] == "melody"
+    assert seen[0].url.params["start_date"] == "lte.2026-12-19"
+    assert seen[0].url.params["order"].startswith("start_date.desc")
+
+
 def test_next_weeks_focus_replaces_an_earlier_set_for_the_same_monday():
     s, seen = recording_store([{"id": "w1"}])
     assert s.set_focus_week({"user_id": "u", "start_date": "2026-12-21"}) == {"id": "w1"}

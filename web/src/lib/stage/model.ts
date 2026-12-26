@@ -78,6 +78,9 @@ export type Attempt = { local_date: string; passed: boolean | null; result: Exer
 
 const FOCUS_DAYS = 7;
 
+/** A Performance that scores the focus this or more moves it on (#144): MOVE_ON_SCORE in analysis/app/focus.py. */
+export const MOVE_ON_SCORE = 8;
+
 /**
  * Where today falls in the focus that started on `start`: the first of its 7 days, and today's
  * number (1 to 7). A focus with no Performance since carries on, 7 days at a time.

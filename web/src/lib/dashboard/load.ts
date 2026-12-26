@@ -24,7 +24,7 @@ export function dashboardData(input: {
   today: string;
   tz: string | null | undefined;
   joinedDay: string;
-  focusMetric: Metric | null; // the focus now: the latest Performance's pick from the day it's taken (#116)
+  focusMetric: Metric | null; // the focus now: the latest Performance kept it or picked it (#116, #144)
   takes: ScoredTake[];
   performancesEver?: number | null; // scored ones, older than the 4 weeks too; null if unknown
   exercises: ExerciseTake[];
@@ -59,6 +59,7 @@ export function dashboardData(input: {
     performances: perfs.length,
     firstPerformance: perfs.length === 1 && (input.performancesEver ?? 1) <= 1,
     focusLabel,
+    otherFocus: input.focusMetric !== weakest ? input.focusMetric : null,
     summary: summaryLine(
       weeksWithData,
       weekNumber(input.joinedDay, today),

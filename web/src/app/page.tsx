@@ -14,8 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
 
 // Stage (design v2): today's line, the focus and today's exercise, the exercise's own number day
-// by day, and the rope for the Performance. A focus runs 7 days from the Performance that picked
-// it, and the next Performance opens 7 days after the last (#116).
+// by day, and the rope for the Performance. A focus runs 7 days from the last Performance, which
+// kept it or picked it (#144), and the next one opens 7 days after that (#116).
 export default function Stage() {
   return (
     <Suspense fallback={<KeepClosed><main className="flex flex-1 flex-col"><StageSkeleton /></main></KeepClosed>}>
@@ -84,7 +84,7 @@ async function stageData(): Promise<StageData | "onboarding"> {
     (a) => a.exercise_id === exercise?.id && a.local_date >= period.from,
   );
 
-  // Where the focus started: the focus metric's score on the take that picked it.
+  // Where the focus's 7 days started: its score on the take that kept or picked it.
   // "Now": the focus metric on the newest scored take since, the same 0-10 scale as "started".
   // The graph is the exercise's own number instead (#116). Both reads go together, so Stage
   // waits for one round trip, not two (#88).
@@ -115,7 +115,7 @@ async function stageData(): Promise<StageData | "onboarding"> {
   data.passedToday = passed ? { figure: figureOf(passed.result) } : null;
   data.focus = {
     metric: week.metric,
-    // Day N of the 7 from the Performance that picked it (#116). With no Performance since,
+    // Day N of the 7 from the Performance that kept or picked it (#116, #144). With no Performance since,
     // the focus carries on, 7 days at a time.
     day: period.day,
     startScore: (start.data?.score as number | null | undefined) ?? null,

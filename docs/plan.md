@@ -274,7 +274,7 @@ Each item shows the count and the words, highlighted in the transcript in their 
 
 ### Picking the weakest metric
 
-Lowest score wins. On a tie, measured metrics come before tonality (they're more reliable), in this order: pause, rate, melody, volume, tonality. The pick becomes the **focus for 7 days** (p.13), then a fresh recording re-picks.
+Lowest score wins. On a tie, measured metrics come before tonality (they're more reliable), in this order: pause, rate, melody, volume, tonality. The first pick becomes the focus. Since #144, each weekly Performance keeps it until it scores 8 or more, for at most 4 weeks, then the weakest metric is next.
 
 ## 1.5 Exercise library
 
@@ -526,7 +526,7 @@ Daily routine (about 5 minutes):
 ```
 Stage → Today's exercise (1-2 min) → pass → Daily recording (60-90 s) → Scorecard → Stage
                                      fail → "Try again" (up to 3 tries, the streak still needs a pass)
-Day 7 of the focus week → re-test recording → new weakest → new focus week
+Each week → Performance → focus below 8: same focus · 8 or more, or 4 weeks: new weakest
 ```
 
 ## 2.2 Wireframes
@@ -705,5 +705,5 @@ Backstage at an open mic: a near-black stage background, a warm spotlight yellow
 
 1. Deadline: Sun 20 Dec assumed. If Fri 18, use the cut line in 1.7.
 2. Budget: $0. Tonality uses Groq's free `openai/gpt-oss-120b`, with `qwen/qwen3.8-27b` as the fallback.
-3. Focus: locked for a week (workbook p.13), not re-picked daily.
+3. Focus: locked for a week (workbook p.13), not re-picked daily. Since #144, kept until a Performance scores it 8, for at most 4 weeks.
 4. English only for v1; Hinglish later.
