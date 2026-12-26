@@ -6,7 +6,7 @@
 
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
-3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise you can play, #82, #136) has its own design, below. Profile (streak, settings) has none: it follows the other screens.
+3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise you can play, #82, #136) has its own design, below. Profile (#142) has none either: its layout is below.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and the streak's clap icon.
 
 ## Files
@@ -133,6 +133,15 @@ Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream`
 - **Twister:** three rounds, and you tap to start the next. No live pace, word marker or "Clean %": the phone can't measure those while you speak. The result has 2 stars for a pass, 3 from 95% clear, and each round's pace from your taps.
 - **Rehearsal prep** (`/green-room/prep`): the talk is saved in the browser only. Run-throughs are normal takes, because the Performance opens once every 7 days. `/record?talk=...` shows what to rehearse instead of a prompt, and a take stops at 5 minutes, so a longer talk rehearses its first 5.
 - **Not built:** Push and Land, and Spotlight Fly's rows. They'd replace Rush and Land and Spotlight Flight, with new pass rules.
+
+## Profile (#142)
+
+Short on purpose: streak, reminder, name, 5 words, then Settings (recordings, time zone, sign out).
+
+- **Your 5 words:** the words only. "Edit" opens the text box, the suggestions and removing a word; "Done" closes it.
+- **Recordings on this device:** one row with the space used. It opens to the switch and the delete options.
+- **Time zone:** one row; the whole row opens the phone's picker.
+- Text boxes are 16 px, or an iPhone zooms in and the page scrolls sideways.
 
 ## Shared components
 

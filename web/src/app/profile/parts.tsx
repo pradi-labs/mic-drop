@@ -17,7 +17,7 @@ export function Heading({ children, status, id }: { children: ReactNode; status?
   );
 }
 
-function SaveNote({ status }: { status?: Status }) {
+export function SaveNote({ status }: { status?: Status }) {
   return (
     <span aria-live="polite" className="text-xs leading-none">
       {status === "saving" && <span className="text-ink-2">Saving…</span>}
@@ -27,8 +27,9 @@ function SaveNote({ status }: { status?: Status }) {
   );
 }
 
+// 16 px text: under that, an iPhone zooms in on a tap and stays zoomed, so the page scrolls sideways.
 export const INPUT =
-  "h-12 w-full rounded-xl border border-line-strong bg-card px-3.5 text-[15px] outline-none placeholder:text-ink-2/70 focus:border-ink";
+  "h-12 w-full min-w-0 rounded-xl border border-line-strong bg-card px-3.5 text-base outline-none placeholder:text-ink-2/70 focus:border-ink";
 
 export function Switch({ on, label, onClick, disabled }: { on: boolean; label: string; onClick: () => void; disabled?: boolean }) {
   return (
