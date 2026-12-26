@@ -187,7 +187,7 @@ class SupabaseStore:
             params={
                 "user_id": f"eq.{user_id}",
                 "start_date": f"lte.{on.isoformat()}",
-                "select": "metric,start_date",
+                "select": "metric,start_date,baseline_recording_id",
                 "order": "start_date.desc,created_at.desc",
                 "limit": "52",
             },

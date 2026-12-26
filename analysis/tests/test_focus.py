@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.focus import first_focus, from_set, local_today, monday, next_metric, run_start
+from app.focus import first_focus, from_set, local_today, monday, next_metric, run_length
 
 SET = {"id": "rec-1", "user_id": "u1", "kind": "performance"}
 BASELINE = {**SET, "kind": "baseline"}
@@ -66,41 +66,80 @@ def test_a_performance_below_8_keeps_the_focus_with_a_row_from_today():
 
 @pytest.mark.parametrize(("score", "metric"), [(7, "melody"), (8, "volume"), (10, "volume")])
 def test_8_moves_the_focus_to_the_weakest(score, metric):
-    assert (
-        next_metric("volume", scores(melody=score, volume=4), history(("melody", 7)), FRI) == metric
-    )
+    assert next_metric("volume", scores(melody=score, volume=4), history(("melody", 7))) == metric
 
 
 def test_a_focus_the_performance_couldnt_score_is_kept():
     for metrics in (scores(melody=None, volume=4), scores(volume=4)):
-        assert next_metric("volume", metrics, history(("melody", 7)), FRI) == "melody"
+        assert next_metric("volume", metrics, history(("melody", 7))) == "melody"
 
 
-@pytest.mark.parametrize(("days", "metric"), [(27, "melody"), (28, "rate"), (40, "rate")])
-def test_after_4_weeks_it_moves_to_the_weakest_of_the_others(days, metric):
-    rows = history(("melody", 7), ("melody", 14), ("melody", days))
-    got = next_metric("melody", scores(melody=3, volume=6, rate=5), rows, FRI)
-    assert got == metric
+def turns(*runs: tuple[str, int]) -> list[dict]:
+    """(metric, rows in a row), newest first, a week apart."""
+    names = [m for m, n in runs for _ in range(n)]
+    return history(*((m, 7 * (i + 1)) for i, m in enumerate(names)))
 
 
-def test_after_4_weeks_an_unscored_focus_moves_on_too():
-    got = next_metric("rate", scores(melody=None, rate=5), history(("melody", 28)), FRI)
+@pytest.mark.parametrize(("rows", "metric"), [(1, "melody"), (3, "melody"), (4, "rate")])
+def test_the_4th_performance_on_a_metric_moves_it_on(rows, metric):
+    # 4 rows: the one that picked Melody and 3 that kept it. This is the 4th Performance on it.
+    assert (
+        next_metric("melody", scores(melody=3, volume=6, rate=5), turns(("melody", rows))) == metric
+    )
+
+
+def test_a_long_break_uses_up_none_of_the_4():
+    rows = history(("melody", 70), ("melody", 77))
+    assert next_metric("rate", scores(melody=5, rate=3), rows) == "melody"
+
+
+def test_the_4th_moves_an_unscored_focus_on_too():
+    got = next_metric("rate", scores(melody=None, rate=5), turns(("melody", 4)))
     assert got == "rate"
 
 
-def test_after_4_weeks_it_stays_when_the_others_are_all_at_8():
-    got = next_metric("melody", scores(melody=6, rate=8, volume=9), history(("melody", 35)), FRI)
+def test_the_4th_keeps_it_when_the_others_are_all_at_8():
+    got = next_metric("melody", scores(melody=6, rate=8, volume=9), turns(("melody", 5)))
     assert got == "melody"
 
 
+def test_the_4th_moves_to_the_metric_not_worked_on_for_the_longest():
+    metrics = scores(pause=3, melody=4, rate=5, volume=6)
+    # Never worked on comes first, the weakest of them: Rate, though Pause scores lower.
+    assert next_metric("pause", metrics, turns(("melody", 4), ("pause", 4))) == "rate"
+    # All had a turn: the one whose turn ended first. Pause's older turn doesn't count.
+    past = turns(("melody", 4), ("pause", 4), ("volume", 4), ("rate", 4), ("pause", 4))
+    assert next_metric("pause", metrics, past) == "rate"
+    # Rate is at 8 now, so Volume is next.
+    assert next_metric("pause", {**metrics, **scores(rate=8)}, past) == "volume"
+
+
+def test_someone_who_doesnt_improve_gets_to_all_five():
+    metrics = scores(pause=3, melody=4, rate=5, volume=5, tonality=6)
+    rows, seen = turns(("pause", 1)), ["pause"]
+    for _ in range(24):
+        rows = [{"metric": next_metric("pause", metrics, rows), "start_date": "2026-12-18"}, *rows]
+        if rows[0]["metric"] != seen[-1]:
+            seen.append(rows[0]["metric"])
+    assert seen == ["pause", "melody", "rate", "volume", "tonality", "pause", "melody"]
+
+
 def test_all_at_8_or_more_still_works_on_the_weakest():
-    assert next_metric("rate", scores(melody=9, rate=8), history(("melody", 7)), FRI) == "rate"
+    assert next_metric("rate", scores(melody=9, rate=8), history(("melody", 7))) == "rate"
 
 
-def test_the_4_weeks_count_only_this_run_of_the_metric():
-    rows = history(("melody", 7), ("melody", 14), ("rate", 21), ("melody", 60))
-    assert run_start(rows) == FRI - timedelta(days=14)
-    assert next_metric("rate", scores(melody=5, rate=3), rows, FRI) == "melody"
+def test_only_this_run_of_the_metric_counts():
+    rows = turns(("melody", 2), ("rate", 1), ("melody", 3))
+    assert run_length(rows) == 2
+    assert next_metric("rate", scores(melody=5, rate=3), rows) == "melody"
+
+
+def test_analysing_a_performance_again_never_changes_its_pick():
+    metrics = scores(melody=3, volume=6, rate=5)
+    for before in (3, 4):  # kept, and moved on
+        rows = turns(("melody", before))
+        first = from_set(SET, "melody", metrics, rows, FRI)
+        assert from_set(SET, "melody", metrics, [first, *rows], FRI) == first
 
 
 def test_the_baseline_never_picks_a_new_focus_over_one():

@@ -94,10 +94,10 @@ function FocusCard({
             {nowScore != null && ` · now ${fmt(nowScore)}`} / {SCORE_MAX}
           </p>
         )}
-        {/* Why it can stay the same after a Performance (#144). The 4 weeks: MAX_FOCUS_DAYS in the analysis. */}
+        {/* Why it can stay the same after a Performance (#144). The 4: MAX_PERFORMANCES in the analysis. */}
         {startScore != null && startScore < MOVE_ON_SCORE && (
           <p className="text-[13px] leading-[1.35] text-ink-2">
-            Your focus until a performance scores it {MOVE_ON_SCORE}, for up to 4 weeks.
+            Your focus until it scores {MOVE_ON_SCORE}, or for 4 performances.
           </p>
         )}
       </div>
