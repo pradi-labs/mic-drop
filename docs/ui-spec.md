@@ -40,7 +40,7 @@ The mood is backstage at an open mic: a dark stage, one warm spotlight, and a fr
 | --- | --- | --- |
 | Stage (background) | #0E0E10 near-black | App background in dark mode (the default) |
 | Surface | #1A1A1E | Cards, sheets, the bottom nav |
-| Spotlight (primary) | #FFC83D warm yellow | Record button, streak flame, wins, primary buttons. Use sparingly so it stays special |
+| Spotlight (primary) | #FFC83D warm yellow | Record button, streak clap icon, wins, primary buttons. Use sparingly so it stays special |
 | Weakest / focus | #FF6B5B coral | Only the weakest metric and this week's focus. Never for errors |
 | Error | a distinct red, e.g. #E5484D | Failed upload, mic blocked. Must not look like the coral |
 | Judgement | a cool violet, e.g. #A78BFA | The Tonality "Judgement" badge only, so judged content never looks like a measurement |
@@ -50,7 +50,7 @@ A light mode is nice to have, not required for v1. Check contrast: yellow text o
 
 **Type:** a chunky rounded sans for headings and big numbers (e.g. Space Grotesk, Satoshi or General Sans), a plain readable sans for body (e.g. Inter). Big numbers matter here: scores, words per minute, streak count. Use tabular figures so numbers don't jump while they count.
 
-**Shape and motion:** rounded corners (16 px cards, fully round buttons). Motion is short and purposeful: the record button pulses while recording, the level meter moves with your voice, score dots fill one by one when the scorecard appears, the streak flame gets a small burst on a new day. Nothing loops forever except the recording pulse.
+**Shape and motion:** rounded corners (16 px cards, fully round buttons). Motion is short and purposeful: the record button pulses while recording, the level meter moves with your voice, score dots fill one by one when the scorecard appears, the streak's hands clap twice on a new day. Nothing loops forever except the recording pulse.
 
 **Copy tone:** short, warm, teasing, like a friend in the front row. Never a teacher, never a lecture. Examples:
 
@@ -101,7 +101,7 @@ These pieces repeat across screens; designing them first makes every screen fast
 | **Pitch line** | A line chart of your pitch over the recording, in semitones around your own average. Static in v1, live later | With data, flat (monotone), gaps (silence). Mark the zones above and below your average |
 | **Focus card** | The week's focus metric: name, day X of 7, score now vs at the start, one playful line | Day 1, mid-week, day 7 (re-test due) |
 | **Exercise card** | Exercise name, metric, duration, one-line instruction, Start button | Not started, passed today, failed (try again) |
-| **Streak** | Flame plus count, and a row of 7 dots for this week | 0 days, active, today done, today not yet done, streak just broken |
+| **Streak** | Clap icon plus count, and a row of 7 dots for this week | 0 days, active, today done, today not yet done, streak just broken |
 | **Prompt card** | The question you'll answer while recording | Default, "new prompt" shuffle |
 | **Transcript view** | Your words with fillers (um, uh, like, basically) highlighted, hedges and vague words highlighted in a second colour, and pauses shown as small gaps | Normal, no fillers found, fillers marked "beta" when detection is unreliable |
 | **Word choice card** | A card on the Scorecard, below the five metrics. Not scored and never the focus metric, so it must look lighter than the metric rows: no score dots, no Weakest highlight. Shows four counts with the words behind them: word variety (e.g. "Variety: 62%"), your top 3 overused words, vague words (stuff, things, kind of) and hedges per minute (I think, maybe, probably), with a note that one or two hedges is fine. Tapping a word highlights it in the transcript in its own colour, separate from fillers. Later: a Grammar (beta) section inside this card | Normal; nothing notable ("Clean word choice today"); recording too short (counts hidden); a word tapped (its uses highlighted in the transcript) |
@@ -172,7 +172,7 @@ Six screens carry the daily routine. Each is listed top to bottom in the order e
 Purpose: in 2 seconds, answer "what do I do today?" One primary action at a time.
 
 1. Header: app name, gear icon (Settings).
-2. **Streak:** flame and count ("6-day streak"), a row of 7 dots for this week, today's dot empty until today's exercise is passed.
+2. **Streak:** clap icon and count ("6-day streak"), a row of 7 dots for this week, today's dot empty until today's exercise is passed.
 3. **Focus card:** this week's metric (coral), "Day 3 of 7", score at the start vs now ("2 → 3"), one playful line about it.
 4. **Today's exercise card:** name, duration ("Siren · 1 min"), one-line instruction, big Start button. This is the primary action.
 5. **Then:** a smaller card for today's recording ("Then: 90 s on 'Tell me about yourself'"). It becomes the primary action once the exercise is passed.

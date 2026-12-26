@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
 import { Suspense } from "react";
 import { ProfileView } from "@/app/profile/ProfileView";
+import { StreakCard } from "@/components/StreakCard";
 import { TabBarView } from "@/components/TabBar";
 import type { PushState } from "@/lib/push";
 
@@ -30,16 +31,19 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const empty = params.state === "empty";
   const reminder = typeof params.reminder === "string" ? params.reminder : null;
   return (
-    <ProfileView
-      preview
-      previewDevice={DEVICES.find((d) => d === params.device)}
-      userId="preview"
-      email="prashasti@example.com"
-      initial={
-        empty
-          ? { name: "", words: [], timezone: "Asia/Kolkata", reminder }
-          : { name: "Prashasti", words: ["warm", "clear", "calm"], timezone: "Asia/Kolkata", reminder }
-      }
-    />
+    <>
+      <StreakCard current={empty ? 0 : 6} longest={empty ? 0 : 14} />
+      <ProfileView
+        preview
+        previewDevice={DEVICES.find((d) => d === params.device)}
+        userId="preview"
+        email="prashasti@example.com"
+        initial={
+          empty
+            ? { name: "", words: [], timezone: "Asia/Kolkata", reminder }
+            : { name: "Prashasti", words: ["warm", "clear", "calm"], timezone: "Asia/Kolkata", reminder }
+        }
+      />
+    </>
   );
 }

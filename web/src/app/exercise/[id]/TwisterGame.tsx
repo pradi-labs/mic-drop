@@ -1,3 +1,4 @@
+import { ClapIcon } from "@/components/ClapIcon";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import type { ExerciseRow, Outcome } from "@/lib/exercise/model";
@@ -129,9 +130,7 @@ export function TwisterResult({ exercise, outcome, paces, streak, onDone }: { ex
         )}
       </Board>
       <div className="flex items-center gap-2.5 pt-5">
-        <svg width="18" height="18" viewBox="0 0 24 24" className="fill-spotlight stroke-ink" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 22c4 0 7-2.7 7-6.6 0-3.4-2.2-5.3-3.6-7.4-.6 1.6-1.5 2.6-2.7 3C13 7.6 11.6 4.6 9 2c.3 3.4-1.4 5.5-3 7.4C4.6 11 4 12.6 4 15.4 4 19.3 7.6 22 12 22z" />
-        </svg>
+        <ClapIcon size={24} />
         <span className="text-[15px] font-medium leading-[1.2]">
           Twister streak: {streak} {streak === 1 ? "day" : "days"}
         </span>

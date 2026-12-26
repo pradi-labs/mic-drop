@@ -7,7 +7,7 @@
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
 3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise you can play, #82, #136) has its own design, below. Profile (streak, settings) has none: it follows the other screens.
-4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and streak flame.
+4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and the streak's clap icon.
 
 ## Files
 
@@ -77,15 +77,17 @@ Leaving (close button): reverse via closed, then back to Stage. `prefers-reduced
 
 ## Streak moment (#79)
 
-After today's first passing exercise (any exercise; the streak counts a day once), a full screen on paper: a green-tint circle with a tick, "N-day streak", and "Done for today. See you tomorrow." ("Day one. Same time tomorrow?" on day 1). It goes back to Stage on its own; a tap goes sooner. A second pass the same day shows the normal result. The streak is never shown on Stage; it stays on Profile.
+After today's first passing exercise (any exercise; the streak counts a day once), a full screen on paper: a pale yellow circle with the clap icon, "N-day streak", and "Done for today. See you tomorrow." ("Day one. Same time tomorrow?" on day 1). It goes back to Stage on its own; a tap goes sooner. A second pass the same day shows the normal result. The streak is never shown on Stage; it stays on Profile.
 
 | Part | What happens | Timing |
 |---|---|---|
-| tick | The tick draws itself | 490 ms, `cubic-bezier(0.2,0.8,0.2,1)` |
-| streak | The streak line rises 6 px and fades in | 280 ms from 420 ms, same ease |
+| clap | The hands clap twice, with the sparks on each clap | 560 ms, ease-in-out |
+| streak | The streak line rises 6 px and fades in | 280 ms from 420 ms, `cubic-bezier(0.2,0.8,0.2,1)` |
 | hold | Then back to Stage | 2200 ms from the start |
 
-`prefers-reduced-motion`: the tick and the streak are simply there, with the same 2200 ms hold.
+`prefers-reduced-motion`: the icon and the streak are simply there, with the same 2200 ms hold.
+
+**The clap icon (#141)** is the streak's icon everywhere: `components/ClapIcon.tsx`, yellow with an ink outline, grey on Profile when there's no streak. It moves only here. It's "hands-clapping" from Phosphor Icons (MIT).
 
 Performance recording: 3 to 5 min, a red dot in the timer, the level along the stage's edge, timer hint turns to "In range at 3:00". Finish → the applause moment while it's scored → the Dashboard. Under 30 seconds: "Short set!" and Take it again.
 
