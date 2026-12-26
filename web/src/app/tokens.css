@@ -18,7 +18,7 @@
   --color-on-ink: #FFFFFF;       /* text on ink buttons. 17.2:1 */
 
   /* Meaning colours: use ONLY for their meaning */
-  --color-spotlight: #FFC83D;    /* Record button and streak flame ONLY. Ink on it 11.2:1 */
+  --color-spotlight: #FFC83D;    /* Record button and streak clap ONLY. Ink on it 11.2:1 */
   --color-coral: #E5533F;        /* weakest metric: border, bars, pitch line (graphics, 3.5:1) */
   --color-coral-text: #C2412E;   /* weakest metric text. 4.8:1 on paper */
   --color-coral-tint: #FCEBE7;   /* filler highlight in transcript */
