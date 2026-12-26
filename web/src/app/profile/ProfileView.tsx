@@ -170,7 +170,10 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
           type="button"
           aria-expanded={editing}
           aria-label={editing ? "Done with your words" : words.length ? "Edit your words" : "Add your words"}
-          onClick={() => setEditing(!editing)}
+          onClick={() => {
+            if (draft) addDraft(); // the box goes away, and it may not lose focus first
+            setEditing(!editing);
+          }}
           className="-my-4 -mr-3 flex h-11 shrink-0 items-center px-3 text-[13px] font-medium underline underline-offset-[3px]"
         >
           {editing ? "Done" : words.length ? "Edit" : "Add"}
