@@ -1,17 +1,20 @@
 <!--
   Supabase → Authentication → Emails → Magic link (also use it for "Confirm signup").
-  Subject: Your first step starts here: {{ .Token }}
+  Subject: {{ .Token }} is your Mic Drop verification code
+  Paste from the "<div style=..." line down, without this note: it would be sent with the email.
   Editable only with a custom SMTP sender (docs/setup.md 1.6). Keep {{ .Token }}: the home screen
   app signs in with the code (SignInForm). {{ .ConfirmationURL }} is for a computer, where the
   browser that asked is the one the link opens in.
   Kept plain on purpose, so Gmail files it as a sign-in email (Primary), not marketing
   (Promotions): the code first, a text link instead of a button, no background colours.
+  "Verification code", with the code alone on its line, should help Gmail and iPhone Mail find it and offer
+  their own Copy code or AutoFill. An email can't add that button itself.
 -->
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1A20;font-size:16px;line-height:1.5;max-width:480px;">
-  <p style="margin:0 0 4px;">Your Mic Drop sign-in code:</p>
+  <p style="margin:0 0 4px;">Your Mic Drop verification code is:</p>
   <p style="margin:0 0 16px;font-size:28px;font-weight:600;letter-spacing:4px;">{{ .Token }}</p>
   <p style="margin:0 0 24px;">
-    Type it in Mic Drop, on the screen that asked for it. It takes you straight to today's take.
+    Copy it into Mic Drop, on the screen that asked for it. It signs you straight in.
   </p>
   <p style="margin:0 0 16px;">Hi,</p>
   <p style="margin:0 0 16px;">
