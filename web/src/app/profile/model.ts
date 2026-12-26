@@ -38,6 +38,26 @@ export function addWord(words: string[], raw: string): string[] {
   return [...words, word];
 }
 
+/** In rows of two or three, never one alone (#154), the shorter row first. Of five, the two longest
+ * get the row of two, where there's most room. Otherwise the order stays. */
+export function wordRows(words: string[]): string[][] {
+  if (words.length < 2) return words.length ? [words] : [];
+  let list = words;
+  if (words.length === 5) {
+    const long = [...words].sort((a, b) => b.length - a.length).slice(0, 2);
+    list = [...words.filter((w) => long.includes(w)), ...words.filter((w) => !long.includes(w))];
+  }
+  const rows = Math.ceil(list.length / 3);
+  const pairs = rows * 3 - list.length; // this many rows have two
+  const out: string[][] = [];
+  for (let i = 0; i < list.length; ) {
+    const size = out.length < pairs ? 2 : 3;
+    out.push(list.slice(i, i + size));
+    i += size;
+  }
+  return out;
+}
+
 /** Several words at once ("Brave, Witty" pasted): split on commas and spaces, each added in turn. */
 export function addWords(words: string[], raw: string): string[] {
   return raw.split(/[,\s]+/).reduce(addWord, words);

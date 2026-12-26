@@ -7,7 +7,7 @@
 1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
 3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise you can play, #82, #136) has its own design, below. Profile (#142) has none either: its layout is below.
-4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and the streak's clap icon.
+4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and the streak's clapperboard.
 
 ## Files
 
@@ -77,17 +77,17 @@ Leaving (close button): reverse via closed, then back to Stage. `prefers-reduced
 
 ## Streak moment (#79)
 
-After today's first passing exercise (any exercise; the streak counts a day once), a full screen on paper: a pale yellow circle with the clap icon, "N-day streak", and "Done for today. See you tomorrow." ("Day one. Same time tomorrow?" on day 1). It goes back to Stage on its own; a tap goes sooner. A second pass the same day shows the normal result. The streak is never shown on Stage; it stays on Profile.
+After today's first passing exercise (any exercise; the streak counts a day once), a full screen on paper: a pale yellow circle with the clapperboard, "N-day streak", and "Done for today. See you tomorrow." ("Day one. Same time tomorrow?" on day 1). It goes back to Stage on its own; a tap goes sooner. A second pass the same day shows the normal result. The streak is never shown on Stage; it stays on Profile.
 
 | Part | What happens | Timing |
 |---|---|---|
-| clap | The hands clap twice, with the sparks on each clap | 560 ms, ease-in-out |
+| clap | The clapperboard snaps shut, with sparks as it hits | 560 ms, ease-in |
 | streak | The streak line rises 6 px and fades in | 280 ms from 420 ms, `cubic-bezier(0.2,0.8,0.2,1)` |
 | hold | Then back to Stage | 2200 ms from the start |
 
 `prefers-reduced-motion`: the icon and the streak are simply there, with the same 2200 ms hold.
 
-**The clap icon (#141)** is the streak's icon everywhere: `components/ClapIcon.tsx`, yellow with an ink outline, grey on Profile when there's no streak. It moves only here. It's "hands-clapping" from Phosphor Icons (MIT).
+**The clapperboard (#156)** is the streak's icon everywhere: `components/ClapperIcon.tsx`, a film slate, yellow with ink stripes, It moves only here.
 
 Performance recording: 3 to 5 min, a red dot in the timer, the level along the stage's edge, timer hint turns to "In range at 3:00". Finish → the applause moment while it's scored → the Dashboard. Under 30 seconds: "Short set!" and Take it again.
 
@@ -136,11 +136,13 @@ Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream`
 
 ## Profile (#142)
 
-Short on purpose: streak, reminder, name, 5 words, then Settings (recordings, time zone, sign out).
+Short on purpose: streak, reminder, name, 5 words, Settings (recordings, time zone), then Sign out.
 
-- **Your 5 words:** the words only. "Edit" opens the text box, the suggestions and removing a word; "Done" closes it.
+- **Streak (#156):** the streak and the longest one, then this week, Monday to Sunday: a clapperboard on each day with a pass, a hollow dotted circle on the rest. Today's letter is bold.
+- **Your 5 words (#154):** tiles that fill each row, two then three, so no word is ever alone on a line. The two longest share the row of two. "Edit" opens the text box, the suggestions and removing a word; "Done" closes it.
 - **Recordings on this device:** one row with the space used. It opens to the switch and the delete options.
 - **Time zone:** one row; the whole row opens the phone's picker.
+- **Sign out (#155):** a small red button at the end, on the same line as the account's email.
 - Text boxes are 16 px, or an iPhone zooms in and the page scrolls sideways.
 
 ## Shared components

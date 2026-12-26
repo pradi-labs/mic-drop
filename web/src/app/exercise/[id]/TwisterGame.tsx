@@ -1,4 +1,4 @@
-import { ClapIcon } from "@/components/ClapIcon";
+import { ClapperIcon } from "@/components/ClapperIcon";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import type { ExerciseRow, Outcome } from "@/lib/exercise/model";
@@ -130,7 +130,7 @@ export function TwisterResult({ exercise, outcome, paces, streak, onDone }: { ex
         )}
       </Board>
       <div className="flex items-center gap-2.5 pt-5">
-        <ClapIcon size={24} />
+        <ClapperIcon size={24} />
         <span className="text-[15px] font-medium leading-[1.2]">
           Twister streak: {streak} {streak === 1 ? "day" : "days"}
         </span>
