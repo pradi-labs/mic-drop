@@ -19,7 +19,7 @@ import {
 } from "./model";
 import { type PushState, turnOffHere } from "@/lib/push";
 import { dataChanged } from "@/lib/tabCache";
-import { type Field, Heading, INPUT, type Save, type Status, Switch } from "./parts";
+import { type Field, Heading, INPUT, type Save, SaveNote, type Status, Switch } from "./parts";
 import { ReminderSection } from "./ReminderSection";
 
 type Initial = { name: string; words: string[]; timezone: string; reminder: string | null };
@@ -73,7 +73,6 @@ export function ProfileView({
   previewDevice?: PushState; // with preview: what this device allows
 }) {
   const { status, save } = useSave(userId, preview);
-  const [zone, setZone] = useState(initial.timezone); // the reminder names the zone it uses
 
   /** Take this device off the reminders first, but never hold up signing out for it. */
   async function signOut(e: FormEvent<HTMLFormElement>) {
@@ -85,31 +84,25 @@ export function ProfileView({
   }
   return (
     <div className="flex flex-col">
-      <NameSection initial={initial.name} placeholder={email.split("@")[0]} status={status.display_name} save={save} />
-      <WordsSection initial={initial.words} status={status.five_words} save={save} />
       <ReminderSection
         initial={initial.reminder}
-        zone={zone}
         status={status.reminder_time}
         save={save}
         preview={preview ? (previewDevice ?? "ask") : undefined}
       />
-      <RecordingsSection />
-      <ZoneSection initial={initial.timezone} status={status.timezone} save={save} onChange={setZone} />
-      <section className="mt-8 border-t border-line">
-        <form action="/auth/signout" method="post" onSubmit={signOut}>
+      <NameSection initial={initial.name} placeholder={email.split("@")[0]} status={status.display_name} save={save} />
+      <WordsSection initial={initial.words} status={status.five_words} save={save} />
+      <section className="flex flex-col border-t border-line pt-5" aria-labelledby="profile-settings">
+        <Heading id="profile-settings">Settings</Heading>
+        <RecordingsRow />
+        <ZoneRow initial={initial.timezone} status={status.timezone} save={save} />
+        <form action="/auth/signout" method="post" onSubmit={signOut} className="border-t border-line">
           <button type="submit" className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left">
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-[15px] font-medium leading-[1.2]">Sign out</span>
-              {email && <span className="truncate text-[13px] leading-[1.35] text-ink-2">{email}</span>}
-            </span>
-            <Chevron />
+            <span className="shrink-0 text-[15px] font-medium leading-[1.2]">Sign out</span>
+            {email && <span className="truncate text-[13px] leading-[1.35] text-ink-2">{email}</span>}
           </button>
         </form>
       </section>
-      <p className="border-t border-line pt-4 text-xs leading-[1.4] text-ink-2">
-        Mic Drop 1.0 · Method from Vinh Giang’s Record &amp; Review workbook.
-      </p>
     </div>
   );
 }
@@ -124,7 +117,7 @@ function NameSection({ initial, placeholder, status, save }: { initial: string; 
     if (await save("display_name", name)) saved.current = name;
   }
   return (
-    <section className="flex flex-col pb-6">
+    <section className="flex flex-col border-t border-line pt-5 pb-6">
       <Heading status={status}>
         <label htmlFor="profile-name">Your name</label>
       </Heading>
@@ -140,9 +133,6 @@ function NameSection({ initial, placeholder, status, save }: { initial: string; 
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
-      <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">
-        Stage greets you with it: “Hey {cleanName(value) ?? placeholder}.”
-      </p>
     </section>
   );
 }
@@ -150,6 +140,7 @@ function NameSection({ initial, placeholder, status, save }: { initial: string; 
 function WordsSection({ initial, status, save }: { initial: string[]; status?: Status; save: Save }) {
   const [words, setWords] = useState(initial);
   const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState(false);
   const full = words.length >= WORDS_MAX;
 
   // Only the latest change may roll the screen back: an older failed save must not undo a later
@@ -170,13 +161,36 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
 
   return (
     <section className="flex flex-col border-t border-line pt-5 pb-6" aria-labelledby="profile-words">
-      <Heading id="profile-words" status={status}>
-        Your 5 words · {words.length} of {WORDS_MAX}
-      </Heading>
-      <p className="pb-3 text-[13px] leading-[1.35] text-ink-2">
-        How you want people to describe you after you speak. The tonality judge listens for these.
-      </p>
-      {words.length > 0 && (
+      <div className="flex items-start justify-between gap-3">
+        <Heading id="profile-words" status={status}>
+          Your 5 words{editing && ` · ${words.length} of ${WORDS_MAX}`}
+        </Heading>
+        {/* 44 px to tap, without making the heading taller. */}
+        <button
+          type="button"
+          aria-expanded={editing}
+          aria-label={editing ? "Done with your words" : words.length ? "Edit your words" : "Add your words"}
+          onClick={() => {
+            if (draft) addDraft(); // the box goes away, and it may not lose focus first
+            setEditing(!editing);
+          }}
+          className="-my-4 -mr-3 flex h-11 shrink-0 items-center px-3 text-[13px] font-medium underline underline-offset-[3px]"
+        >
+          {editing ? "Done" : words.length ? "Edit" : "Add"}
+        </button>
+      </div>
+      {editing && <p className="pb-3 text-[13px] leading-[1.35] text-ink-2">How you want people to describe you.</p>}
+      {!editing && (
+        <ul className="flex flex-wrap gap-2">
+          {words.map((w) => (
+            <li key={w} className="inline-flex h-9 items-center rounded-full border border-line-strong bg-card px-3.5 text-sm font-medium">
+              {w}
+            </li>
+          ))}
+          {words.length === 0 && <li className="text-[13px] leading-[1.35] text-ink-2">None yet.</li>}
+        </ul>
+      )}
+      {editing && words.length > 0 && (
         <ul className="flex flex-wrap gap-2 pb-3">
           {words.map((w) => (
             <li key={w}>
@@ -195,7 +209,7 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
           ))}
         </ul>
       )}
-      {!full && (
+      {editing && !full && (
         <>
           <input
             aria-label="Add a word"
@@ -238,12 +252,13 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
           </div>
         </>
       )}
-      {full && <p className="text-[13px] leading-[1.35] text-ink-2">That’s all five. Tap one to swap it out.</p>}
+      {editing && full && <p className="text-[13px] leading-[1.35] text-ink-2">That’s all five. Tap one to swap it out.</p>}
     </section>
   );
 }
 
-function ZoneSection({ initial, status, save, onChange }: { initial: string; status?: Status; save: Save; onChange: (zone: string) => void }) {
+/** One row: the zone on the right, and the phone's own picker opens from anywhere on it. */
+function ZoneRow({ initial, status, save }: { initial: string; status?: Status; save: Save }) {
   const [zone, setZone] = useState(initial);
   // The device's zone and the list are browser-only, so they arrive after the first render.
   const [device, setDevice] = useState<string | null>(null);
@@ -258,39 +273,54 @@ function ZoneSection({ initial, status, save, onChange }: { initial: string; sta
     if (next === zone) return;
     const before = zone;
     setZone(next);
-    if (await save("timezone", next)) onChange(next);
-    else setZone(before);
+    if (!(await save("timezone", next))) setZone(before);
   }
 
   return (
-    <section className="flex flex-col border-t border-line mt-6 pt-5">
-      <Heading status={status}>
-        <label htmlFor="profile-zone">Time zone</label>
-      </Heading>
-      <select id="profile-zone" className={`${INPUT} appearance-none`} value={zone} onChange={(e) => change(e.target.value)}>
-        {zoneGroups(zones).map(([region, list]) => (
-          <optgroup key={region} label={region}>
-            {list.map((z) => (
-              <option key={z} value={z}>
-                {zoneLabel(z)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-      <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">When your day starts, for your streak, focus weeks and reminder.</p>
+    <div className="flex flex-col border-t border-line">
+      <div className="relative flex min-h-14 items-center justify-between gap-4 rounded-lg py-3 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-ink">
+        <span className="flex shrink-0 items-baseline gap-2">
+          <label htmlFor="profile-zone" className="text-[15px] font-medium leading-[1.2]">
+            Time zone
+          </label>
+          <SaveNote status={status} />
+        </span>
+        <span className="flex min-w-0 items-center gap-2 text-[13px] text-ink-2" aria-hidden="true">
+          <span className="truncate">{zoneLabel(zone)}</span>
+          <Chevron />
+        </span>
+        {/* Invisible over the whole row. 16 px, or an iPhone zooms in. */}
+        <select
+          id="profile-zone"
+          className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
+          value={zone}
+          onChange={(e) => change(e.target.value)}
+        >
+          {zoneGroups(zones).map(([region, list]) => (
+            <optgroup key={region} label={region}>
+              {list.map((z) => (
+                <option key={z} value={z}>
+                  {zoneLabel(z)}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
       {device && device !== zone && (
-        <button type="button" onClick={() => change(device)} className="self-start pt-2 text-[13px] font-medium underline underline-offset-[3px]">
+        <button type="button" onClick={() => change(device)} className="self-start pb-4 text-left text-[13px] font-medium underline underline-offset-[3px]">
           Use this device’s zone: {zoneLabel(device)}
         </button>
       )}
-    </section>
+    </div>
   );
 }
 
 type Confirm = { days: 30 | 90 } | { days: null } | null;
 
-function RecordingsSection() {
+/** One row with the space used; it opens to the switch and the ways to delete. */
+function RecordingsRow() {
+  const [open, setOpen] = useState(false);
   const [on, setOn] = useState(true);
   const [usage, setUsage] = useState<DeviceUsage | undefined>(undefined); // undefined: still reading
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -321,76 +351,85 @@ function RecordingsSection() {
   }
 
   const none = usage === null || usage?.count === 0;
+  const value =
+    usage === undefined ? "" : usage === null ? "Not on this browser" : usage.count === 0 && !on ? "Off" : formatBytes(usage.bytes);
   return (
-    <section className="flex flex-col border-t border-line pt-5" aria-labelledby="profile-recordings">
-      <Heading id="profile-recordings">Recordings on this device</Heading>
-      <div className="flex items-center justify-between gap-4 pb-3.5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[15px] font-medium leading-[1.2]">Save recordings on this device</span>
-          <span className="text-[13px] leading-[1.35] text-ink-2">
-            So you can play them back. The audio stays here; only scores and transcripts go to the server.
-          </span>
-        </div>
-        <Switch on={on} label="Save recordings on this device" onClick={toggle} />
-      </div>
-
-      <Row label="Space used" hint={usage === undefined ? " " : usage === null ? "This browser can’t save recordings." : `${usage.count} ${usage.count === 1 ? "recording" : "recordings"}`}>
-        <span className="text-sm font-medium tabular-nums">{usage ? formatBytes(usage.bytes) : ""}</span>
-      </Row>
-
-      <Row label="Delete recordings older than">
-        <div className="grid w-[130px] grid-cols-2 rounded-full bg-off/60 p-[3px]">
-          {([30, 90] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              disabled={none}
-              onClick={() => setConfirm({ days: d })}
-              className="h-9 rounded-full text-[13px] text-ink-2 disabled:opacity-40"
-            >
-              {d} d
-            </button>
-          ))}
-        </div>
-      </Row>
-
-      <Row label={<span className={none ? "" : "text-error"}>Delete all recordings</span>} hint="Asks you to confirm first">
+    <div className="flex flex-col border-t border-line">
+      <h3>
         <button
           type="button"
-          disabled={none}
-          onClick={() => setConfirm({ days: null })}
-          className="h-9 rounded-full border border-line-strong px-3.5 text-[13px] font-medium disabled:opacity-40"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left"
         >
-          Delete
+          <span className="text-[15px] font-medium leading-[1.2]">Recordings on this device</span>
+          <span className="flex shrink-0 items-center gap-2 text-[13px] text-ink-2 tabular-nums">
+            {value}
+            <Chevron down={open} />
+          </span>
         </button>
-      </Row>
+      </h3>
+      {open && (
+        <div className="flex flex-col pl-4">
+          <Row label="Save new recordings" hint={usage === null ? "This browser can’t save recordings." : "So you can play them back."}>
+            <Switch on={on} label="Save recordings on this device" onClick={toggle} />
+          </Row>
 
-      {confirm && (
-        <div role="alertdialog" aria-labelledby="profile-confirm" className="mt-1 mb-2 flex flex-col gap-3 rounded-2xl border border-line-strong bg-card p-4">
-          <p id="profile-confirm" className="text-[15px] leading-[1.35]">
-            {confirm.days == null
-              ? "Delete every recording on this device?"
-              : `Delete recordings older than ${confirm.days} days from this device?`}{" "}
-            <span className="text-ink-2">Your scores and transcripts stay. Audio can’t be brought back.</span>
-          </p>
-          <div className="flex gap-2">
+          <Row label="Delete recordings older than">
+            <div className="grid w-[130px] grid-cols-2 rounded-full bg-off/60 p-[3px]">
+              {([30, 90] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={none}
+                  onClick={() => setConfirm({ days: d })}
+                  className="h-9 rounded-full text-[13px] text-ink-2 disabled:opacity-40"
+                >
+                  {d} d
+                </button>
+              ))}
+            </div>
+          </Row>
+
+          <Row label={<span className={none ? "" : "text-error"}>Delete all recordings</span>} hint={usage ? `${usage.count} ${usage.count === 1 ? "recording" : "recordings"}` : undefined}>
             <button
               type="button"
-              onClick={() => remove(confirm.days)}
-              className="h-11 flex-1 rounded-full bg-error text-[15px] font-medium text-on-ink"
+              disabled={none}
+              onClick={() => setConfirm({ days: null })}
+              className="h-9 rounded-full border border-line-strong px-3.5 text-[13px] font-medium disabled:opacity-40"
             >
               Delete
             </button>
-            <button type="button" onClick={() => setConfirm(null)} className="h-11 flex-1 rounded-full border border-line-strong text-[15px]">
-              Cancel
-            </button>
-          </div>
+          </Row>
+
+          {confirm && (
+            <div role="alertdialog" aria-labelledby="profile-confirm" className="mt-1 mb-2 flex flex-col gap-3 rounded-2xl border border-line-strong bg-card p-4">
+              <p id="profile-confirm" className="text-[15px] leading-[1.35]">
+                {confirm.days == null
+                  ? "Delete every recording on this device?"
+                  : `Delete recordings older than ${confirm.days} days from this device?`}{" "}
+                <span className="text-ink-2">Your scores and transcripts stay. Audio can’t be brought back.</span>
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => remove(confirm.days)}
+                  className="h-11 flex-1 rounded-full bg-error text-[15px] font-medium text-on-ink"
+                >
+                  Delete
+                </button>
+                <button type="button" onClick={() => setConfirm(null)} className="h-11 flex-1 rounded-full border border-line-strong text-[15px]">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+          <p aria-live="polite" className={`text-[13px] leading-[1.35] text-ink-2 ${note ? "pb-4" : ""}`}>
+            {note}
+          </p>
         </div>
       )}
-      <p aria-live="polite" className="text-[13px] leading-[1.35] text-ink-2">
-        {note}
-      </p>
-    </section>
+    </div>
   );
 }
 
@@ -406,9 +445,9 @@ function Row({ label, hint, children }: { label: ReactNode; hint?: string; child
   );
 }
 
-function Chevron() {
+function Chevron({ down = false }: { down?: boolean }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="shrink-0 stroke-ink-2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className={`shrink-0 stroke-ink-2 ${down ? "rotate-90" : ""}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M9 6l6 6-6 6" />
     </svg>
   );

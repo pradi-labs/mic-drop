@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type PushState, pushState, refreshHere, turnOnHere } from "@/lib/push";
-import { DEFAULT_REMINDER, zoneLabel } from "./model";
-import { Heading, INPUT, type Save, type Status, Switch } from "./parts";
+import { DEFAULT_REMINDER } from "./model";
+import { INPUT, type Save, SaveNote, type Status, Switch } from "./parts";
 
 /**
  * The practice reminder: one time, every day, as a notification. `preview` (the dev preview)
@@ -11,13 +11,11 @@ import { Heading, INPUT, type Save, type Status, Switch } from "./parts";
  */
 export function ReminderSection({
   initial,
-  zone,
   status,
   save,
   preview,
 }: {
   initial: string | null;
-  zone: string;
   status?: Status;
   save: Save;
   preview?: PushState;
@@ -88,35 +86,36 @@ export function ReminderSection({
   const on = time !== null;
   const canAsk = device === "ready" || device === "ask";
   return (
-    <section className="flex flex-col border-t border-line pt-5 pb-6" aria-labelledby="profile-reminder">
-      <Heading id="profile-reminder" status={status}>
-        Practice reminder
-      </Heading>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[15px] font-medium leading-[1.2]">Remind me to practise</span>
-          <span className="text-[13px] leading-[1.35] text-ink-2">One notification a day. None if you’ve already passed an exercise.</span>
-        </div>
+    <section className="flex flex-col pb-5" aria-labelledby="profile-reminder">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <h2 id="profile-reminder" className="text-[15px] font-medium leading-[1.2]">
+            Remind me to practise
+          </h2>
+          <SaveNote status={status} />
+        </span>
         {/* It can always be turned off, whatever this device allows. */}
         <Switch on={on} label="Remind me to practise" onClick={toggle} disabled={busy || device === null || (!on && !canAsk)} />
       </div>
 
       {on && (
-        <>
-          <label htmlFor="profile-reminder-time" className="pt-4 pb-2 text-[13px] leading-[1.35] text-ink-2">
+        <div className="flex items-center justify-between gap-4 pt-2">
+          <label htmlFor="profile-reminder-time" className="text-[15px] leading-[1.2] text-ink-2">
             Every day at
           </label>
-          <input
-            id="profile-reminder-time"
-            type="time"
-            required
-            className={INPUT}
-            value={time}
-            onChange={(e) => e.target.value && pick(e.target.value)}
-            onBlur={() => void commit(time)}
-          />
-          <p className="pt-2 text-[13px] leading-[1.35] text-ink-2">In your time zone, {zoneLabel(zone)}. It can come a few minutes late.</p>
-        </>
+          <div className="w-[136px] shrink-0">
+            <input
+              id="profile-reminder-time"
+              type="time"
+              required
+              // An iPhone's own time box can be wider than its column, and centres the time.
+              className={`${INPUT} appearance-none [&::-webkit-date-and-time-value]:text-left`}
+              value={time}
+              onChange={(e) => e.target.value && pick(e.target.value)}
+              onBlur={() => void commit(time)}
+            />
+          </div>
+        </div>
       )}
 
       {on && device === "ask" && (
