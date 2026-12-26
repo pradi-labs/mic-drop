@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ExerciseBack } from "@/app/exercise/[id]/ExerciseBack";
-import { BackLink } from "@/app/record/RecordScreen";
+import { RecordBack } from "@/app/record/RecordBack";
+import { BackLink } from "@/components/BackLink";
 import { Bone, BoneCard, Skeleton } from "@/components/ui/Skeleton";
 
 // The full-screen pages while they load (#139). Back is real, so a slow page can be left.
@@ -17,11 +18,15 @@ function Frame({ back = <BackLink />, side, children }: { back?: React.ReactNode
   );
 }
 
+/** A Back whose target is in the address, which the ready-made page doesn't have: so its own Suspense. */
+function FromAddress({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<span className="size-11" />}>{children}</Suspense>;
+}
+
 /** An exercise's first screen, Emotion range's too: the title, its steps and the mic. */
 export function ExerciseSkeleton() {
   return (
-    // Its own Suspense: where Back goes is in the address, which the ready-made page doesn't have.
-    <Frame back={<Suspense fallback={<span className="size-11" />}><ExerciseBack /></Suspense>} side="w-20">
+    <Frame back={<FromAddress><ExerciseBack /></FromAddress>} side="w-20">
       <Bone className="mt-4 h-[11px] w-32" />
       <Bone className="mt-2.5 h-9 w-52" />
       <div className="mt-5 border-b border-line">
@@ -44,7 +49,7 @@ export function ExerciseSkeleton() {
 /** Record: the prompt, the level line and the mic. */
 export function RecordSkeleton() {
   return (
-    <Frame side="w-16">
+    <Frame back={<FromAddress><RecordBack /></FromAddress>} side="w-16">
       <Bone className="mt-5 h-[11px] w-24" />
       <Bone className="mt-4 h-6 w-full" />
       <Bone className="mt-2.5 h-6 w-3/5" />
