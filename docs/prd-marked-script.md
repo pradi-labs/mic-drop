@@ -1,6 +1,6 @@
 # PRD: Marked script, for Plan my prep
 
-26 Dec 2026 · Aditya · Draft for review
+26 Dec 2026 · Aditya · Reviewed by Prashasti
 
 ## Summary
 
@@ -47,7 +47,7 @@ If the person has a talk planned, its run-through and dress rehearsal open the m
 - Each symbol has its own shape, so colour is never the only difference. Screen readers get the name.
 - A short key shows before the first practice.
 
-If the two volume symbols are hard to tell apart on a phone, we make the words bigger for louder and smaller for quieter.
+**Volume is the size of the words**, not a symbol: bigger for louder, smaller for quieter. The two volume symbols in the picture were too alike.
 
 ## Scoring
 
@@ -57,14 +57,14 @@ We line up what they said with the script, using the time of each word in the tr
 |---|---|
 | Pitch up or down | 1.5 semitones above or below their average |
 | Louder or quieter | 3 dB above or below their average |
-| Faster or slower | 15% above or below their average pace |
+| Faster or slower | 15% above or below their usual pace: syllables a second, with silences taken out, against the median phrase |
 | Pause | followed by at least 0.8 seconds of silence, as in the Pause score |
 
 **Apart from the pause, these numbers are guesses.** We tune them on real takes before anyone else sees a score.
 
 - **Score out of 10:** cues hit, out of the cues we could check. Pitch, volume, pace and pauses also get their own results.
-- **Skipped or reworded lines** show as "not heard" and aren't scored.
-- **No score** if we heard less than half of the marked phrases. We say why and ask them to try again.
+- **Lines we can't find in the transcript** show as "not heard" and aren't scored. We say we couldn't hear the line, not that they skipped it.
+- **No score** if we heard less than half of the marked phrases, or could check fewer than 3 cues. We say why and ask them to try again.
 - **Very short phrases** (under 5 words) can't be measured reliably for pace, so the AI doesn't put pace cues on them.
 
 ## Rules and limits
@@ -73,6 +73,7 @@ We line up what they said with the script, using the time of each word in the tr
 - **The words never change.** The AI returns only positions and cues, and the server drops any mark that doesn't fit the script or breaks the rules above.
 - **The script is only text to mark.** Instructions written inside it are ignored.
 - **If marking fails or the daily limit is used up,** the script is still saved. They can add marks by hand or try again later.
+- **15 markings a person in any 24 hours**, so one person can't use up the shared AI limit. A part counts as one, and the longest script has five.
 - **English only** at first.
 
 ## Privacy
@@ -110,12 +111,14 @@ With two users we can't learn much from usage numbers, so we check these ourselv
 - By the third take of the same script, we hit more cues than on the first.
 - We can read the symbols while speaking, without stopping to work them out.
 
-## Decisions to review
+## Decisions
 
-| # | Question | My suggestion |
+Made in Prashasti's review.
+
+| # | Question | Decision |
 |---|---|---|
 | 1 | Do practice scores change the Dashboard or the weekly focus? | No. They stay with the script. |
-| 2 | Does practising a script count for the streak? | Yes, at 6 out of 10 or more. Today only a passed exercise counts, so this changes the rule. |
-| 3 | Are the seven symbols clear, above all the two for volume? | Try them on a phone first. |
-| 4 | Are the scoring numbers a fair start? | Yes, then tune them on our own takes. |
+| 2 | Does practising a script count for the streak? | Not in the first version. |
+| 3 | Are the seven symbols clear? | Volume became the size of the words. The slower symbol still needs a look on a phone. |
+| 4 | Are the scoring numbers a fair start? | Pitch and volume, yes. Pace is measured in syllables, without silences, against the median. Then we tune all of them on our own takes. |
 | 5 | Is English only fine for the first version? | Yes. Hindi and Hinglish come later. |
