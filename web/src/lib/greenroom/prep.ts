@@ -1,5 +1,5 @@
 // Rehearsal prep (#136): a talk that's coming up, and what to practise on the days before it.
-// Kept in this browser only, under the person's id: there's no table for it.
+// Kept in this browser under the person's id, and in the account (useTalk.ts).
 
 import { addDays } from "@/lib/home/model";
 import { HARD_STOP_SECONDS } from "@/lib/recorder/take";
