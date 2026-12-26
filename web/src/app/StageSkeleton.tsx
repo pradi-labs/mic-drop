@@ -16,6 +16,8 @@ export function StageSkeleton() {
         <Bone className="h-[11px] w-40" />
         <Bone className="mt-1.5 h-6 w-28" />
         <Bone className="mt-2.5 h-[13px] w-36" />
+        <Bone className="mt-2.5 h-[13px] w-full" />
+        <Bone className="mt-1 h-[13px] w-3/5" />
         <Bone className="my-3.5 mt-[17px] h-1 w-full" />
         <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
