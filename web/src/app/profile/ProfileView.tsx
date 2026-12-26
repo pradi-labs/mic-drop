@@ -12,6 +12,7 @@ import {
   NAME_MAX,
   SUGGESTIONS,
   timeZones,
+  wordRows,
   WORD_MAX,
   WORDS_MAX,
   zoneGroups,
@@ -96,13 +97,14 @@ export function ProfileView({
         <Heading id="profile-settings">Settings</Heading>
         <RecordingsRow />
         <ZoneRow initial={initial.timezone} status={status.timezone} save={save} />
-        <form action="/auth/signout" method="post" onSubmit={signOut} className="border-t border-line">
-          <button type="submit" className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left">
-            <span className="shrink-0 text-[15px] font-medium leading-[1.2]">Sign out</span>
-            {email && <span className="truncate text-[13px] leading-[1.35] text-ink-2">{email}</span>}
-          </button>
-        </form>
       </section>
+      <form action="/auth/signout" method="post" onSubmit={signOut} className="flex items-center justify-between gap-4 border-t border-line pt-4">
+        <span className="min-w-0 truncate text-[13px] leading-[1.35] text-ink-2">{email}</span>
+        <button type="submit" className="flex h-11 shrink-0 items-center">
+          {/* 34 px to look at, 44 to tap. */}
+          <span className="flex h-[34px] items-center rounded-full bg-error px-4 text-[13px] font-medium leading-none text-on-ink">Sign out</span>
+        </button>
+      </form>
     </div>
   );
 }
@@ -180,34 +182,27 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
         </button>
       </div>
       {editing && <p className="pb-3 text-[13px] leading-[1.35] text-ink-2">How you want people to describe you.</p>}
-      {!editing && (
-        <ul className="flex flex-wrap gap-2">
-          {words.map((w) => (
-            <li key={w} className="inline-flex h-9 items-center rounded-full border border-line-strong bg-card px-3.5 text-sm font-medium">
-              {w}
-            </li>
-          ))}
-          {words.length === 0 && <li className="text-[13px] leading-[1.35] text-ink-2">None yet.</li>}
-        </ul>
-      )}
-      {editing && words.length > 0 && (
-        <ul className="flex flex-wrap gap-2 pb-3">
-          {words.map((w) => (
-            <li key={w}>
-              <button
-                type="button"
-                onClick={() => change(words.filter((x) => x !== w))}
-                aria-label={`Remove ${w}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-card pr-2.5 pl-3.5 text-sm font-medium"
-              >
-                {w}
-                <span aria-hidden="true" className="text-ink-2">
-                  ×
+      {words.length === 0 && !editing && <p className="text-[13px] leading-[1.35] text-ink-2">None yet.</p>}
+      {words.length > 0 && (
+        <div className={editing ? "pb-3" : ""}>
+          <WordTiles
+            words={words}
+            tile={(w, size) =>
+              editing ? (
+                <button type="button" onClick={() => change(words.filter((x) => x !== w))} aria-label={`Remove ${w}`} className={`${TILE} ${size} gap-1.5 border-line-strong bg-card font-medium`}>
+                  <span className="min-w-0 break-words hyphens-auto">{w}</span>
+                  <span aria-hidden="true" className="text-ink-2">
+                    ×
+                  </span>
+                </button>
+              ) : (
+                <span className={`${TILE} ${size} border-line bg-card font-medium`}>
+                  <span className="min-w-0 break-words hyphens-auto">{w}</span>
                 </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+              )
+            }
+          />
+        </div>
       )}
       {editing && !full && (
         <>
@@ -238,22 +233,45 @@ function WordsSection({ initial, status, save }: { initial: string[]; status?: S
             }}
             onBlur={() => draft && addDraft()}
           />
-          <div className="flex flex-wrap gap-2 pt-3">
-            {SUGGESTIONS.filter((s) => !words.includes(s)).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => change(addWord(words, s))}
-                className="inline-flex h-9 items-center rounded-full border border-dashed border-line-strong px-3.5 text-sm text-ink-2"
-              >
-                + {s}
-              </button>
-            ))}
+          <div className="pt-3">
+            <WordTiles
+              words={SUGGESTIONS.filter((s) => !words.includes(s))}
+              tile={(s, size) => (
+                <button type="button" onClick={() => change(addWord(words, s))} className={`${TILE} ${size} border-dashed border-line-strong text-ink-2`}>
+                  + {s}
+                </button>
+              )}
+            />
           </div>
         </>
       )}
       {editing && full && <p className="text-[13px] leading-[1.35] text-ink-2">That’s all five. Tap one to swap it out.</p>}
     </section>
+  );
+}
+
+const TILE = "flex min-h-11 w-full items-center justify-center rounded-xl border px-2 py-2 text-center leading-[1.2]";
+
+/** Words as tiles that fill each row (wordRows), smaller when a row has a lot to hold. */
+function WordTiles({ words, tile }: { words: string[]; tile: (word: string, size: string) => ReactNode }) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {wordRows(words).map((row) => {
+        const letters = row.join("").length;
+        const size = letters > 26 ? "text-xs" : letters > 20 ? "text-[13px]" : "text-[15px]";
+        return (
+          <li key={row.join()}>
+            <ul className="flex gap-2">
+              {row.map((w) => (
+                <li key={w} className="flex min-w-0 flex-auto">
+                  {tile(w, size)}
+                </li>
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
