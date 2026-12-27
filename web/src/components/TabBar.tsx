@@ -18,7 +18,8 @@ const TABS = [
 /**
  * Sits at the end of the root layout's column and sticks to the bottom of the screen. A tab
  * screen's <main> takes `flex-1` (not `min-h-dvh`), so a short screen fills down to the bar and a
- * long one scrolls behind it. Design: the nav in design/screens/Stage-Today.html.
+ * long one scrolls behind it. `mt-auto` keeps it at the bottom when nothing above it takes up
+ * space, such as app/loading.tsx, which floats over the page (#157). Design: the nav in design/screens/Stage-Today.html.
  */
 export function TabBar() {
   const path = usePathname();
@@ -70,7 +71,7 @@ export function TabBarView({ current: path }: { current: string }) {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 z-10 flex min-h-[84px] border-t border-line bg-card px-2 pb-[max(20px,env(safe-area-inset-bottom))]"
+      className="sticky bottom-0 z-10 mt-auto flex min-h-[84px] border-t border-line bg-card px-2 pb-[max(20px,env(safe-area-inset-bottom))]"
     >
       {TABS.map((t) => {
         const current = t.href === path;

@@ -91,40 +91,47 @@ body {
   }
 }
 
-/* The streak moment after today's first pass (#79, DESIGN.md): the hands clap twice in
-   560 ms (#141), with the sparks on each clap, and the streak rises in. CSS, not script, so it
+/* The streak moment after today's first pass (#79, DESIGN.md): the clapperboard snaps shut
+   (#156), with sparks as it hits, and the streak rises in. CSS, not script, so it
    runs even while the page is busy. Under reduced motion both are simply there. */
-@keyframes clap-hands {
-  0%, 50%, 100% { transform: none; }
-  25%, 75% { transform: rotate(-7deg) scale(0.88); }
+@keyframes clapper-stick {
+  0%, 15% { transform: rotate(-14deg); }
+  40% { transform: rotate(17deg); }
+  52% { transform: rotate(11deg); }
+  64%, 78% { transform: rotate(17deg); }
+  100% { transform: none; }
 }
-@keyframes clap-sparks {
-  0%, 25%, 60%, 75% { opacity: 0; transform: scale(0.8); }
-  40%, 100% { opacity: 1; transform: none; }
+@keyframes clapper-sparks {
+  0%, 36% { opacity: 0; transform: scale(0.7); }
+  46%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: scale(1.1); }
 }
 @keyframes streak-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.clap-hands,
-.clap-sparks {
+.clapper-stick,
+.clapper-sparks {
   transform-box: view-box;
-  transform-origin: 50% 60%;
 }
-.clap-hands {
-  animation: clap-hands 560ms ease-in-out both;
+.clapper-stick {
+  transform-origin: 5px 13px;
+  animation: clapper-stick 560ms ease-in both;
 }
-.clap-sparks {
-  animation: clap-sparks 560ms ease-out both;
+.clapper-sparks {
+  transform-origin: 26px 12px;
+  animation: clapper-sparks 560ms ease-out both;
 }
 .streak-in {
   animation: streak-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 420ms both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .clap-hands,
-  .clap-sparks,
+  .clapper-stick,
   .streak-in {
     animation: none;
+  }
+  .clapper-sparks {
+    display: none;
   }
 }
 

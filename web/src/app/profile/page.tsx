@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { StreakCard } from "@/components/StreakCard";
-import { DEFAULT_TZ } from "@/lib/home/model";
+import { addDays, DEFAULT_TZ, localDate } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
 import { cleanWords, currentZone, reminderTime } from "./model";
@@ -31,7 +31,7 @@ async function WithProfile() {
   const userId = claims?.claims?.sub;
   if (!userId) return null;
   const email = (claims?.claims?.email as string | undefined) ?? "";
-  const [{ data: profile }, { data: streak }] = await Promise.all([
+  const [{ data: profile }, { data: streak }, { data: passes }] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name, five_words, timezone, reminder_time")
@@ -42,10 +42,17 @@ async function WithProfile() {
       .select("current_streak, longest_streak")
       .eq("user_id", userId)
       .maybeSingle(),
+    // This week's days with a pass, for the streak's week. 8 days back covers it in any time zone.
+    supabase
+      .from("exercise_sessions")
+      .select("local_date")
+      .eq("user_id", userId)
+      .eq("passed", true)
+      .gte("local_date", addDays(new Date().toISOString().slice(0, 10), -8)),
   ]);
   return (
     <>
-      <StreakCard current={streak?.current_streak ?? 0} longest={streak?.longest_streak ?? 0} />
+      <StreakCard current={streak?.current_streak ?? 0} longest={streak?.longest_streak ?? 0} today={localDate(profile?.timezone)} practised={(passes ?? []).map((p) => String(p.local_date).slice(0, 10))} />
       <ProfileView
         userId={userId}
         email={email}
