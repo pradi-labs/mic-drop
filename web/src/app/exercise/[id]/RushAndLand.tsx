@@ -185,7 +185,7 @@ export function RushAndLand({ exercise, day, today, daysDone }: { exercise: Exer
         <Button variant="text" className="-ml-2.5 self-start" onClick={() => setSkip((n) => n + 1)}>
           {own ? "Another topic" : "Another story"}
         </Button>
-        <p className="pt-2 text-sm font-medium leading-[1.35]">{own ? "Goal: 2 of your 3 big moments 20% slower than the rest" : exercise.goal.replace(/\.$/, "")}</p>
+        <p className="pt-2 text-sm font-medium leading-[1.35]">{own ? "Goal: 2 of your 5 big moments 20% slower than the rest" : exercise.goal.replace(/\.$/, "")}</p>
         {!unlocked && (
           <p className="text-[13px] leading-[1.4] text-ink-2">
             Day {daysDone + 1} of {DAYS_WITH_WORDS} with the words. After that, you tell your own story.

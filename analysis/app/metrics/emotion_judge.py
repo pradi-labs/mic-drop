@@ -156,7 +156,10 @@ def chat(
     except httpx.HTTPError as e:
         raise JudgeError(f"{model}: {type(e).__name__}") from e
     if r.status_code == 429:
-        raise JudgeError(f"{model}: rate limited", limited=True)
+        # Groq says which limit it was: "... on tokens per minute (TPM): ..." or "per day (TPD)".
+        today = "per day" in r.text.lower()
+        kind = "for today" if today else "for a moment"
+        raise JudgeError(f"{model}: rate limited {kind}", limited=True, for_today=today)
     if r.is_error:
         raise JudgeError(f"{model}: HTTP {r.status_code} {r.text[:200]}")
     try:

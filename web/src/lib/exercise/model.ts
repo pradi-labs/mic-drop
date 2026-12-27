@@ -84,7 +84,7 @@ export function figureOf(result: Record<string, unknown> | null | undefined): Fi
       number: `${n("slower_pct")}%`,
       unit: "slower at your big moments",
       goal: n("rest_wpm") != null
-        ? `Goal ${n("min_slower_pct")}% at ${n("min_landed")} of 3. The rest of your story: ${n("rest_wpm")} words a minute`
+        ? `Goal ${n("min_slower_pct")}% at ${n("min_landed")} of ${n("moments")}. The rest of your story: ${n("rest_wpm")} words a minute`
         : `Goal ${n("min_slower_pct")}%. Fast cards ${n("fast_wpm")} words a minute, goal ${n("fast_goal_wpm")}`,
       tip: typeof result.tip === "string" ? result.tip : undefined,
     };

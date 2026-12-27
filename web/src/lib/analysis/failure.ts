@@ -38,6 +38,14 @@ const STORY_LIMIT: Failure = {
   rerecord: true,
 };
 
+// The same AI, but only its limit per minute.
+const STORY_BUSY: Failure = {
+  title: "Too many stories at once.",
+  body: `Tap Retry in a minute and we’ll check yours. ${SAFE}`,
+  retry: true,
+  rerecord: false,
+};
+
 const OFFLINE: Failure = {
   title: "You’re offline.",
   body: `Connect and tap Retry. ${SAFE}`,
@@ -111,6 +119,7 @@ export function fromSubmit(step: string, status: number | undefined, message: st
   if (status === 422) return notInApp(m) ? NOT_IN_APP : m.includes("wrong place") ? NOT_FOUND : UNREADABLE;
   if (m.includes("transcription limit")) return LIMIT;
   if (m.includes("more stories today")) return STORY_LIMIT;
+  if (m.includes("too many stories")) return STORY_BUSY;
   if (status === 504 || m.includes("too long")) return SLOW;
   return OURS;
 }

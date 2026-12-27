@@ -87,7 +87,7 @@ After today's first passing exercise (any exercise; the streak counts a day once
 
 `prefers-reduced-motion`: the icon and the streak are simply there, with the same 2200 ms hold.
 
-**The clapperboard (#156)** is the streak's icon everywhere: `components/ClapperIcon.tsx`, a film slate, yellow with ink stripes, It moves only here.
+**The clapperboard (#156)** is the streak's icon everywhere: `components/ClapperIcon.tsx`, a film slate, yellow with ink stripes. It moves only here.
 
 Performance recording: 3 to 5 min, a red dot in the timer, the level along the stage's edge, timer hint turns to "In range at 3:00". Finish → the applause moment while it's scored → the Dashboard. Under 30 seconds: "Short set!" and Take it again.
 

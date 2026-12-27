@@ -55,15 +55,18 @@ function own(pass: boolean) {
     { text: "So it was my first week at the new job, and I had one thing to do, bring the projector for the big client meeting." },
     { text: "I packed it the night before, I set two alarms, I even ironed my shirt, which I never do." },
     { text: "And then I opened the bag, and it was full of my sister’s gym clothes.", moment: m(pass ? 34 : 24, "You find out it has all gone wrong.") },
-    { text: "The meeting was in twelve minutes, the client was already in the lift, and my manager was smiling at me like everything was fine." },
+    { text: "It was ten to nine." },
+    { text: "The client was already in the lift, and my manager was smiling at me like everything was fine.", moment: m(pass ? 22 : 9, "Everyone trusts you, and only you know.") },
     { text: "So I ran downstairs, I asked the guard, I asked the canteen, I asked a man who was fixing the printer." },
     { text: "Nobody had one, so I walked back in with nothing in my hands.", moment: m(pass ? 27 : 6, "You have run out of options and go in anyway.") },
     { text: "I drew the whole plan on the whiteboard, really badly, with a green marker that was dying, and they started asking questions, and laughing, and drawing on it too." },
-    { text: "They signed that afternoon, and they asked if they could keep the board." },
+    { text: "They signed that afternoon." },
+    { text: "They asked if they could keep the board.", moment: m(pass ? 14 : 3, "The surprise: your worst drawing won them over.") },
     { text: "I learned that people don’t remember your slides, they remember you.", moment: m(pass ? 11 : -4, "This is what the whole story was for.") },
   ];
+  const moments = story.filter((l) => l.moment).length;
   const landed = story.filter((l) => l.moment?.landed).length;
-  const result = { slower_pct: pass ? 27 : 6, min_slower_pct: 20, landed, min_landed: 2, rest_wpm: 146, story, tip: `You slowed down for ${landed} of your 3 big moments.` };
+  const result = { slower_pct: pass ? 27 : 6, min_slower_pct: 20, landed, min_landed: 2, moments, rest_wpm: 146, story, tip: `You slowed down for ${landed} of your ${moments} big moments.` };
   return outcomeFrom({ exercise: { passed: pass, result } });
 }
 
