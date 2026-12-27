@@ -34,7 +34,8 @@ export async function uploadTake(
     exerciseId?: string;
     // Emotion range takes (#70): the session and "neutral" or the emotion's id.
     emotion?: { sessionId: string; emotion: string };
-    // Rush and Land (#134): when each card was tapped, in seconds, and how many words it has.
+    // Rush and Land (#134): when each card was tapped, in seconds, and how many words it has, or
+    // that the story was your own (#143).
     marks?: Marks;
     device: Device | null;
     savedOnDevice: boolean;

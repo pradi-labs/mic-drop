@@ -1,6 +1,8 @@
-// Round 2 of Rush and Land (#134): made-up stories to tell in your own style, one per card in
+// Rush and Land with the words (#134): made-up stories to tell in your own style, one per card in
 // CARDS' order (rush.ts). Fast cards run 65 to 85 words and slow ones 25 to 42, so a story takes
 // 3 to 4 minutes with the right contrast. Seven, one for each day of a focus week.
+
+import { TOPICS } from "./rush";
 
 export type Story = { title: string; parts: string[] };
 
@@ -100,6 +102,15 @@ export const STORIES: Story[] = [
 
 /** The day's story, and `skip` further along the list for "Another story". */
 export function storyFor(day: string, skip = 0): Story {
+  return ofDay(STORIES, day, skip);
+}
+
+/** The day's topic for a story of your own. */
+export function topicFor(day: string, skip = 0): string {
+  return ofDay(TOPICS, day, skip);
+}
+
+function ofDay<T>(items: T[], day: string, skip: number): T {
   const n = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
-  return STORIES[(n + skip) % STORIES.length];
+  return items[(n + skip) % items.length];
 }

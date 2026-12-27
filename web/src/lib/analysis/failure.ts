@@ -30,6 +30,14 @@ const LIMIT: Failure = {
   rerecord: false,
 };
 
+// Rush and Land, your own story (#143): the AI that finds the big moments is out for the day.
+const STORY_LIMIT: Failure = {
+  title: "No more story checks today.",
+  body: `The free limit is used up. Use a written story today, or tap Retry later. ${SAFE}`,
+  retry: true,
+  rerecord: true,
+};
+
 const OFFLINE: Failure = {
   title: "You’re offline.",
   body: `Connect and tap Retry. ${SAFE}`,
@@ -102,6 +110,7 @@ export function fromSubmit(step: string, status: number | undefined, message: st
   if (status === 410) return GONE;
   if (status === 422) return notInApp(m) ? NOT_IN_APP : m.includes("wrong place") ? NOT_FOUND : UNREADABLE;
   if (m.includes("transcription limit")) return LIMIT;
+  if (m.includes("more stories today")) return STORY_LIMIT;
   if (status === 504 || m.includes("too long")) return SLOW;
   return OURS;
 }
@@ -120,7 +129,7 @@ export function fromRowError(error: string | null | undefined): Failure {
   // Before the "transcript:" prefix: "transcript: Transcription took too long" is SLOW, as it
   // read while waiting.
   if (e.includes("too long") || e.includes("timed out") || e.includes("timeout")) return SLOW;
-  if (e.startsWith("transcript:") || e.startsWith("analysis:") || e.includes("save") || e.includes("download")) return OURS;
+  if (e.startsWith("transcript:") || e.startsWith("analysis:") || e.startsWith("story:") || e.includes("save") || e.includes("download")) return OURS;
   if (notInApp(e)) return NOT_IN_APP;
   if (e.includes("bad audio path")) return NOT_FOUND;
   if (e) return UNREADABLE; // anything else comes from reading the audio

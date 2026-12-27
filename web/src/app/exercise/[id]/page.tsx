@@ -10,7 +10,7 @@ import { twisterFor } from "@/lib/stage/twisters";
 import { twisterStreak } from "@/lib/greenroom/lineup";
 import { localDate } from "@/lib/home/model";
 import { RushAndLand } from "./RushAndLand";
-import { cardsOf, tapsNote } from "@/lib/exercise/rush";
+import { cardsOf, storyOf, tapsNote } from "@/lib/exercise/rush";
 import { GameExercise } from "./GameExercise";
 import { Failed } from "@/app/record/submit";
 import { NOT_IN_APP } from "@/lib/analysis/failure";
@@ -66,7 +66,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     const pass = takes.find((t) => t.passed) ?? takes[0];
     const result = pass?.result as Record<string, unknown> | null | undefined;
     const summary = result?.summary;
-    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} note={tapsNote(result)} />;
+    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} story={storyOf(result)} note={tapsNote(result)} />;
   }
 
   // An old link to a library exercise (#58): the analysis would refuse the take, so say so before
@@ -86,8 +86,19 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  // A story read, then one told on eight cards (#134).
-  if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day={day} today={today} />;
+  // A story on eight cards (#134): with the words first, your own after a few days of practice.
+  // Unchecked takes (nobody heard, too short) don't count as practice.
+  if (exercise.check_type === "rush_and_land") {
+    const { data: before } = await supabase
+      .from("exercise_sessions")
+      .select("local_date")
+      .eq("user_id", userId)
+      .eq("exercise_id", exercise.id)
+      .not("passed", "is", null)
+      .lt("local_date", day);
+    const daysDone = new Set((before ?? []).map((t) => t.local_date)).size;
+    return <RushAndLand exercise={exercise} day={day} today={today} daysDone={daysDone} />;
+  }
 
   // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
   // The tongue twister (#123) is the day's, the same one Stage shows.

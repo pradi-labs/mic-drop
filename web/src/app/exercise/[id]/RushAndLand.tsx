@@ -6,8 +6,8 @@ import { PaceBars } from "@/components/PaceBars";
 import { Button } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import type { ExerciseRow } from "@/lib/exercise/model";
-import { CARDS, MAX_STORY_S, MIN_CARD_S, type Speed, STORY, marksFor, readingPaces, slowerBy } from "@/lib/exercise/rush";
-import { type Story, storyFor } from "@/lib/exercise/stories";
+import { CARDS, DAYS_WITH_WORDS, MAX_STORY_S, MIN_CARD_S, MIN_OWN_S, type Speed, STORY, marksFor, readingPaces, slowerBy } from "@/lib/exercise/rush";
+import { type Story, storyFor, topicFor } from "@/lib/exercise/stories";
 import { formatShort } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
@@ -18,14 +18,26 @@ type Step = "intro" | "read" | "felt" | "tell";
 const EYEBROW = "text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2";
 const TITLE = "font-display text-[30px] font-medium leading-[1.15] tracking-[-0.01em]";
 
+// The example is only for the first time, so these replace the exercise's own steps there.
+const FIRST_STEPS = [
+  "Read a short example aloud. The look of each line tells you the speed.",
+  "Then record a longer story on eight cards. The words are there for you.",
+  "Go fast through the details and the energy. Slow down for the big moments.",
+];
+
 /**
- * Rush and Land (#134). Round 1: read a story, a part at a time; the taps time it, nothing is
- * recorded. Round 2: a longer story in plain text on eight cards, told in your own style while
- * recording. When each card was tapped goes with the take, so the analysis knows which words
- * belong to which card.
+ * Rush and Land (#134, #143). For the first few days of practice: a written story on eight cards
+ * while recording, fast or slow. When each card was tapped goes with the take, so the analysis
+ * knows which words belong to which card. After that, a story of your own with only a topic: the
+ * analysis finds its big moments and checks that you slowed down for them. The first time ever
+ * starts with an example to read: the taps time it, nothing is recorded.
+ *
+ * `daysDone`: days before today with a checked take of this exercise.
  */
-export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; day: string; today: Today }) {
-  const [step, setStep] = useState<Step>("intro");
+export function RushAndLand({ exercise, day, today, daysDone }: { exercise: ExerciseRow; day: string; today: Today; daysDone: number }) {
+  const [step, setStep] = useState<Step>(daysDone > 0 || today.triesUsed > 0 ? "tell" : "intro");
+  const unlocked = daysDone >= DAYS_WITH_WORDS;
+  const [own, setOwn] = useState(unlocked);
   const [seconds, setSeconds] = useState<number[]>([]);
   const [used, setUsed] = useState(today.triesUsed);
   const [skip, setSkip] = useState(0);
@@ -36,13 +48,28 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
   useScreenOn(recording);
 
   if (step === "tell" && rec.status === "blocked") return <MicBlocked />;
+  // Too short to check: say so before it's sent, so it doesn't use a try.
+  if (own && rec.status === "stopped" && rec.take && rec.take.durationS < MIN_OWN_S)
+    return (
+      <Screen exercise={exercise}>
+        <section className="flex flex-col gap-2.5 pt-5" role="status">
+          <p className={EYEBROW}>{exercise.title} · Your own story</p>
+          <h1 className={TITLE}>That was only {formatShort(rec.take.durationS)}.</h1>
+          <p className="text-[15px] leading-normal text-ink-2">
+            Keep going for 2 to 3 minutes, so there are enough big moments to check. This one didn’t use a try.
+          </p>
+        </section>
+        <div className="flex-1" />
+        <Button onClick={rec.reset}>Start again</Button>
+      </Screen>
+    );
   if (rec.status === "stopped" && rec.take)
     return (
       <Check
         key={rec.take.id}
         exercise={exercise}
         take={rec.take}
-        marks={marksFor(marks, story.parts)}
+        marks={own ? { own: true } : marksFor(marks, story.parts)}
         track={null}
         tryNumber={used + 1}
         today={today}
@@ -57,15 +84,13 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
   if (step === "intro")
     return (
       <Screen exercise={exercise}>
-        <Intro exercise={exercise} prompt={null} />
+        <Intro exercise={{ ...exercise, steps: FIRST_STEPS }} prompt={null} />
         <div className="flex-1" />
         <div className="flex flex-col gap-2.5 pt-6">
-          <Button onClick={() => setStep("read")}>Start with the story</Button>
-          {used > 0 && (
-            <Button variant="ghost" onClick={() => setStep("tell")}>
-              Skip to round 2
-            </Button>
-          )}
+          <Button onClick={() => setStep("read")}>Start with the example</Button>
+          <Button variant="ghost" onClick={() => setStep("tell")}>
+            Skip the example
+          </Button>
         </div>
       </Screen>
     );
@@ -87,7 +112,7 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
     return (
       <Screen exercise={exercise}>
         <section className="flex flex-col gap-2.5 pt-5">
-          <p className={EYEBROW}>Round 1 · Read it</p>
+          <p className={EYEBROW}>The example</p>
           <h1 className={TITLE}>
             {slower == null ? "That was quick." : slower >= 20 ? `Your slow parts were ${slower}% slower.` : "Make the difference bigger."}
           </h1>
@@ -95,7 +120,7 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
             {slower == null
               ? "Read each part aloud before you tap, and you’ll see your pace here."
               : slower >= 20
-                ? "That’s the feeling. Now do it in your own style."
+                ? "That’s the feeling. Now do it with a longer story."
                 : "Rush the details harder, and leave more room around the big moments."}
           </p>
         </section>
@@ -106,7 +131,7 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
         )}
         <div className="flex-1" />
         <div className="flex flex-col gap-2.5 pt-6">
-          <Button onClick={() => setStep("tell")}>Next, in your own style</Button>
+          <Button onClick={() => setStep("tell")}>Next, your story</Button>
           <Button variant="ghost" onClick={() => setStep("read")}>
             Read it again
           </Button>
@@ -115,6 +140,18 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
     );
   }
 
+  if (recording && own)
+    return (
+      <OwnStory
+        exercise={exercise}
+        topic={topicFor(day, skip)}
+        elapsed={rec.elapsed}
+        levels={rec.levels}
+        live={rec.status === "recording"}
+        tryNumber={Math.min(used + 1, TRIES_PER_DAY)}
+        onStop={() => rec.elapsed >= MIN_CARD_S && rec.stop()}
+      />
+    );
   if (recording)
     return (
       <TellStory
@@ -136,14 +173,24 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
   return (
     <Screen exercise={exercise}>
       <section className="flex flex-col gap-2.5 pt-5">
-        <p className={EYEBROW}>Round 2 · Your own style</p>
-        <h1 className={TITLE}>{story.title}</h1>
+        <p className={EYEBROW}>
+          {exercise.title} · {own ? "Your own story" : "With the words"}
+        </p>
+        <h1 className={TITLE}>{own ? topicFor(day, skip) : story.title}</h1>
         <p className="text-[15px] leading-normal text-ink-2">
-          The story’s written for you, on eight cards. It takes 3 to 4 minutes. Each card says fast or slow, and how you do it is up to you. Change any words you like.
+          {own
+            ? "Tell a true story, or make one up, for 2 to 3 minutes. There are no words this time. Rush the details, and slow down for the big moments. We’ll show you where you did."
+            : "The story’s written for you, on eight cards. It takes 3 to 4 minutes. Each card says fast or slow, and how you do it is up to you. Change any words you like."}
         </p>
         <Button variant="text" className="-ml-2.5 self-start" onClick={() => setSkip((n) => n + 1)}>
-          Another story
+          {own ? "Another topic" : "Another story"}
         </Button>
+        <p className="pt-2 text-sm font-medium leading-[1.35]">{own ? "Goal: 2 of your 3 big moments 20% slower than the rest" : exercise.goal.replace(/\.$/, "")}</p>
+        {!unlocked && (
+          <p className="text-[13px] leading-[1.4] text-ink-2">
+            Day {daysDone + 1} of {DAYS_WITH_WORDS} with the words. After that, you tell your own story.
+          </p>
+        )}
       </section>
       <div className="flex-1" />
       <div className="flex flex-col items-center gap-3 pt-6">
@@ -161,6 +208,11 @@ export function RushAndLand({ exercise, day, today }: { exercise: ExerciseRow; d
               ? rec.error
               : "Tap to start"}
         </p>
+        {unlocked && (
+          <Button variant="text" onClick={() => setOwn((o) => !o)}>
+            {own ? "Use a written story today" : "Tell my own story"}
+          </Button>
+        )}
       </div>
     </Screen>
   );
@@ -184,7 +236,7 @@ function Dots({ at }: { at: number }) {
   );
 }
 
-/** Round 1: the text looks like its speed. Fast is tight and slanted, slow is big with a line per sentence. */
+/** The example: the text looks like its speed. Fast is tight and slanted, slow is big with a line per sentence. */
 function ReadStory({ exercise, onDone }: { exercise: ExerciseRow; onDone: (seconds: number[]) => void }) {
   const [at, setAt] = useState(0);
   const seconds = useRef<number[]>([]);
@@ -204,7 +256,7 @@ function ReadStory({ exercise, onDone }: { exercise: ExerciseRow; onDone: (secon
   return (
     <Screen exercise={exercise}>
       <section className="flex flex-1 flex-col gap-5 pt-5">
-        <p className={EYEBROW}>Round 1 · Read it aloud</p>
+        <p className={EYEBROW}>The example · Read it aloud</p>
         <Dots at={at} />
         <SpeedTag speed={part.speed} feel={part.feel} />
         {part.speed === "fast" ? (
@@ -227,7 +279,7 @@ function ReadStory({ exercise, onDone }: { exercise: ExerciseRow; onDone: (secon
   );
 }
 
-/** Round 2, live: this card's part of the story in plain text, its speed, and what comes next. */
+/** Live, with the words: this card's part of the story in plain text, its speed, and what comes next. */
 function TellStory({
   exercise,
   story,
@@ -279,6 +331,48 @@ function TellStory({
         </Button>
         <p className="text-center text-[13px] leading-[1.3] text-ink-2">
           {!live ? "Allow the microphone to start." : next ? `Next, ${next.speed}: ${next.name.toLowerCase()}` : "Last card. Land it."}
+        </p>
+      </div>
+    </Screen>
+  );
+}
+
+/** Live, your own story: the topic and one reminder. Nothing to read, nothing to tap but stop. */
+function OwnStory({
+  exercise,
+  topic,
+  elapsed,
+  levels,
+  live,
+  tryNumber,
+  onStop,
+}: {
+  exercise: ExerciseRow;
+  topic: string;
+  elapsed: number;
+  levels: number[];
+  live: boolean;
+  tryNumber: number;
+  onStop: () => void;
+}) {
+  return (
+    <Screen exercise={exercise}>
+      <section className="flex flex-1 flex-col gap-2.5 pt-5">
+        <p className={EYEBROW}>
+          {exercise.title} · {tryNumber} of {TRIES_PER_DAY}
+        </p>
+        <h1 className={TITLE}>{topic}</h1>
+        <p className="text-[15px] leading-normal text-ink-2">Rush the details. Slow down for the big moments.</p>
+        <div className="flex-1" />
+        <div className={`tabular flex justify-end pb-2 text-xs leading-none ${elapsed > MAX_STORY_S - 30 ? "text-warn" : "text-ink-2"}`} role="timer">
+          {formatShort(elapsed)} · aim 2 to 3 min
+        </div>
+        <LevelMeter levels={levels} live={live} />
+      </section>
+      <div className="flex flex-col items-center gap-3 pt-6">
+        <RecordButton state={live ? "recording" : "disabled"} onClick={onStop} />
+        <p className="text-center text-[13px] leading-[1.3] text-ink-2" aria-live="polite">
+          {live ? "Tap when your story ends" : "Allow the microphone to start."}
         </p>
       </div>
     </Screen>
