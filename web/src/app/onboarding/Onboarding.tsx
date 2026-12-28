@@ -2,46 +2,74 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { addWord, addWords, SUGGESTIONS, WORD_MAX, WORDS_MAX } from "@/app/profile/model";
+import { addWord, addWords, cleanName, NAME_MAX, SUGGESTIONS, WORD_MAX, WORDS_MAX } from "@/app/profile/model";
+import { FoundationsNext, FoundationsPart, PARTS } from "@/components/Foundations";
 import { MicIcon } from "@/components/MicIcon";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { LevelMeter } from "@/components/ui/LevelMeter";
 import { OnboardingProgress } from "@/components/OnboardingProgress";
+import { useFromTop } from "@/components/useFromTop";
 import { createClient } from "@/lib/supabase/client";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import { dataChanged } from "@/lib/tabCache";
 
-export type Step = "words" | "mic" | "home";
+export type Step = "name" | "how" | "words" | "mic" | "home";
 
-// The steps after sign-in. The baseline (step 5) is the Record screen, so the last step here
+// The steps after sign-in. The baseline (step 7) is the Record screen, so the last step here
 // goes to /record. `preview` (dev only) shows a step without the mic or a write.
 export function Onboarding({
   userId,
-  name,
+  name: initialName,
   words: initialWords,
   start,
   preview,
 }: {
   userId: string;
-  name: string;
+  name: string; // "" until they've given one
   words: string[];
   start: Step;
   preview?: { micCheck?: "ready" | "good" | "quiet" | "blocked" };
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(start);
+  const [name, setName] = useState(initialName);
   const showHome = useSyncExternalStore(noSubscribe, needsHomeScreen, () => false);
   const toBaseline = () => router.push("/record");
 
+  if (step === "name")
+    return (
+      <Name
+        userId={userId}
+        initial={name}
+        preview={!!preview}
+        onDone={(saved) => {
+          setName(saved);
+          // Words already chosen: they've been past the explanation too.
+          setStep(initialWords.length > 0 ? "mic" : "how");
+        }}
+      />
+    );
+  if (step === "how") return <How onDone={() => setStep("words")} />;
   if (step === "words")
     return <Words userId={userId} initial={initialWords} preview={!!preview} onDone={() => setStep("mic")} />;
   if (step === "mic")
-    return <MicCheck name={name} preview={preview?.micCheck} onDone={() => (showHome || preview ? setStep("home") : toBaseline())} />;
+    return <MicCheck name={firstName(name)} preview={preview?.micCheck} onDone={() => (showHome || preview ? setStep("home") : toBaseline())} />;
   return <HomeScreen onDone={toBaseline} />;
 }
 
 const noSubscribe = () => () => {};
+
+/** What the app calls you: the first word of your name, as on the Performance's title card. */
+function firstName(name: string): string {
+  return cleanName(name)?.split(" ")[0] ?? "";
+}
+
+/** Saves to your profile. False when nothing was written. */
+async function saveProfile(userId: string, values: { display_name: string } | { five_words: string[] }): Promise<boolean> {
+  const { data, error } = await createClient().from("profiles").update(values).eq("id", userId).select("id");
+  return !error && (data?.length ?? 0) > 0;
+}
 
 /** iPhone or iPad Safari, not opened from the home screen yet. */
 function needsHomeScreen(): boolean {
@@ -50,10 +78,11 @@ function needsHomeScreen(): boolean {
   return ios && !standalone;
 }
 
-function Screen({ step, children, footer }: { step: number; children: React.ReactNode; footer: React.ReactNode }) {
+function Screen({ step, part, children, footer }: { step: number; part?: number; children: React.ReactNode; footer: React.ReactNode }) {
+  useFromTop(`${step}.${part}`);
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
-      <OnboardingProgress step={step} />
+      <OnboardingProgress step={step} part={part} parts={PARTS} />
       <div className="flex flex-col pt-7">{children}</div>
       <div className="min-h-6 flex-1" />
       {footer}
@@ -61,7 +90,85 @@ function Screen({ step, children, footer }: { step: number; children: React.Reac
   );
 }
 
-// ---------- 2. Your 5 words ----------
+// ---------- 2. Your name ----------
+
+function Name({ userId, initial, preview, onDone }: { userId: string; initial: string; preview: boolean; onDone: (name: string) => void }) {
+  const [value, setValue] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const name = cleanName(value);
+
+  async function next(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name || saving) return;
+    setSaving(true);
+    setFailed(false);
+    const ok = preview || (await saveProfile(userId, { display_name: name }));
+    setSaving(false);
+    if (!ok) return setFailed(true);
+    dataChanged();
+    onDone(name);
+  }
+
+  return (
+    <Screen
+      step={2}
+      footer={
+        <div className="flex flex-col gap-3">
+          {failed && <Banner tone="error">Couldn’t save your name. Check your connection and try again.</Banner>}
+          <Button type="submit" form="onboarding-name" disabled={!name || saving}>
+            {saving ? "Saving…" : "Continue"}
+          </Button>
+        </div>
+      }
+    >
+      <h1 className="font-display text-[30px] font-medium leading-[1.15] tracking-[-0.01em] text-balance">What should we call you?</h1>
+      <form id="onboarding-name" onSubmit={next} className="flex flex-col gap-2.5 pt-6">
+        <label htmlFor="name" className="text-[13px] font-medium leading-none">
+          Your first name
+        </label>
+        <input
+          id="name"
+          type="text"
+          value={value}
+          maxLength={NAME_MAX}
+          autoComplete="given-name"
+          autoCapitalize="words"
+          enterKeyHint="next"
+          onChange={(e) => setValue(e.target.value)}
+          className="h-[52px] rounded-[14px] border border-line-strong bg-card px-4 text-base"
+        />
+      </form>
+      {/* The Performance's title card (Scene.tsx), on a strip of its curtain. */}
+      <div
+        className="mt-8 rounded-2xl p-3.5"
+        style={{
+          background:
+            "repeating-linear-gradient(90deg, var(--velvet-dark) 0, var(--velvet) 14px, var(--velvet-light) 24px, var(--velvet) 34px, var(--velvet-dark) 48px)",
+        }}
+      >
+        <div className="flex min-h-[136px] flex-col justify-center rounded-[10px] border-2 border-gold bg-[#FFF8EC] px-4 py-6 text-center">
+          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-gold-dark">Tonight</p>
+          <p className="pt-2.5 font-voice text-[34px] italic leading-[1.05] wrap-anywhere">{firstName(value) || "You"}, live</p>
+        </div>
+      </div>
+      <p className="pt-3.5 text-[15px] leading-normal text-ink-2">This is how we’ll announce you when you perform. You can change it later in Profile.</p>
+    </Screen>
+  );
+}
+
+// ---------- 3. What speaking well takes ----------
+
+function How({ onDone }: { onDone: () => void }) {
+  const [part, setPart] = useState(0);
+  return (
+    <Screen step={3} part={part + 1} footer={<FoundationsNext part={part} onNext={() => (part < PARTS - 1 ? setPart(part + 1) : onDone())} />}>
+      <FoundationsPart part={part} />
+    </Screen>
+  );
+}
+
+// ---------- 4. Your 5 words ----------
 
 const LEFT = ["", "one more", "two more", "three more", "four more", "five"];
 
@@ -82,14 +189,7 @@ function Words({ userId, initial, preview, onDone }: { userId: string; initial: 
     const all = draft ? addWords(words, draft) : words;
     setSaving(true);
     setFailed(false);
-    const ok =
-      preview ||
-      (await createClient()
-        .from("profiles")
-        .update({ five_words: all })
-        .eq("id", userId)
-        .select("id")
-        .then(({ data, error }) => !error && (data?.length ?? 0) > 0));
+    const ok = preview || (await saveProfile(userId, { five_words: all }));
     setSaving(false);
     if (ok) {
       dataChanged();
@@ -100,7 +200,7 @@ function Words({ userId, initial, preview, onDone }: { userId: string; initial: 
 
   return (
     <Screen
-      step={2}
+      step={4}
       footer={
         <div className="flex flex-col gap-3">
           {failed && <Banner tone="error">Couldn’t save your words. Check your connection and try again.</Banner>}
@@ -114,7 +214,7 @@ function Words({ userId, initial, preview, onDone }: { userId: string; initial: 
         <h1 className="font-display text-[26px] font-medium leading-[1.15] tracking-[-0.01em]">
           After hearing you speak, what 5 words should people use to describe you?
         </h1>
-        <p className="text-[15px] leading-normal text-ink-2">These become what the Tonality judge listens for. You can change them later.</p>
+        <p className="text-[15px] leading-normal text-ink-2">We’ll listen for these in your voice. You can change them later.</p>
       </div>
       <div className="flex flex-col gap-3 pt-6">
         {words.length > 0 && (
@@ -185,7 +285,7 @@ function Cross() {
   );
 }
 
-// ---------- 3. Mic check ----------
+// ---------- 5. Mic check ----------
 
 const HEARD_AFTER_S = 5; // speaking this long at a healthy level is enough
 const GIVE_UP_S = 12; // after this, Continue works whatever the meter says
@@ -215,7 +315,7 @@ function MicCheck({ name, preview, onDone }: { name: string; preview?: "ready" |
 
   return (
     <Screen
-      step={3}
+      step={5}
       footer={
         status === "unsupported" ? (
           <Banner tone="error">This browser can’t record audio. Open Mic Drop in Safari on iPhone, or in Chrome.</Banner>
@@ -265,12 +365,12 @@ const SAMPLE_LEVELS = [10, 63, 85, 93, 64, 38, 18, 33, 18, 33, 35, 32, 34, 63, 9
   (h) => h / 110,
 );
 
-// ---------- 3b. Mic blocked ----------
+// ---------- 5b. Mic blocked ----------
 
 function MicDenied() {
   return (
     <Screen
-      step={3}
+      step={5}
       footer={
         <Button onClick={() => window.location.reload()}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -320,12 +420,12 @@ function Steps({ title, className, children }: { title: string; className: strin
   );
 }
 
-// ---------- 4. Add to home screen ----------
+// ---------- 6. Add to home screen ----------
 
 function HomeScreen({ onDone }: { onDone: () => void }) {
   return (
     <Screen
-      step={4}
+      step={6}
       footer={
         <div className="flex flex-col gap-1.5">
           <Button onClick={onDone}>

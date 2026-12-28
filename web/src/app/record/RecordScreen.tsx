@@ -94,7 +94,7 @@ export function RecordScreen({ prompts, talk = null, baseline = false }: { promp
     <main className="relative flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
       {baseline && (
         <div className="pb-2">
-          <OnboardingProgress step={5} />
+          <OnboardingProgress step={7} />
         </div>
       )}
       <header className="-mx-2.5 flex items-center justify-between gap-2">

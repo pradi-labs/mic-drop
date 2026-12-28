@@ -9,7 +9,7 @@ import { ProfileSkeleton } from "./ProfileSkeleton";
 import { ProfileView } from "./ProfileView";
 
 // Profile (#61, #142): the streak (design v2: it lives here only), the reminder, your name, your
-// 5 words, then settings: recordings on this device, time zone and sign out.
+// 5 words, then settings: recordings on this device, time zone, how it works and sign out.
 // Layout: design/DESIGN.md, Profile.
 export default function Profile() {
   return (

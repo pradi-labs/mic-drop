@@ -40,7 +40,7 @@ export function ProfileSkeleton() {
       </div>
       <div className="border-t border-line pt-5">
         <Bone className="mb-3 h-[11px] w-16" />
-        {["w-44", "w-20"].map((w, i) => (
+        {["w-44", "w-20", "w-24"].map((w, i) => (
           <div key={i} className="flex min-h-14 items-center justify-between gap-4 border-t border-line">
             <Bone className={`h-[15px] ${w}`} />
             <Bone className="h-[13px] w-24" />

@@ -29,7 +29,8 @@ The screen HTML uses inline styles so each file is exact. Treat it as a visual s
 | `/exercise/[id]` | Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail | The mic on Stage opens this. A pass marks the day done |
 | `/scorecard/[id]` | Scorecard-Full, -Transcript, -Noisy, -Partial, -Audio-States, -Failed, -First | Shown after a Performance (and after the onboarding baseline) |
 | `/dashboard` | Dash-Full, Dash-Early, Dash-Tapped | Strongest, Weakest, the rest low to high, Overall. Built around the latest Performance (#96); before the first one, weekly averages over the last 4 weeks |
-| `/signin`, `/onboarding/*` | Onb-1 … Onb-6b, Edge-LinkExpired | Baseline take still uses the record layout (Onb-5) |
+| `/signin`, `/onboarding/*` | Onb-1 … Onb-6b, Edge-LinkExpired | Seven steps: sign in, your name, the three foundations, 5 words, mic check, home screen, first take. The name and the foundations have no frame: see Onboarding below. Baseline take still uses the record layout (Onb-5) |
+| `/how-it-works` | none | The three foundations again, from Profile |
 | `/exercise/R5-rush-and-land` | none (follows the exercise screens) | Rush and Land (#134, #143). A story on eight cards while recording, each marked fast or slow. **With the words:** the first 3 days of practice, a written story in plain text, 3 to 4 minutes (seven stories, one a day). **Your own story:** from the 4th day, only a topic and one reminder, 2 to 3 minutes (under 1:30 isn't sent). Its result is what you said, with the 3 big moments marked: green for one you slowed down for, yellow for one to slow down for next time; tap one to see why. A link under the record button switches between the two. The first time ever starts with a short example to read: fast text is tight and slanted, slow text is big and open. After that it opens on the day's story. The result shows a bar per card, before the streak moment |
 | `/green-room` | none (follows the Dashboard's cards) | Every exercise, by metric, this week's focus first (#82). Exercises with the `green_room` flag open; the rest say "Coming soon". `/green-room#pause` goes to a section |
 | `/profile` | placeholder + Settings | Streak lives here only. Settings content as in `Settings.html` |
@@ -134,14 +135,26 @@ Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream`
 - **Rehearsal prep** (`/green-room/prep`): the talk is saved in the browser only. Run-throughs are normal takes, because the Performance opens once every 7 days. `/record?talk=...` shows what to rehearse instead of a prompt, and a take stops at 5 minutes, so a longer talk rehearses its first 5.
 - **Not built:** Push and Land, and Spotlight Fly's rows. They'd replace Rush and Land and Spotlight Flight, with new pass rules.
 
+## Onboarding: your name and the three foundations
+
+The app felt too technical because the five foundations showed up as scores before anyone explained them. Two steps after sign-in fix that, in plain words:
+
+- **Your name:** "What should we call you?" The box starts empty (a new account is named after its email address, which isn't a name). As you type, it shows on the Performance's title card: "Tonight / Aditya, live".
+- **Three foundations:** body language ("Not in the app yet", dashed and grey), what you say, how you say it.
+- **What you say:** a sentence full of fillers; "Take them out" shows it without them. Then non-words and fillers, one line each, and "Swap them for a short pause."
+- **How you say it:** volume, pause, rate of speech, melody and tonality. Each has one or two short sentences and a picture made of type, such as "this **big**" for volume.
+
+The three screens share one step of the progress bar, which fills a third at a time. They're in `components/Foundations.tsx`.
+
 ## Profile (#142)
 
-Short on purpose: streak, reminder, name, 5 words, Settings (recordings, time zone), then Sign out.
+Short on purpose: streak, reminder, name, 5 words, Settings (recordings, time zone, How it works), then Sign out.
 
 - **Streak (#156):** the streak and the longest one, then this week, Monday to Sunday: a clapperboard on each day with a pass, a hollow dotted circle on the rest. Today's letter is bold.
 - **Your 5 words (#154):** tiles that fill each row, two then three, so no word is ever alone on a line. The two longest share the row of two. "Edit" opens the text box, the suggestions and removing a word; "Done" closes it.
 - **Recordings on this device:** one row with the space used. It opens to the switch and the delete options.
 - **Time zone:** one row; the whole row opens the phone's picker.
+- **How it works:** opens the three foundations screens (`/how-it-works`), for anyone who joined before onboarding had them.
 - **Sign out (#155):** a small red button at the end, on the same line as the account's email.
 - Text boxes are 16 px, or an iPhone zooms in and the page scrolls sideways.
 

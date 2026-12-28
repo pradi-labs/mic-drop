@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { deleteRecordings, type DeviceUsage, deviceUsage, saveOnDevice, setSaveOnDevice } from "@/lib/device/store";
 import { createClient } from "@/lib/supabase/client";
@@ -97,6 +98,13 @@ export function ProfileView({
         <Heading id="profile-settings">Settings</Heading>
         <RecordingsRow />
         <ZoneRow initial={initial.timezone} status={status.timezone} save={save} />
+        <Link href={preview ? "/home-preview/how-it-works" : "/how-it-works"} className="flex min-h-14 items-center justify-between gap-4 border-t border-line py-3">
+          <span className="text-[15px] font-medium leading-[1.2]">How it works</span>
+          <span className="flex shrink-0 items-center gap-2 text-[13px] text-ink-2">
+            The five foundations
+            <Chevron />
+          </span>
+        </Link>
       </section>
       <form action="/auth/signout" method="post" onSubmit={signOut} className="flex items-center justify-between gap-4 border-t border-line pt-4">
         <span className="min-w-0 truncate text-[13px] leading-[1.35] text-ink-2">{email}</span>
