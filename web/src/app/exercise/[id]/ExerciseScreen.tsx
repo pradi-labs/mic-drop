@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { StreakMoment } from "@/components/StreakMoment";
 import { PaceBars } from "@/components/PaceBars";
+import { StoryMoments } from "@/components/StoryMoments";
 import { PitchLine } from "@/components/PitchLine";
 import { Measured } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -307,11 +308,11 @@ export function Check({
   if (phase === "failed" && failure)
     return <Failed failure={failure} onRetry={() => void run()} onRerecord={again} />;
   // Today's first pass: the streak moment, then Stage (#79). A later pass shows the result.
-  // Rush and Land shows its eight cards first: they're the point of the exercise. The twister
+  // Rush and Land shows its eight cards, or your story, first: they're the point of the exercise. The twister
   // shows its stars first (#136).
   const firstPass = outcome?.passed === true && !today.doneToday;
   const twister = exercise.check_type === "tongue_twister";
-  if (phase === "result" && firstPass && (seen || !(outcome.cards || twister))) return <StreakMoment days={today.streak + 1} />;
+  if (phase === "result" && firstPass && (seen || !(outcome.cards || outcome.story || twister))) return <StreakMoment days={today.streak + 1} />;
   if (phase === "result" && outcome?.passed && twister)
     return <TwisterResult exercise={exercise} outcome={outcome} paces={paces} streak={(today.twisterStreak ?? 0) + 1} onDone={firstPass ? () => setSeen(true) : undefined} />;
   if (phase === "result" && outcome)
@@ -362,7 +363,7 @@ export function Result({
   onAgain: () => void;
   onDone?: () => void; // instead of the link back to Stage
 }) {
-  const { passed, summary, figure, cards, note } = outcome;
+  const { passed, summary, figure, cards, story, note } = outcome;
   const left = Math.max(0, TRIES_PER_DAY - tryNumber);
   // The streak counts today once, however many passes.
   const day = today.doneToday ? Math.max(1, today.streak) : today.streak + 1;
@@ -403,6 +404,11 @@ export function Result({
       {cards && (
         <div className="pt-7">
           <PaceBars rows={cards} note={note} />
+        </div>
+      )}
+      {story && (
+        <div className="pt-7">
+          <StoryMoments lines={story} />
         </div>
       )}
       {voiced && passed !== null && (

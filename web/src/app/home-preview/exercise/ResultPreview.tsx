@@ -48,12 +48,34 @@ function rush(state: string) {
   return outcomeFrom({ exercise: { passed: pass, result } });
 }
 
+// Rush and Land, your own story (#143): a made-up one, as the analysis replies.
+function own(pass: boolean) {
+  const m = (slower_pct: number, why: string) => ({ slower_pct, landed: slower_pct >= 20, why });
+  const story = [
+    { text: "So it was my first week at the new job, and I had one thing to do, bring the projector for the big client meeting." },
+    { text: "I packed it the night before, I set two alarms, I even ironed my shirt, which I never do." },
+    { text: "And then I opened the bag, and it was full of my sister’s gym clothes.", moment: m(pass ? 34 : 24, "You find out it has all gone wrong.") },
+    { text: "It was ten to nine." },
+    { text: "The client was already in the lift, and my manager was smiling at me like everything was fine.", moment: m(pass ? 22 : 9, "Everyone trusts you, and only you know.") },
+    { text: "So I ran downstairs, I asked the guard, I asked the canteen, I asked a man who was fixing the printer." },
+    { text: "Nobody had one, so I walked back in with nothing in my hands.", moment: m(pass ? 27 : 6, "You have run out of options and go in anyway.") },
+    { text: "I drew the whole plan on the whiteboard, really badly, with a green marker that was dying, and they started asking questions, and laughing, and drawing on it too." },
+    { text: "They signed that afternoon." },
+    { text: "They asked if they could keep the board.", moment: m(pass ? 14 : 3, "The surprise: your worst drawing won them over.") },
+    { text: "I learned that people don’t remember your slides, they remember you.", moment: m(pass ? 11 : -4, "This is what the whole story was for.") },
+  ];
+  const moments = story.filter((l) => l.moment).length;
+  const landed = story.filter((l) => l.moment?.landed).length;
+  const result = { slower_pct: pass ? 27 : 6, min_slower_pct: 20, landed, min_landed: 2, moments, rest_wpm: 146, story, tip: `You slowed down for ${landed} of your ${moments} big moments.` };
+  return outcomeFrom({ exercise: { passed: pass, result } });
+}
+
 // Three sirens: wide when passing, narrower when not. Semitones from the median, every 70 ms.
 function sirens(width: number): (number | null)[] {
   return Array.from({ length: 857 }, (_, i) => (i < 40 ? null : -width * Math.cos(((i - 40) / 817) * 6 * Math.PI)));
 }
 
-export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; state: "pass" | "fail" | "lastfail" | "unmeasured" }) {
+export function ResultPreview({ exercise, state, ownStory = false }: { exercise: ExerciseRow; ownStory?: boolean; state: "pass" | "fail" | "lastfail" | "unmeasured" }) {
   const passed = state === "pass" ? true : state === "unmeasured" ? null : false;
   const sung = exercise.check_type === "pitch_range";
   if (passed && exercise.check_type === "tongue_twister")
@@ -61,7 +83,7 @@ export function ResultPreview({ exercise, state }: { exercise: ExerciseRow; stat
   return (
     <Result
       exercise={exercise}
-      outcome={exercise.check_type === "rush_and_land" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
+      outcome={ownStory && passed !== null ? own(passed) : exercise.check_type === "rush_and_land" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
       track={sung && passed !== null ? sirens(passed ? 6.5 : 3.5) : null}
       tryNumber={state === "lastfail" ? 3 : 1}
       today={{ triesUsed: 0, streak: 5, doneToday: false }}

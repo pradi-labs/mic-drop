@@ -551,6 +551,38 @@ def test_rush_and_land_reads_the_taps_and_the_usual_pace(run, tmp_path):
 
 
 @needs_ffmpeg
+def test_your_own_story_is_checked_by_its_moments_and_can_be_retried(run, tmp_path, monkeypatch):
+    from test_cards import PARAMS
+    from test_moments import WHY, story
+
+    from app import moments
+
+    store = FakeStore(exercise_row("R5-rush-and-land"), {PATH: clip(tmp_path, 3.0)})
+    store.exercises["R5-rush-and-land"] = {
+        "id": "R5-rush-and-land", "metric": "rate", "check_type": "rush_and_land",
+        "check_params": PARAMS, "in_app": True,
+    }  # fmt: skip
+    store.marks = {"own": True}
+
+    def analyzer(wav, exercise=None, context=None):
+        return {"analyzer_version": "t", "duration_s": 110.0, "timings_s": {},
+                "transcript": {"text": "", "words": story({2: 90, 6: 90})},
+                "exercise": {"check_type": exercise, "measures": {}}}  # fmt: skip
+
+    r = run(store, analyzer=analyzer)  # no Groq key in tests: the AI can't answer
+    assert r.status_code == 503 and store.row["status"] == "failed"
+    assert PATH in store.files and not store.sessions  # the take is kept and no try is used
+
+    def picker(lines):
+        return WHY
+
+    monkeypatch.setattr(moments.check_story, "__defaults__", (picker,))
+    body = run(store, analyzer=analyzer).json()["exercise"]
+    assert body["passed"] is True and body["result"]["landed"] == 2
+    assert PATH not in store.files
+
+
+@needs_ffmpeg
 def test_an_exercise_take_without_a_known_exercise_fails(run, tmp_path):
     store = FakeStore(exercise_row("nope"), {PATH: clip(tmp_path, 3.0)})
     r = run(store, analyzer=exercise_analyzer({}))

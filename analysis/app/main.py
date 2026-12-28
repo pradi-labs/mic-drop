@@ -24,7 +24,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from app import range_score, reminders
+from app import moments, range_score, reminders
 from app.audio import AudioError, to_wav, wav_duration
 from app.cards import read_cards
 from app.exercises import NEEDS_BASELINE, NEEDS_CARDS, NEEDS_USUAL_PACE, check
@@ -198,12 +198,21 @@ def analyze(
     if emotion is not None:
         timings = {"download": t_download - t0, "measure": t_analysis - t_download}
         return _finish_emotion(store, rec, emotion, duration, analysis, judge, timings, t0)
+    try:
+        story = _own_story(store, exercise, rid, analysis)
+    except (StoreError, moments.PickError) as e:
+        # Before anything is saved, and the file stays: a retry can check the same take.
+        log.error("story %s: %s", rid, e)
+        if not _fail(store, rid, f"story: {e}"[:500]):
+            return _done(store, rid)
+        detail = str(e) if isinstance(e, moments.PickError) else "Couldn't check it. Try again."
+        raise HTTPException(status_code=503, detail=detail)
     analysis_row, score_rows = to_rows(rid, rec["user_id"], analysis)
     if exercise is not None:
         score_rows = []  # an exercise take would skew the scorecard and progress (#40)
     try:
         store.save_results(analysis_row, score_rows)
-        session = _save_exercise(store, rec, exercise, analysis) if exercise else None
+        session = _save_exercise(store, rec, exercise, analysis, story) if exercise else None
     except StoreError as e:
         # Keep the file: saving may work on a retry, and the take isn't done until it's saved.
         log.error("save %s: %s", rid, e)
@@ -368,8 +377,30 @@ def _exercise(store: Store, rec: dict) -> dict | None:
     return ex
 
 
-def _save_exercise(store: Store, rec: dict, exercise: dict, analysis: dict) -> dict:
-    """Check the take against the exercise's goal and save the day's session (raises StoreError)."""
+def _own_story(store: Store, exercise: dict | None, rid: str, analysis: dict) -> dict | None:
+    """Rush and Land told in the speaker's own words (#143): the check, or None for any other take.
+    Raises PickError when the AI can't answer, and StoreError."""
+    if exercise is None or exercise["check_type"] != "rush_and_land":
+        return None
+    if not moments.is_own(store.get_marks(rid)):
+        return None
+    words = (analysis.get("transcript") or {}).get("words") or []
+    try:
+        return moments.check_story(exercise["check_params"], words, analysis["duration_s"])
+    except moments.PickError:
+        raise
+    except Exception:  # a bug here shouldn't fail the take, as in _save_exercise
+        log.exception("story check %s", rid)
+        return {"passed": None, "result": {"summary": "Couldn't check this one. Try it again."}}
+
+
+def _save_exercise(
+    store: Store, rec: dict, exercise: dict, analysis: dict, outcome: dict | None = None
+) -> dict:
+    """Check the take against the exercise's goal, unless `outcome` says how it went already, and
+    save the day's session (raises StoreError)."""
+    if outcome is not None:
+        return _save_session(store, rec, exercise, outcome)
     measures = (analysis.get("exercise") or {}).get("measures") or {}
     baseline = _baseline(store, rec, exercise)
     marks = store.get_marks(rec["id"]) if exercise["check_type"] in NEEDS_CARDS else None
@@ -385,6 +416,10 @@ def _save_exercise(store: Store, rec: dict, exercise: dict, analysis: dict) -> d
         # take or keep the audio: save it as not checked, which the app shows as "try again".
         log.exception("exercise check %s", rec["id"])
         outcome = {"passed": None, "result": {"summary": "Couldn't check this one. Try it again."}}
+    return _save_session(store, rec, exercise, outcome)
+
+
+def _save_session(store: Store, rec: dict, exercise: dict, outcome: dict) -> dict:
     return store.save_exercise_session(
         {
             "user_id": rec["user_id"],

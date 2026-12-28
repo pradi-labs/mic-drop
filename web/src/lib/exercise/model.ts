@@ -1,7 +1,7 @@
 // The exercise screen (#43, plan 1.5 and 2.2): what it needs from the `exercises` row, and how
 // it reads the check that /analyze returns for a `kind = 'exercise'` take (#40, #45).
 
-import { type PaceRow, cardsOf, tapsNote } from "./rush";
+import { type PaceRow, type StoryLine, cardsOf, storyOf, tapsNote } from "./rush";
 import { LABEL, type Metric } from "@/lib/scorecard/model";
 
 /** What an exercise practises: a scored metric, or Articulation (#123), which has exercises but no score. */
@@ -21,7 +21,7 @@ export type ExerciseRow = {
 };
 
 /** passed: true or false, or null when nothing could be measured ("try again", not "failed"). */
-export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null; cards?: PaceRow[] | null; note?: string | null };
+export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null; cards?: PaceRow[] | null; story?: StoryLine[] | null; note?: string | null };
 
 export const PACE_WPM = 140; // R1: the bar shows where you should be at this pace
 
@@ -37,6 +37,7 @@ export function outcomeFrom(reply: Record<string, unknown>): Outcome {
     summary: summary ?? (passed === null ? "Couldn't measure this one. Try it again a little louder." : ""),
     figure: figureOf(resultFrom(reply)),
     cards: cardsOf(resultFrom(reply)),
+    story: storyOf(resultFrom(reply)),
     note: tapsNote(resultFrom(reply)),
   };
 }
@@ -82,7 +83,9 @@ export function figureOf(result: Record<string, unknown> | null | undefined): Fi
     return {
       number: `${n("slower_pct")}%`,
       unit: "slower at your big moments",
-      goal: `Goal ${n("min_slower_pct")}%. Fast cards ${n("fast_wpm")} words a minute, goal ${n("fast_goal_wpm")}`,
+      goal: n("rest_wpm") != null
+        ? `Goal ${n("min_slower_pct")}% at ${n("min_landed")} of ${n("moments")}. The rest of your story: ${n("rest_wpm")} words a minute`
+        : `Goal ${n("min_slower_pct")}%. Fast cards ${n("fast_wpm")} words a minute, goal ${n("fast_goal_wpm")}`,
       tip: typeof result.tip === "string" ? result.tip : undefined,
     };
   if (n("range_st") != null)

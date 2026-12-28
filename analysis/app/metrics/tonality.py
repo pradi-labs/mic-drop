@@ -214,9 +214,10 @@ def _pct(x: float | None) -> str:
 
 
 class JudgeError(Exception):
-    def __init__(self, message: str, limited: bool = False):
+    def __init__(self, message: str, limited: bool = False, for_today: bool = False):
         super().__init__(message)
         self.limited = limited  # out of this model's quota: try the next one
+        self.for_today = for_today  # the day's quota, not the minute's
 
 
 def _ask(http: httpx.Client, key: str, model: str, user: str) -> dict:

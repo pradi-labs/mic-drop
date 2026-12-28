@@ -6,7 +6,7 @@ instead of trusted. The model never hears the audio: it gets the measured change
 neutral take for each emotion, what that emotion usually does to a voice (its reference
 profile), how well the take matched it, and how different the 3 emotions were.
 
-The provider sits behind one function, `_chat()`, so moving to another LLM changes only that.
+The provider sits behind one function, `chat()` (app/moments.py uses it too), so moving to another LLM changes only that.
 A judge that can't answer never loses the session: the features stay saved and scoring can be
 retried (status "back tomorrow" when every model is out of quota).
 """
@@ -134,14 +134,16 @@ def user_message(neutral: dict, takes: list[dict], spread: dict) -> str:
     return "\n".join(lines)
 
 
-def _chat(http: httpx.Client, key: str, model: str, user: str, schema: dict) -> dict:
+def chat(
+    http: httpx.Client, key: str, model: str, system: str, user: str, name: str, schema: dict
+) -> dict:
     """The provider: one Groq chat call with a strict JSON schema, answer parsed as JSON."""
     body = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "response_format": {
             "type": "json_schema",
-            "json_schema": {"name": "emotion_range", "strict": True, "schema": schema},
+            "json_schema": {"name": name, "strict": True, "schema": schema},
         },
         "max_completion_tokens": MAX_COMPLETION_TOKENS,
         "temperature": 0.2,
@@ -154,7 +156,10 @@ def _chat(http: httpx.Client, key: str, model: str, user: str, schema: dict) -> 
     except httpx.HTTPError as e:
         raise JudgeError(f"{model}: {type(e).__name__}") from e
     if r.status_code == 429:
-        raise JudgeError(f"{model}: rate limited", limited=True)
+        # Groq says which limit it was: "... on tokens per minute (TPM): ..." or "per day (TPD)".
+        today = "per day" in r.text.lower()
+        kind = "for today" if today else "for a moment"
+        raise JudgeError(f"{model}: rate limited {kind}", limited=True, for_today=today)
     if r.is_error:
         raise JudgeError(f"{model}: HTTP {r.status_code} {r.text[:200]}")
     try:
@@ -218,7 +223,9 @@ def judge(
         for model in MODELS:
             try:
                 return {
-                    "emotions": clean(_chat(http, key, model, user, schema), takes),
+                    "emotions": clean(
+                        chat(http, key, model, SYSTEM, user, "emotion_range", schema), takes
+                    ),
                     "model": model,
                 }
             except JudgeError as e:

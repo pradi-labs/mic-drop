@@ -1,13 +1,14 @@
 // Rush and Land (#134): go fast through the details and the energy, slow down for the moments
-// that matter. Round 1 is a story to read, timed on the phone by the taps between its parts.
-// Round 2 is a longer one (stories.ts) in plain text on eight cards, to tell in your own style:
-// recorded, and checked by the analysis (app/cards.py).
+// that matter. Two parts, both recorded. With the words: a written story (stories.ts) on eight
+// cards, checked card by card (app/cards.py). Then, after a few days, a story of your own with only
+// a topic: the AI finds its big moments in the transcript, and the check is whether you slowed down
+// for them (app/moments.py). The very first time starts with an example to read, timed by the taps.
 
 export type Speed = "fast" | "slow";
 
 export type Card = { name: string; speed: Speed; feel: string };
 
-/** Round 2. The names and speeds match `check_params.cards` in supabase/seed (test_cards.py checks). */
+/** With the words. The names and speeds match `check_params.cards` in supabase/seed (test_cards.py checks). */
 export const CARDS: Card[] = [
   { name: "The scene", speed: "fast", feel: "details" },
   { name: "The plan", speed: "fast", feel: "details" },
@@ -22,7 +23,22 @@ export const CARDS: Card[] = [
 export const MAX_STORY_S = 300; // the recording stops itself here; a story takes 3 to 4 minutes
 export const MIN_CARD_S = 3; // a second tap sooner than this is a slip
 
-/** Round 1, about 90 seconds. One part per card, in the same order of speeds. */
+export const MIN_OWN_S = 90; // app/moments.py MIN_STORY_S: a shorter story of your own isn't checked
+/** Days of practice with the words before the story is your own. */
+export const DAYS_WITH_WORDS = 3;
+
+/** Something to tell your own story about, when nothing comes to mind. One a day. */
+export const TOPICS = [
+  "A day that didn’t go to plan",
+  "A time you almost gave up",
+  "Something you lost and found again",
+  "The first time you did something scary",
+  "A trip that went wrong",
+  "A time someone surprised you",
+  "A mistake you’re glad you made",
+];
+
+/** The example, about 90 seconds. One part per card, in the same order of speeds. */
 export const STORY: { speed: Speed; feel: string; text: string }[] = [
   { speed: "fast", feel: "details", text: "So it’s a Friday evening in July, I’m at Dadar station, and it’s pouring. I’ve got two bags, one broken umbrella, half a samosa, and a phone on four percent." },
   { speed: "fast", feel: "energy", text: "The train pulls in and everybody runs. I run, my bag gets stuck, somebody’s elbow is in my face, the samosa’s gone, but I’m in! I made it!" },
@@ -35,8 +51,9 @@ export const STORY: { speed: Speed; feel: string; text: string }[] = [
 ];
 
 /** What goes with a take, for the check: the taps between cards, and each card's word count. The
- * words let the taps time the story when the mic didn't pick up the voice. */
-export type Marks = { taps: number[]; words: number[] };
+ * words let the taps time the story when the mic didn't pick up the voice. Your own story has no
+ * cards, so it only says that it's yours. */
+export type Marks = { taps: number[]; words: number[] } | { own: true };
 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
@@ -49,7 +66,7 @@ export type PaceRow = { name: string; speed: Speed; wpm: number | null };
 
 const TOO_FAST_WPM = 320; // tapped through, not read
 
-/** Round 1's pace on each part, from the seconds between taps. */
+/** The example's pace on each part, from the seconds between taps. */
 export function readingPaces(seconds: number[]): PaceRow[] {
   return STORY.map((part, i) => {
     const words = wordsIn(part.text);
@@ -82,5 +99,18 @@ export function cardsOf(result: Record<string, unknown> | null | undefined): Pac
     name: String(c?.name ?? ""),
     speed: c?.speed === "slow" ? "slow" : "fast",
     wpm: typeof c?.wpm === "number" ? c.wpm : null,
+  }));
+}
+
+/** Your own story, a phrase at a time. A big moment says whether you slowed down for it, and why it matters. */
+export type StoryLine = { text: string; moment: { landed: boolean; slowerPct: number; why: string } | null };
+
+/** Your own story from a saved result, or null for any other take's. */
+export function storyOf(result: Record<string, unknown> | null | undefined): StoryLine[] | null {
+  const story = result?.story;
+  if (!Array.isArray(story) || !story.length) return null;
+  return story.map((l) => ({
+    text: String(l?.text ?? ""),
+    moment: l?.moment ? { landed: l.moment.landed === true, slowerPct: Number(l.moment.slower_pct) || 0, why: String(l.moment.why ?? "") } : null,
   }));
 }

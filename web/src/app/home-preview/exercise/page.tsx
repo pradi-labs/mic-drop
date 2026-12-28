@@ -12,6 +12,8 @@ import { PlayingPreview, ResultPreview } from "./ResultPreview";
 // Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
 // /home-preview/exercise?ex=r5|p1|m1|a1&state=intro (default; tap to record for real) | steps (the intro
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
+// r5 takes &days=0 (default: the example first) | 1 or 2 (with the words) | 3 (your own story, also with
+// state=pass|fail)
 // | playing (m1 and a1: the game mid-take, with a sample voice, #136)
 // | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
@@ -89,7 +91,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const state = String(q.state ?? "intro");
   if (state === "loading") return q.ex === "record" ? <RecordSkeleton /> : <ExerciseSkeleton />;
   if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
-  if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} />;
+  if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} ownStory={exercise.id === "R5-rush-and-land" && Number(q.days) >= 3} />;
   const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : exercise.id === "A1-tongue-twister" ? { id: "", text: TWISTERS[Number(q.twister ?? 0) % TWISTERS.length], label: "Today’s twister" } : null;
   if (state === "playing" && (exercise.check_type === "pitch_range" || prompt?.label)) return <PlayingPreview exercise={exercise} text={prompt?.text ?? ""} />;
   if (state === "steps")
@@ -98,6 +100,6 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
         <Intro exercise={exercise} prompt={prompt} />
       </main>
     );
-  if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day="2026-12-24" today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
+  if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day="2026-12-24" today={{ triesUsed: 0, streak: 5, doneToday: false }} daysDone={Number(q.days ?? 0)} />;
   return <ExerciseScreen exercise={exercise} prompt={prompt} today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
 }

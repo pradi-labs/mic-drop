@@ -1,13 +1,14 @@
 import { PaceBars } from "@/components/PaceBars";
+import { StoryMoments } from "@/components/StoryMoments";
 import { ButtonLink } from "@/components/ui/Button";
 import { GROUP_LABEL, type ExerciseRow } from "@/lib/exercise/model";
-import type { PaceRow } from "@/lib/exercise/rush";
+import type { PaceRow, StoryLine } from "@/lib/exercise/rush";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { ExerciseBack } from "./ExerciseBack";
 
 // An exercise that's finished for today: passed, or all its tries used. No recorder, so a 4th
 // try (or one after a pass) can't start; tomorrow it opens as usual.
-export function ExerciseDone({ exercise, passed, summary, cards = null, note = null }: { exercise: ExerciseRow; passed: boolean; summary: string | null; cards?: PaceRow[] | null; note?: string | null }) {
+export function ExerciseDone({ exercise, passed, summary, cards = null, story = null, note = null }: { exercise: ExerciseRow; passed: boolean; summary: string | null; cards?: PaceRow[] | null; story?: StoryLine[] | null; note?: string | null }) {
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
@@ -29,6 +30,11 @@ export function ExerciseDone({ exercise, passed, summary, cards = null, note = n
       {cards && (
         <div className="py-7">
           <PaceBars rows={cards} note={note} />
+        </div>
+      )}
+      {story && (
+        <div className="py-7">
+          <StoryMoments lines={story} />
         </div>
       )}
       <div className="flex-1" />
