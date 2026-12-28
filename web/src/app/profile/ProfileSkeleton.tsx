@@ -5,15 +5,19 @@ export function ProfileSkeleton() {
   return (
     <Skeleton className="flex flex-col">
       <BoneCard className="mb-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <Bone className="h-[22px] w-32" />
-          <Bone className="h-[13px] w-16" />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <Bone className="h-[22px] w-32" />
+            <Bone className="h-[13px] w-16" />
+          </div>
+          <Bone className="my-[2px] h-[13px] w-44" />
         </div>
         <div className="grid grid-cols-7">
           {Array.from({ length: 7 }, (_, i) => (
             <div key={i} className="flex flex-col items-center gap-2">
               <Bone className="h-[11px] w-2.5" />
               <Bone className="my-0.5 size-7 rounded-full" />
+              <Bone className="h-[11px] w-3" />
             </div>
           ))}
         </div>

@@ -110,7 +110,7 @@ export function ProfileView({
         <span className="min-w-0 truncate text-[13px] leading-[1.35] text-ink-2">{email}</span>
         <button type="submit" className="flex h-11 shrink-0 items-center">
           {/* 34 px to look at, 44 to tap. */}
-          <span className="flex h-[34px] items-center rounded-full bg-error px-4 text-[13px] font-medium leading-none text-on-ink">Sign out</span>
+          <span className="flex h-[34px] items-center rounded-full border border-error px-4 text-[13px] font-medium leading-none text-error">Sign out</span>
         </button>
       </form>
     </div>

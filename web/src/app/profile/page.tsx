@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 import { Suspense } from "react";
-import { StreakCard } from "@/components/StreakCard";
+import { STREAK_HISTORY_DAYS, StreakCard } from "@/components/StreakCard";
 import { addDays, DEFAULT_TZ, localDate } from "@/lib/home/model";
 import { createClient } from "@/lib/supabase/server";
 import { TAB_DATA_LIFE } from "@/lib/tabCache";
@@ -42,13 +42,14 @@ async function WithProfile() {
       .select("current_streak, longest_streak")
       .eq("user_id", userId)
       .maybeSingle(),
-    // This week's days with a pass, for the streak's week. 8 days back covers it in any time zone.
+    // The days with a pass, for the streak's days. One more than they show, for any time zone.
     supabase
       .from("exercise_sessions")
       .select("local_date")
       .eq("user_id", userId)
       .eq("passed", true)
-      .gte("local_date", addDays(new Date().toISOString().slice(0, 10), -8)),
+      .gte("local_date", addDays(new Date().toISOString().slice(0, 10), -STREAK_HISTORY_DAYS))
+      .order("local_date", { ascending: false }),
   ]);
   return (
     <>

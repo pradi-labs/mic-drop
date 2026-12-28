@@ -150,12 +150,12 @@ The three screens share one step of the progress bar, which fills a third at a t
 
 Short on purpose: streak, reminder, name, 5 words, Settings (recordings, time zone, How it works), then Sign out.
 
-- **Streak (#156):** the streak and the longest one, then this week, Monday to Sunday: a clapperboard on each day with a pass, a hollow dotted circle on the rest. Today's letter is bold.
+- **Streak (#156):** the streak and the longest one, a line on what today does for it ("Practise today to make it 10."), then the days in one line that ends today and scrolls back, up to 90 days. It never starts over on a Monday. A clapperboard on each day with a pass, a yellow band joining days in a row, and a small grey dot on a missed day. Until you practise, today is a dotted circle joined to yesterday by a dashed line: the streak is waiting, not over. Someone new sees the days to come after today, not empty days before they began.
 - **Your 5 words (#154):** tiles that fill each row, two then three, so no word is ever alone on a line. The two longest share the row of two. "Edit" opens the text box, the suggestions and removing a word; "Done" closes it.
 - **Recordings on this device:** one row with the space used. It opens to the switch and the delete options.
 - **Time zone:** one row; the whole row opens the phone's picker.
 - **How it works:** opens the three foundations screens (`/how-it-works`), for anyone who joined before onboarding had them.
-- **Sign out (#155):** a small red button at the end, on the same line as the account's email.
+- **Sign out (#155):** a small button with a red outline at the end, on the same line as the account's email.
 - Text boxes are 16 px, or an iPhone zooms in and the page scrolls sideways.
 
 ## Shared components
