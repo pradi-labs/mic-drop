@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { StageSkeleton } from "./StageSkeleton";
 import { StageView, type StageData } from "./StageView";
 import { KeepClosed } from "@/components/stage/KeepClosed";
+import { speakingTakes } from "@/lib/firstTake";
 import { inAppExercises } from "@/lib/exercise/inApp";
 import { figureOf } from "@/lib/exercise/model";
 import { addDays, type FocusWeek, localDate } from "@/lib/home/model";
@@ -68,12 +69,7 @@ async function stageData(): Promise<StageData | "onboarding"> {
   data.nextPerformance = performed;
   if (!week) {
     // No take at all yet: onboarding first (5 words, mic check, the baseline).
-    const { count } = await supabase
-      .from("recordings")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .in("kind", ["baseline", "daily", "performance"]);
-    if (count === 0) return "onboarding";
+    if ((await speakingTakes(supabase, userId)) === 0) return "onboarding";
     return data;
   }
 

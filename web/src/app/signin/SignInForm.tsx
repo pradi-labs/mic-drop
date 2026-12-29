@@ -2,6 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LogoScreen } from "@/components/LogoScreen";
+import { afterSignIn } from "@/lib/firstTake";
 import { createClient } from "@/lib/supabase/client";
 
 type State = "idle" | "sending" | "sent" | "error";
@@ -126,6 +128,7 @@ function CodeForm({ email, onResend, onOtherEmail }: { email: string; onResend: 
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [resent, setResent] = useState(false);
+  const [signedIn, setSignedIn] = useState(false); // the logo until the next page is in
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
@@ -136,15 +139,19 @@ function CodeForm({ email, onResend, onOtherEmail }: { email: string; onResend: 
     }
     setChecking(true);
     setError("");
-    const { error } = await createClient().auth.verifyOtp({ email, token, type: "email" });
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
     if (error) {
       setChecking(false);
       setError("That code didn't work. Check it, or send a new one.");
       return;
     }
     localStorage.removeItem(PENDING_KEY);
-    window.location.replace("/");
+    setSignedIn(true);
+    window.location.replace(await afterSignIn(supabase, data.user?.id).catch(() => "/"));
   }
+
+  if (signedIn) return <LogoScreen />;
 
   return (
     <form onSubmit={verify} className="flex flex-col gap-2.5" noValidate>
