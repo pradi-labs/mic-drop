@@ -4,7 +4,7 @@
 
 ## What changed since the spec
 
-1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 1 min). Pass it and the day is done. There is no separate daily 90 s take any more.
+1. **The daily practice is one exercise, nothing else.** Each day you do the exercise for this week's focus metric (for Melody: Siren, 3 min). Pass it and the day is done. There is no separate daily 90 s take any more.
 2. **A weekly Performance replaces the daily take.** Once a week you pull a rope on the Stage screen: curtains close, a title card shows, curtains open on the speaker's view (the audience ahead, a mic in front of you), and you talk for 3 to 5 minutes on a prompt. The Performance is what gets the full five-metric Scorecard.
 3. **Four tabs:** Stage (home), Dashboard, Green Room, Profile. Settings moves into Profile. Green Room (every exercise you can play, #82, #136) has its own design, below. Profile (#142) has none either: its layout is below.
 4. **Light theme only** (Encore). Ink primary buttons. Yellow only on the record/mic button and the streak's clapperboard.
@@ -129,7 +129,7 @@ Design: `Mic Drop Scorecard - Green Room.html`. Colours: `--room*` and `--cream`
 
 - **Home:** a green velvet curtain with the title, "12 games played" (every saved exercise take) and the twister of the day on a lit mirror. The mirror grows with a long twister. Then "Warm up with your focus", all games in two columns, and rehearsal prep.
 - **Cards:** only exercises that open are shown, the rest of the library isn't. Each card has its best result in the exercise's own number; the twister has its streak, in days in a row with a pass. Names are the exercise's own (Spotlight Flight, Rush and Land), not the design's.
-- **Siren:** five rings, set from your lowest note so far. They're a guide: a pass is still the check's 10 semitones of range, which the board shows live.
+- **Siren (#158):** no graph while recording. One sentence at a time on the green board, "Go up" and "Come down" in turn, tilted the way the voice should go. 24 sentences a day, from four sets (`lib/exercise/slides.ts`), about two and a half minutes. Each moves on by itself, and the take ends with the last one. A pass is 8 semitones of range over the whole take (10 when it was sung: in speech that needs more than an octave on every sentence), and the pitch line shows on the result.
 - **Twister:** three rounds, and you tap to start the next. No live pace, word marker or "Clean %": the phone can't measure those while you speak. The result has 2 stars for a pass, 3 from 95% clear, and each round's pace from your taps.
 - **Rehearsal prep** (`/green-room/prep`): the talk is saved in the browser only. Run-throughs are normal takes, because the Performance opens once every 7 days. `/record?talk=...` shows what to rehearse instead of a prompt, and a take stops at 5 minutes, so a longer talk rehearses its first 5.
 - **Not built:** Push and Land, and Spotlight Fly's rows. They'd replace Rush and Land and Spotlight Flight, with new pass rules.

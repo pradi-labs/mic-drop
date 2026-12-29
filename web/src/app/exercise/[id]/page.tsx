@@ -10,6 +10,7 @@ import { twisterFor } from "@/lib/stage/twisters";
 import { twisterStreak } from "@/lib/greenroom/lineup";
 import { localDate } from "@/lib/home/model";
 import { RushAndLand } from "./RushAndLand";
+import { Siren } from "./Siren";
 import { cardsOf, storyOf, tapsNote } from "@/lib/exercise/rush";
 import { GameExercise } from "./GameExercise";
 import { Failed } from "@/app/record/submit";
@@ -100,7 +101,10 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     return <RushAndLand exercise={exercise} day={day} today={today} daysDone={daysDone} />;
   }
 
-  // Exercises without a script answer a prompt (P1 "Swap the um"); M1 is sung, so it has none.
+  // Siren (#158): the day's sentences, one at a time.
+  if (exercise.check_type === "pitch_range") return <Siren exercise={exercise} day={day} today={today} />;
+
+  // Exercises without a script answer a prompt (P1 "Swap the um").
   // The tongue twister (#123) is the day's, the same one Stage shows.
   let prompt: Prompt | null = null;
   if (exercise.check_type === "tongue_twister") {
@@ -113,7 +117,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
       .eq("passed", true)
       .order("local_date", { ascending: false });
     today.twisterStreak = twisterStreak(passes ?? [], day);
-  } else if (!exercise.script && exercise.check_type !== "pitch_range") {
+  } else if (!exercise.script) {
     const { data: prompts } = await supabase.from("prompts").select("id, text");
     prompt = pickOne(prompts ?? []) ?? { id: "", text: "Tell me about yourself." };
   }

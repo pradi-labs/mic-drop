@@ -29,7 +29,7 @@ const hrefFor = (row: RoomRow) => (row.check_type === "emotion_range" ? "/range"
 
 /** The card's one line. The exercise's own instruction is written for its first screen, so it's longer. */
 const BLURB: Record<string, string> = {
-  "M1-siren": "Glide your voice through the rings.",
+  "M1-siren": "Slide up one sentence, down the next.",
   "R5-rush-and-land": "Rush the details, land the big moments.",
   "V5-spotlight-flight": "Your voice flies the light.",
   "A1-tongue-twister": "Fast, crisp, no tangles.",

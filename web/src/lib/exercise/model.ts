@@ -53,9 +53,8 @@ export function paceShare(script: string, elapsedS: number): number {
   return words ? Math.min(1, (elapsedS * PACE_WPM) / 60 / words) : 0;
 }
 
-// The line shown while recording, where there's nothing to read (M1, P1).
+// The line shown while recording, where there's nothing to read (P1).
 export function cue(ex: ExerciseRow, promptText: string | null): string {
-  if (ex.check_type === "pitch_range") return "Up on “ooo”, then back down.";
   if (promptText) return promptText;
   return ex.instruction;
 }

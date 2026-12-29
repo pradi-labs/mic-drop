@@ -2,17 +2,18 @@
 
 import { useState } from "react";
 import { Result } from "@/app/exercise/[id]/ExerciseScreen";
-import { SirenGame } from "@/app/exercise/[id]/SirenGame";
+import { SirenCards } from "@/app/exercise/[id]/Siren";
 import { TwisterGame, TwisterResult } from "@/app/exercise/[id]/TwisterGame";
 import { type ExerciseRow, type Figure, outcomeFrom } from "@/lib/exercise/model";
 import { CARDS } from "@/lib/exercise/rush";
+import { cardsFor } from "@/lib/exercise/slides";
 
 // Sample results for the Siren (Exercise-Pass, Exercise-Fail): Aditya on a 5-day streak.
-const GOAL = "Goal 10 or more";
+const GOAL = "Goal 8 or more";
 const FIGURE: Record<string, Figure | null> = {
   pass: { number: "11.4", unit: "semitones of range", goal: GOAL },
-  fail: { number: "7.2", unit: "semitones of range", goal: GOAL },
-  lastfail: { number: "8.6", unit: "semitones of range", goal: GOAL },
+  fail: { number: "6.1", unit: "semitones of range", goal: GOAL },
+  lastfail: { number: "7.4", unit: "semitones of range", goal: GOAL },
   unmeasured: null,
 };
 
@@ -70,9 +71,13 @@ function own(pass: boolean) {
   return outcomeFrom({ exercise: { passed: pass, result } });
 }
 
-// Three sirens: wide when passing, narrower when not. Semitones from the median, every 70 ms.
+// 24 sentences, up and down in turn with a gap after each: wide when passing, narrower when not.
+// Semitones from the median, every 70 ms.
 function sirens(width: number): (number | null)[] {
-  return Array.from({ length: 857 }, (_, i) => (i < 40 ? null : -width * Math.cos(((i - 40) / 817) * 6 * Math.PI)));
+  return Array.from({ length: 2200 }, (_, i) => {
+    const t = (i % 92) / 62;
+    return t > 1 ? null : (Math.floor(i / 92) % 2 ? 1 - 2 * t : 2 * t - 1) * width;
+  });
 }
 
 export function ResultPreview({ exercise, state, ownStory = false }: { exercise: ExerciseRow; ownStory?: boolean; state: "pass" | "fail" | "lastfail" | "unmeasured" }) {
@@ -92,12 +97,13 @@ export function ResultPreview({ exercise, state, ownStory = false }: { exercise:
   );
 }
 
-/** The games mid-take (#136), without a mic: a sample glide past three rings, or round 2 of the twister. */
-export function PlayingPreview({ exercise, text }: { exercise: ExerciseRow; text: string }) {
+/** The games mid-take (#136), without a mic: one of the Siren's sentences, or round 2 of the twister. */
+export function PlayingPreview({ exercise, text, at = 0 }: { exercise: ExerciseRow; text: string; at?: number }) {
   const [rounds, setRounds] = useState([5.2]);
   const nothing = () => {};
   if (exercise.check_type === "tongue_twister")
     return <TwisterGame exercise={exercise} text={text} rounds={rounds} elapsed={9} live onRound={() => setRounds((r) => [...r, 8])} onStop={nothing} />;
-  const pitches = Array.from({ length: 172 }, (_, i) => (i < 6 ? null : 45 + 6.2 * (1 - Math.cos(((i - 6) / 104) * 2 * Math.PI))));
-  return <SirenGame exercise={exercise} pitches={pitches} elapsed={12} live onStop={nothing} />;
+  const cards = cardsFor("2026-12-29");
+  const card = cards[Math.min(at, cards.length - 1)] ?? cards[0];
+  return <SirenCards exercise={exercise} cards={cards} elapsed={card.start + 2} live tryNumber={1} onStop={nothing} />;
 }

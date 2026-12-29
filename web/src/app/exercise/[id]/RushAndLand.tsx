@@ -10,6 +10,7 @@ import { CARDS, DAYS_WITH_WORDS, MAX_STORY_S, MIN_CARD_S, MIN_OWN_S, type Speed,
 import { type Story, storyFor, topicFor } from "@/lib/exercise/stories";
 import { formatShort } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
+import { useScreenOn } from "@/lib/recorder/useScreenOn";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { Check, Intro, Screen, type Today } from "./ExerciseScreen";
 
@@ -377,24 +378,4 @@ function OwnStory({
       </div>
     </Screen>
   );
-}
-
-/** Keep the phone awake while recording: four minutes is long enough for the screen to lock. */
-function useScreenOn(on: boolean) {
-  useEffect(() => {
-    if (!on || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let over = false;
-    navigator.wakeLock.request("screen").then(
-      (l) => {
-        if (over) void l.release();
-        else lock = l;
-      },
-      () => {}, // low battery, or not allowed: the recording still works
-    );
-    return () => {
-      over = true;
-      void lock?.release();
-    };
-  }, [on]);
 }

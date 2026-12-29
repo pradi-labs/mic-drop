@@ -178,18 +178,17 @@
     "metric": "melody",
     "title": "Siren",
     "source": "Singing and voice-therapy warm-up",
-    "instruction": "Glide from your lowest note to your highest and back, three times.",
+    "instruction": "Slide your voice up through one sentence, then down through the next.",
     "steps": [
-      "Take a breath. Start on your lowest comfortable note.",
-      "Glide up to your highest note on “ooo”, smooth, no jumps.",
-      "Glide back down. That’s one siren.",
-      "Do three in a row."
+      "Read each sentence as it appears. The next one comes by itself.",
+      "On “Go up”, start low and climb all the way to your highest.",
+      "On “Come down”, start high and slide to your lowest. Make it bigger than feels normal."
     ],
-    "duration_s": 60,
+    "duration_s": 180,
     "script": null,
-    "goal": "Goal: 10 or more semitones of range.",
+    "goal": "Goal: 8 or more semitones of range.",
     "check_type": "pitch_range",
-    "check_params": { "min_semitones": 10, "low_pct": 10, "high_pct": 90 }
+    "check_params": { "min_semitones": 8, "low_pct": 10, "high_pct": 90 }
   },
   {
     "id": "M2-move-the-stress",

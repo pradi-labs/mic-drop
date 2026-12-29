@@ -7,6 +7,7 @@ import { ExerciseSkeleton, RecordSkeleton } from "@/components/ScreenSkeletons";
 import { StreakMoment } from "@/components/StreakMoment";
 import { TWISTERS } from "@/lib/stage/twisters";
 import { RushAndLand } from "@/app/exercise/[id]/RushAndLand";
+import { Siren } from "@/app/exercise/[id]/Siren";
 import { PlayingPreview, ResultPreview } from "./ResultPreview";
 
 // Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
@@ -14,7 +15,7 @@ import { PlayingPreview, ResultPreview } from "./ResultPreview";
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
 // r5 takes &days=0 (default: the example first) | 1 or 2 (with the words) | 3 (your own story, also with
 // state=pass|fail)
-// | playing (m1 and a1: the game mid-take, with a sample voice, #136)
+// | playing (m1 and a1: the game mid-take, #136; m1 takes &at=0 to 23, the sentence on screen)
 // | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
   r5: {
@@ -47,16 +48,15 @@ const ROWS: Record<string, ExerciseRow> = {
     id: "M1-siren",
     metric: "melody",
     title: "Siren",
-    instruction: "Glide from your lowest note to your highest and back.",
+    instruction: "Slide your voice up through one sentence, then down through the next.",
     steps: [
-      "Take a breath. Start on your lowest comfortable note.",
-      "Glide up to your highest note on “ooo”, smooth, no jumps.",
-      "Glide back down. That’s one siren.",
-      "Do three in a row.",
+      "Read each sentence as it appears. The next one comes by itself.",
+      "On “Go up”, start low and climb all the way to your highest.",
+      "On “Come down”, start high and slide to your lowest. Make it bigger than feels normal.",
     ],
-    duration_s: 60,
+    duration_s: 180,
     script: null,
-    goal: "Goal: 10 or more semitones of range.",
+    goal: "Goal: 8 or more semitones of range.",
     check_type: "pitch_range",
   },
   a1: {
@@ -93,7 +93,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
   if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} ownStory={exercise.id === "R5-rush-and-land" && Number(q.days) >= 3} />;
   const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : exercise.id === "A1-tongue-twister" ? { id: "", text: TWISTERS[Number(q.twister ?? 0) % TWISTERS.length], label: "Today’s twister" } : null;
-  if (state === "playing" && (exercise.check_type === "pitch_range" || prompt?.label)) return <PlayingPreview exercise={exercise} text={prompt?.text ?? ""} />;
+  if (state === "playing" && (exercise.check_type === "pitch_range" || prompt?.label)) return <PlayingPreview exercise={exercise} text={prompt?.text ?? ""} at={Number(q.at ?? 0)} />;
   if (state === "steps")
     return (
       <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
@@ -101,5 +101,6 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
       </main>
     );
   if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day="2026-12-24" today={{ triesUsed: 0, streak: 5, doneToday: false }} daysDone={Number(q.days ?? 0)} />;
+  if (exercise.check_type === "pitch_range") return <Siren exercise={exercise} day="2026-12-29" today={{ triesUsed: 0, streak: 5, doneToday: false }} />;
   return <ExerciseScreen exercise={exercise} prompt={prompt} today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
 }

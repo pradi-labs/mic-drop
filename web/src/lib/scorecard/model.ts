@@ -44,7 +44,7 @@ export const LABEL: Record<Metric, string> = {
 export const FIX: Record<Metric, { id: string; name: string; seconds: number }> = {
   rate: { id: "R5-rush-and-land", name: "Rush and Land", seconds: 300 },
   pause: { id: "P1-swap-the-um", name: "Swap the um", seconds: 90 },
-  melody: { id: "M1-siren", name: "Siren", seconds: 60 },
+  melody: { id: "M1-siren", name: "Siren", seconds: 180 },
   volume: { id: "V2-land-the-last-word", name: "Land the last word", seconds: 120 },
   tonality: { id: "T5-emotion-range", name: "Emotion range", seconds: 90 },
 };
