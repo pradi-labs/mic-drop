@@ -8,7 +8,6 @@ import pytest
 
 from app import pipeline
 from app.exercises import check
-from app.metrics.melody import pitch_track
 from app.pipeline import analyze_wav
 
 R1 = {"check_type": "wpm_band", "check_params": {"min_wpm": 125, "max_wpm": 155}}
@@ -110,6 +109,11 @@ def glide(path: Path, lo_hz: float, hi_hz: float, seconds: float = 8.0) -> Path:
     t = np.arange(int(rate * seconds)) / rate
     up = np.minimum(t, seconds - t) / (seconds / 2)  # 0 -> 1 -> 0
     f = lo_hz * (hi_hz / lo_hz) ** up
+    return write_voice(path, f, rate)
+
+
+def write_voice(path: Path, f: np.ndarray, rate: int = 16_000) -> Path:
+    """A voice-like tone that follows `f` (Hz for each sample), with a few harmonics."""
     phase = 2 * np.pi * np.cumsum(f) / rate
     x = sum(np.sin(k * phase) / k for k in (1, 2, 3)) * 0.3
     with wave.open(str(path), "wb") as w:
@@ -120,15 +124,23 @@ def glide(path: Path, lo_hz: float, hi_hz: float, seconds: float = 8.0) -> Path:
     return path
 
 
-def test_pitch_tracking_follows_a_siren(tmp_path):
-    # 150 to 600 Hz is 24 semitones: the 10th to 90th percentile of an even glide is 80% of it.
-    track = pitch_track(glide(tmp_path / "siren.wav", 150, 600), glide=True)
-    span = track.percentile(90) - track.percentile(10)
-    assert span == pytest.approx(0.8 * 24, abs=1.5)
-    # Tracked as speech, the low end is cut as creak and the top is out of range.
-    speech = pitch_track(glide(tmp_path / "high.wav", 200, 900))
-    sung = pitch_track(tmp_path / "high.wav", glide=True)
-    assert sung.percentile(90) - sung.percentile(10) > speech.percentile(90) - speech.percentile(10)
+def siren_range(wav: Path) -> float:
+    m = analyze_wav(wav, exercise="pitch_range")["exercise"]["measures"]
+    return check(M1, m)["result"]["range_st"]
+
+
+def test_the_siren_measures_a_full_slide(tmp_path):
+    # An octave is 12 semitones: the 10th to 90th percentile of an even slide is 80% of it.
+    assert siren_range(glide(tmp_path / "s.wav", 150, 300)) == pytest.approx(0.8 * 12, abs=1)
+
+
+def test_a_creaky_ending_is_not_siren_range(tmp_path):
+    # Read plainly, two semitones either way, with the last fifth of each 2 s sentence an octave
+    # down, as a creaky voice is (#162 review). That used to pass as a slide.
+    t = np.arange(16_000 * 20) / 16_000
+    f = 200 * 2 ** (2 * np.sin(2 * np.pi * 0.7 * t) / 12)
+    f = np.where(t % 2 > 1.6, f / 2, f)
+    assert siren_range(write_voice(tmp_path / "creak.wav", f)) < 5
 
 
 def test_a_siren_take_is_never_transcribed(tmp_path):
