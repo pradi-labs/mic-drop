@@ -27,8 +27,8 @@ const SIREN = {
   id: "M1-siren",
   metric: "melody" as const,
   title: "Siren",
-  instruction: "Glide from your lowest note to your highest and back, three times.",
-  duration_s: 60,
+  instruction: "Slide your voice up through one sentence, then down through the next.",
+  duration_s: 180,
 };
 
 const RUSH = {
@@ -57,17 +57,17 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
             // The focus started on Saturday 19 Dec (#116): Siren's semitones on each day.
             chart: {
               unit: "semitones",
-              goal: { min: 10 },
+              goal: { min: 8 },
               better: "higher",
               days: ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].map((label, i) => ({
                 date: `2026-12-${19 + i}`,
                 label,
-                value: i === 0 ? 6.2 : i === 1 ? 8.5 : i === 2 ? (done ? 11.4 : 9.1) : undefined,
+                value: i === 0 ? 5.2 : i === 1 ? 6.8 : i === 2 ? (done ? 11.4 : 7.3) : undefined,
               })),
             },
           },
     exercise: SIREN,
-    passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 10 or more" } } : null,
+    passedToday: done ? { figure: { number: "11.4", unit: "semitones of range", goal: "Goal 8 or more" } } : null,
     nextPerformance: state === "perfdone" ? "2026-12-26" : null,
   };
   if (params.ex === "rush" && data.focus) {

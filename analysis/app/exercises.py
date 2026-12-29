@@ -67,7 +67,7 @@ def pitch_range(params: dict, m: dict, baseline: dict | None = None) -> dict:
     lo, hi = m.get(f"pitch_p{params['low_pct']}"), m.get(f"pitch_p{params['high_pct']}")
     goal = params["min_semitones"]
     if lo is None or hi is None:
-        return _unmeasured("Not enough voice to follow. Hum the siren a little louder.")
+        return _unmeasured("Not enough voice to follow. Try again, a little louder.")
     span = round(hi - lo, 1)
     passed = span >= goal
     return {

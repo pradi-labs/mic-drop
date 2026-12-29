@@ -174,7 +174,7 @@ Purpose: in 2 seconds, answer "what do I do today?" One primary action at a time
 1. Header: app name, gear icon (Settings).
 2. **Streak:** clapperboard icon and count ("6-day streak"), a row of 7 dots for this week, today's dot empty until today's exercise is passed.
 3. **Focus card:** this week's metric (coral), "Day 3 of 7", score at the start vs now ("2 → 3"), one playful line about it.
-4. **Today's exercise card:** name, duration ("Siren · 1 min"), one-line instruction, big Start button. This is the primary action.
+4. **Today's exercise card:** name, duration ("Siren · 3 min"), one-line instruction, big Start button. This is the primary action.
 5. **Then:** a smaller card for today's recording ("Then: 90 s on 'Tell me about yourself'"). It becomes the primary action once the exercise is passed.
 6. Bottom nav.
 
@@ -199,7 +199,7 @@ Purpose: show the 5 scores, make the weakest impossible to miss, and point strai
 1. Back arrow, date.
 2. **Overall:** the average score out of 10 and the change since last time ("6.4, up 0.8"). Small, not the hero.
 3. **Five metric rows** in a fixed order: Rate of speech, Pause, Melody, Volume, Tonality. Each row: name, score dots, the measured value in plain words ("158 words/min", "6 fillers a minute", "1.9 semitones of variation", "endings drop 2.5 dB"), a basis badge, agree / disagree taps.
-4. **The weakest metric** is expanded in place, not moved: coral border, a "Weakest" label, a one-line explanation, its visual (the pitch line for Melody), and a button "Fix it: Siren, 1 min".
+4. **The weakest metric** is expanded in place, not moved: coral border, a "Weakest" label, a one-line explanation, its visual (the pitch line for Melody), and a button "Fix it: Siren, 3 min".
 5. **Tonality row** looks different: violet "Judgement" badge, no measured number, a quoted reason ("Your claims end on a rise, like questions"). If it couldn't be judged today: "Tonality: back tomorrow".
 6. **Word choice card** (not scored), under the five rows: word variety, top overused words, vague words and hedges, each with its count and the words. Visually quieter than the metric rows so nobody reads it as a sixth score. Tap a word to see it highlighted in the transcript.
 7. Tap any row to expand it: what was measured, what a 5 looks like, and the key moment in your recording ("Fastest stretch: 1:10 to 1:25").
@@ -214,8 +214,8 @@ Purpose: do one drill, get a clear pass or fail.
 
 1. Back arrow, exercise name, metric tag (coral).
 2. **Steps:** a short numbered list (3 to 4 steps). Where text is read aloud, show it as a large script with marks (for example `/` for a pause) styled clearly.
-3. **Goal line** in plain words: "Goal: 10 or more semitones of range."
-4. **Demo** (nice to have): a 5-second audio sample or a small illustration of the motion, such as the siren's up-and-down curve.
+3. **Goal line** in plain words: "Goal: 8 or more semitones of range."
+4. **Demo** (nice to have): a 5-second audio sample or a small illustration of the motion.
 5. **Record button** with the exercise's own duration.
 6. **Result:** pass or fail, your number vs the goal, the visual (pitch line for melody exercises, loudness bars for volume ones), then "Done, on to today's recording" (pass) or "One more take" (fail).
 

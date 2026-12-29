@@ -148,8 +148,8 @@ def analyze_exercise(wav: Path, check_type: str, transcriber=transcribe) -> dict
     """An exercise take (#40): the measured numbers its check reads, no scores.
 
     No Tonality judge (it would spend the free Groq quota, plan 1.8) and no too-short rule: an
-    exercise is as long as it is. A check that needs no words (the M1 siren, hummed on "ng") skips
-    the transcript too, and tracks pitch as a sung glide."""
+    exercise is as long as it is. A check that needs no words (the M1 siren reads only the
+    pitch) skips the transcript too."""
     timings: dict[str, float] = {}
 
     def timed(name, fn, *args, **kwargs):
@@ -162,7 +162,7 @@ def analyze_exercise(wav: Path, check_type: str, transcriber=transcribe) -> dict
     words = check_type not in NO_WORDS
     with ThreadPoolExecutor(max_workers=4) as pool:
         t_future = pool.submit(timed, "transcribe", transcriber, wav) if words else None
-        track_future = pool.submit(timed, "pitch", _safe, pitch_track, wav, glide=not words)
+        track_future = pool.submit(timed, "pitch", _safe, pitch_track, wav)
         loud_future = pool.submit(timed, "loudness", _safe, loudness, wav)
         silences_future = pool.submit(timed, "silences", _safe, silences, wav)
         t = t_future.result() if t_future is not None else Transcript(text="", words=[])

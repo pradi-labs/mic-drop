@@ -63,9 +63,9 @@ function takes(weeks: number, set = "daily", scores = WEEK_SCORES): ScoredTake[]
 }
 // Siren takes this week, around the goal.
 const SIRENS: ExerciseTake[] = [
-  { localDate: "2026-12-14", metric: "melody", result: { range_st: 6.5, min_semitones: 10 } },
-  { localDate: "2026-12-15", metric: "melody", result: { range_st: 7.5, min_semitones: 10 } },
-  { localDate: "2026-12-16", metric: "melody", result: { range_st: 8, min_semitones: 10 } },
+  { localDate: "2026-12-14", metric: "melody", result: { range_st: 6.5, min_semitones: 8 } },
+  { localDate: "2026-12-15", metric: "melody", result: { range_st: 7.5, min_semitones: 8 } },
+  { localDate: "2026-12-16", metric: "melody", result: { range_st: 8, min_semitones: 8 } },
 ];
 
 // Emotion range: three sessions in "full", none in "early".

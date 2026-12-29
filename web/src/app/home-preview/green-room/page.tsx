@@ -22,7 +22,7 @@ const ROWS: Omit<RoomRow, "in_app" | "green_room">[] = [
   { id: "P2-marked-script", metric: "pause", title: "Marked script", instruction: "Pause short at / and long at //.", duration_s: 120, check_type: "pause_at_marks" },
   { id: "P3-power-pause", metric: "pause", title: "Power pause", instruction: "Tell a short story and pause before the punchline.", duration_s: 60, check_type: "power_pause" },
   { id: "P4-comma-full-stop", metric: "pause", title: "Comma and full stop beats", instruction: "One beat at a comma, two beats at a full stop.", duration_s: 120, check_type: "pause_ratio" },
-  { id: "M1-siren", metric: "melody", title: "Siren", instruction: "Glide from your lowest note to your highest and back.", duration_s: 60, check_type: "pitch_range" },
+  { id: "M1-siren", metric: "melody", title: "Siren", instruction: "Slide your voice up through one sentence, then down through the next.", duration_s: 180, check_type: "pitch_range" },
   { id: "M2-move-the-stress", metric: "melody", title: "Move the stress", instruction: "Say one sentence 7 times, stressing a different word each time.", duration_s: 120, check_type: "stress_peaks" },
   { id: "M3-read-to-a-child", metric: "melody", title: "Read it to a child", instruction: "Read a short story as if to a 6-year-old.", duration_s: 120, check_type: "spread_vs_baseline" },
   { id: "M4-pitch-steps", metric: "melody", title: "Pitch steps", instruction: 'Say "ma" on 5 rising steps, then 5 falling.', duration_s: 60, check_type: "pitch_steps" },
@@ -48,8 +48,8 @@ type Query = Promise<Record<string, string | string[] | undefined>>;
 // Sample takes, as the analysis saves them. ?played=none for someone who hasn't played yet.
 const DAY = "2026-12-24";
 const PLAYS: Play[] = [
-  { exercise_id: "M1-siren", local_date: "2026-12-22", passed: true, result: { range_st: 12.6, min_semitones: 10 } },
-  { exercise_id: "M1-siren", local_date: "2026-12-21", passed: false, result: { range_st: 8.1, min_semitones: 10 } },
+  { exercise_id: "M1-siren", local_date: "2026-12-22", passed: true, result: { range_st: 12.6, min_semitones: 8 } },
+  { exercise_id: "M1-siren", local_date: "2026-12-21", passed: false, result: { range_st: 7.1, min_semitones: 8 } },
   { exercise_id: "R5-rush-and-land", local_date: "2026-12-23", passed: true, result: { slower_pct: 31, min_slower_pct: 20 } },
   { exercise_id: "V5-spotlight-flight", local_date: "2026-12-20", passed: true, result: { cleared: 17, gates: 20 } },
   { exercise_id: "P1-swap-the-um", local_date: "2026-12-19", passed: true, result: { fillers_per_min: 1.2, max_per_min: 2 } },

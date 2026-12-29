@@ -10,7 +10,6 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import { LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
 import { Failed } from "@/app/record/submit";
-import { SirenGame } from "./SirenGame";
 import { TwisterGame, TwisterResult } from "./TwisterGame";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
 import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
@@ -38,8 +37,7 @@ const MIN_TAKE_S = 3; // shorter than this is a mis-tap, not an attempt
 
 // Design: Exercise-Intro, Exercise-Recording, Exercise-Pass, Exercise-Fail.
 export function ExerciseScreen({ exercise, prompt, today }: { exercise: ExerciseRow; prompt: Prompt | null; today: Today }) {
-  const sung = exercise.check_type === "pitch_range";
-  const rec = useRecorder({ pitch: sung });
+  const rec = useRecorder();
   const recording = rec.status === "recording" || rec.status === "starting";
   // Which take this is today, counting the ones redone on this screen.
   const [used, setUsed] = useState(today.triesUsed);
@@ -54,7 +52,7 @@ export function ExerciseScreen({ exercise, prompt, today }: { exercise: Exercise
         key={rec.take.id}
         exercise={exercise}
         take={rec.take}
-        track={sung ? rec.pitches : null}
+        track={null}
         paces={twister ? roundPaces(twister, rounds, rec.take.durationS) : null}
         tryNumber={used + 1}
         today={today}
@@ -69,7 +67,6 @@ export function ExerciseScreen({ exercise, prompt, today }: { exercise: Exercise
   // The Green Room's games (#136): what you see while recording. The check is the same.
   const stop = () => rec.elapsed >= MIN_TAKE_S && rec.stop();
   const live = rec.status === "recording";
-  if (recording && sung) return <SirenGame exercise={exercise} pitches={rec.pitches} elapsed={rec.elapsed} live={live} onStop={stop} />;
   if (recording && twister)
     return <TwisterGame exercise={exercise} text={twister} rounds={rounds} elapsed={rec.elapsed} live={live} onRound={() => setRounds((r) => [...r, rec.elapsed])} onStop={stop} />;
 
@@ -99,9 +96,7 @@ export function ExerciseScreen({ exercise, prompt, today }: { exercise: Exercise
               ? "This browser can't record audio. Open Mic Drop in Safari or Chrome."
               : rec.status === "error"
                 ? rec.error
-                : sung
-                  ? "Tap and start sirening"
-                  : "Tap to start"}
+                : "Tap to start"}
           </p>
         )}
         {recording && (
@@ -126,25 +121,6 @@ export function Screen({ exercise, children, busy }: { exercise: ExerciseRow; ch
       </header>
       {children}
     </main>
-  );
-}
-
-// The Siren's demo glide (Exercise-Intro): a picture of the shape, not your voice.
-function SirenDemo() {
-  return (
-    <svg width="100%" height="48" viewBox="0 0 316 48" preserveAspectRatio="none" role="img" aria-label="Demo: the siren glides up and down">
-      <rect x="0" y="0" width="316" height="14" fill="var(--color-up-tint)" />
-      <rect x="0" y="34" width="316" height="14" fill="var(--color-up-tint)" />
-      <line x1="0" y1="24" x2="316" y2="24" stroke="var(--color-line-strong)" strokeWidth="1" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-      <path
-        d="M0 40 C 30 40, 50 6, 80 6 S 130 40, 160 40 S 210 4, 240 5 S 290 38, 316 36"
-        fill="none"
-        stroke="var(--color-ink-2)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
   );
 }
 
@@ -173,7 +149,6 @@ export function Intro({ exercise, prompt }: { exercise: ExerciseRow; prompt: Pro
       )}
       <div className="flex flex-col gap-3 pt-5">
         <p className="text-sm font-medium leading-[1.35]">{exercise.goal.replace(/\.$/, "")}</p>
-        {exercise.check_type === "pitch_range" && <SirenDemo />}
       </div>
     </>
   );
