@@ -101,7 +101,7 @@ export function ProfileView({
         <Link href={preview ? "/home-preview/how-it-works" : "/how-it-works"} className="flex min-h-14 items-center justify-between gap-4 border-t border-line py-3">
           <span className="text-[15px] font-medium leading-[1.2]">How it works</span>
           <span className="flex shrink-0 items-center gap-2 text-[13px] text-ink-2">
-            The five foundations
+            What speaking well takes
             <Chevron />
           </span>
         </Link>

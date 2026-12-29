@@ -166,8 +166,8 @@ const VOICE: { metric: Metric; text: string; picture: ReactNode }[] = [
     text: "How high and low your voice goes. Too flat sounds bored.",
     picture: (
       <span className="flex gap-1.5 text-[17px]">
-        <span className="translate-y-2">up</span>
-        <span className="-translate-y-[9px]">and</span>
+        <span className="-translate-y-[9px]">up</span>
+        <span>and</span>
         <span className="translate-y-2">down</span>
       </span>
     ),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BackLink } from "@/components/BackLink";
 import { FoundationsNext, FoundationsPart, PARTS } from "@/components/Foundations";
 import { useFromTop } from "@/components/useFromTop";
@@ -10,6 +10,8 @@ import { useFromTop } from "@/components/useFromTop";
 export function HowItWorks({ home = "/profile" }: { home?: string }) {
   const router = useRouter();
   const [part, setPart] = useState(0);
+  // Next keeps this page in memory after you leave, so go back to the first screen for next time.
+  useEffect(() => () => setPart(0), []);
   useFromTop(part);
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
