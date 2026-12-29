@@ -1,15 +1,17 @@
 import { notFound } from "next/navigation";
 import { previewsOff } from "@/lib/previews";
-import { Suspense } from "react";
+import { type ComponentProps, Suspense } from "react";
 import { ProfileSkeleton } from "@/app/profile/ProfileSkeleton";
 import { cleanWords } from "@/app/profile/model";
 import { ProfileView } from "@/app/profile/ProfileView";
 import { StreakCard } from "@/components/StreakCard";
 import { TabBarView } from "@/components/TabBar";
+import { addDays } from "@/lib/home/model";
 import type { PushState } from "@/lib/push";
 
 // Development and Vercel previews only (lib/previews.ts): Profile with example values (#61). Changes pretend to save.
 // /home-preview/profile?state=filled (default) | empty
+// &streak=monday (a Monday, not practised yet) | done | new (day one) | lapsed | newyear; default monday
 // &words=kind,bold (up to five; default warm, clear, calm, confident, funny)
 // &reminder=20:00 (on) and &device=ask (default) | ready | blocked | install | unsupported
 export default function Preview(props: PageProps<"/home-preview/profile">) {
@@ -27,6 +29,19 @@ export default function Preview(props: PageProps<"/home-preview/profile">) {
   );
 }
 
+/** `n` days in a row, the last one `to`. */
+const run = (to: string, n: number) => Array.from({ length: n }, (_, i) => addDays(to, -i));
+
+// 28 Dec 2026 is a Monday.
+const STREAKS: Record<string, ComponentProps<typeof StreakCard>> = {
+  monday: { current: 9, longest: 14, today: "2026-12-28", practised: [...run("2026-12-27", 9), ...run("2026-12-16", 14)] },
+  done: { current: 10, longest: 14, today: "2026-12-28", practised: [...run("2026-12-28", 10), ...run("2026-12-16", 14)] },
+  new: { current: 1, longest: 1, today: "2026-12-28", practised: ["2026-12-28"] },
+  lapsed: { current: 0, longest: 14, today: "2026-12-28", practised: run("2026-12-25", 14) },
+  newyear: { current: 100, longest: 100, today: "2027-01-03", practised: run("2027-01-02", 100) },
+  empty: { current: 0, longest: 0, today: "2026-12-28", practised: [] },
+};
+
 const DEVICES: PushState[] = ["ready", "ask", "blocked", "install", "unsupported"];
 
 async function WithState({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -36,13 +51,7 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   const reminder = typeof params.reminder === "string" ? params.reminder : null;
   return (
     <>
-      {/* A Saturday: Tuesday was missed, and today is done. */}
-      <StreakCard
-        current={empty ? 0 : 4}
-        longest={empty ? 0 : 14}
-        today="2026-12-26"
-        practised={empty ? [] : ["2026-12-21", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]}
-      />
+      <StreakCard {...(STREAKS[empty ? "empty" : String(params.streak)] ?? STREAKS.monday)} />
       <ProfileView
         preview
         previewDevice={DEVICES.find((d) => d === params.device)}

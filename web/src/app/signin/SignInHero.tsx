@@ -30,7 +30,7 @@ export function SignInHero() {
         <span className="font-display text-[22px] font-semibold leading-none tracking-[-0.01em]">Mic Drop</span>
       </div>
       <h1 className="font-display text-[36px] font-medium leading-[1.15] tracking-[-0.01em]">A fitness tracker for your voice.</h1>
-      <p className="text-[15px] leading-normal text-ink-2">Record a minute a day. Get five scores. Fix one thing a week.</p>
+      <p className="text-[15px] leading-normal text-ink-2">One short exercise a day. One performance a week. Fix one thing at a time.</p>
     </div>
   );
 }

@@ -112,7 +112,7 @@ These pieces repeat across screens; designing them first makes every screen fast
 
 ## Onboarding screens
 
-First open takes about 5 minutes and ends with a real scorecard, so the person sees value before they're asked to come back. Show a slim progress bar across all onboarding steps (5 steps).
+First open takes about 5 minutes and ends with a real scorecard, so the person sees value before they're asked to come back. Show a slim progress bar across all onboarding steps (7 steps; the name and the three foundations, steps 2 and 3, are described in `design/DESIGN.md`).
 
 ### 1. Sign in
 
@@ -123,7 +123,7 @@ Purpose: get in with no password.
 - After sending: "Check your email" state with the address shown and a "Resend" link.
 - States: sending, sent, invalid email, link expired.
 
-### 2. Your 5 words
+### 4. Your 5 words
 
 Purpose: the workbook's bonus step. These words become the target the Tonality judge listens for.
 
@@ -132,7 +132,7 @@ Purpose: the workbook's bonus step. These words become the target the Tonality j
 - "Continue" enabled once 3 or more words are in; 5 is the goal.
 - These are editable later in Settings.
 
-### 3. Mic check
+### 5. Mic check
 
 Purpose: get microphone permission and check the room before the first real recording.
 
@@ -142,7 +142,7 @@ Purpose: get microphone permission and check the room before the first real reco
 - Result: "Sounds good" or a fix: "Bit noisy. Try a quieter spot", "Too quiet. Hold the phone closer", "Too loud. Move it back a little".
 - States: permission not asked yet, permission denied (with steps to re-enable for iPhone and Chrome), checking, good, noisy, quiet, clipping.
 
-### 4. Add to home screen (iPhone only)
+### 6. Add to home screen (iPhone only)
 
 Purpose: on iPhone, Safari can delete a website's saved recordings after 7 days without a visit unless the app is on the home screen.
 
@@ -150,7 +150,7 @@ Purpose: on iPhone, Safari can delete a website's saved recordings after 7 days 
 - A 3-step illustration: tap Share, tap "Add to Home Screen", tap Add.
 - Why it helps, in one line: "Keeps your recordings safe and opens like an app."
 
-### 5. Baseline recording
+### 7. Baseline recording
 
 Purpose: the first real recording, so the app can find your starting point.
 
@@ -158,7 +158,7 @@ Purpose: the first real recording, so the app can find your starting point.
 - Prompt from the workbook, e.g. "If you could have one superpower, what would it be and why?" with a shuffle option.
 - Target: about 2 minutes (minimum 30 seconds).
 
-### 6. Waiting, then the first scorecard
+### 8. Waiting, then the first scorecard
 
 - Waiting state: "Listening back..." with something to look at for up to 30 seconds, such as the five metric names ticking off one by one as each is analysed (Rate ✓, Pause ✓, Melody...).
 - Then the Scorecard (see Core screens) with an extra reveal card at the top: "Your focus this week: Melody" plus a "Start your first exercise" button. Finishing that exercise starts the streak at day 1.

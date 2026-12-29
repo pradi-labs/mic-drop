@@ -25,6 +25,7 @@ import {
 import { PitchLine } from "@/components/PitchLine";
 import { durationText } from "@/lib/exercise/model";
 import type { Exercise } from "@/lib/home/model";
+import { MOVE_ON_SCORE } from "@/lib/stage/model";
 import { pausesAfter, type Transcript, type WordChoice } from "@/lib/scorecard/words";
 import { TonalityNotes } from "./TonalityNotes";
 import { Votes } from "./Votes";
@@ -91,7 +92,7 @@ export function ScorecardView({ recordedAt, rows, features, previousOverall, rea
           <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-coral-text">Your focus this week</p>
           <h1 className="font-display text-[40px] font-medium leading-none tracking-[-0.02em]">{LABEL[weakest]}</h1>
           <p className="text-[15px] leading-normal text-ink-2">
-            {firstWhy(weakest, byMetric.get(weakest)?.value ?? null)} One exercise a day for 7 days, then we re-test.
+            {firstWhy(weakest, byMetric.get(weakest)?.value ?? null)} One exercise a day{(byMetric.get(weakest)?.score ?? 0) < MOVE_ON_SCORE && `, until it scores ${MOVE_ON_SCORE} or for 4 performances`}.
           </p>
           <p className="font-voice text-xl italic leading-[1.25]">Everyone starts somewhere. Yours is right here.</p>
           <div className="flex flex-col gap-1">

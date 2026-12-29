@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Onboarding, type Step } from "@/app/onboarding/Onboarding";
 
 // Development and Vercel previews only (lib/previews.ts): the onboarding steps with sample data, no mic and no writes.
-// /home-preview/onboarding?step=words | mic | good | quiet | blocked | home
+// /home-preview/onboarding?step=name | how | words | mic | good | quiet | blocked | home
 export default function Preview(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (previewsOff()) notFound();
   return (
@@ -17,14 +17,14 @@ export default function Preview(props: { searchParams: Promise<Record<string, st
 const MIC = { mic: "ready", good: "good", quiet: "quiet", blocked: "blocked" } as const;
 
 async function WithStep({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const step = String((await searchParams).step ?? "words");
+  const step = String((await searchParams).step ?? "name");
   const micCheck = MIC[step as keyof typeof MIC];
-  const start: Step = micCheck ? "mic" : step === "home" ? "home" : "words";
+  const start: Step = micCheck ? "mic" : step === "home" || step === "how" || step === "words" ? step : "name";
   return (
     <Onboarding
       key={step}
       userId="preview"
-      name="Aditya"
+      name={start === "name" ? "" : "Aditya"}
       words={start === "words" ? ["confident", "warm", "clear"] : []}
       start={start}
       preview={{ micCheck: micCheck ?? "ready" }}
