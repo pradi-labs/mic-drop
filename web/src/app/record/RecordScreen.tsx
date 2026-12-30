@@ -72,7 +72,7 @@ export function RecordScreen({ prompts, talk = null, baseline = false }: { promp
     );
   }
 
-  if (rec.status === "blocked") return <MicBlocked onVideo={setVideo} />;
+  if (rec.status === "blocked") return <MicBlocked onVideo={setVideo} firstTake={baseline} />;
 
   if (stopped && rec.take) {
     return (
@@ -98,7 +98,7 @@ export function RecordScreen({ prompts, talk = null, baseline = false }: { promp
         </div>
       )}
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink href={back} prefetch={false} />
+        <BackLink href={back} prefetch={false} reload={baseline} />
         <Timer elapsed={rec.elapsed} active={recording || rec.status === "starting"} talk={!!talk} aim={talk ? "Up to 5 min" : baseline ? "Aim for about 2 min" : undefined} />
       </header>
 
@@ -361,7 +361,7 @@ function Stopped({
         onRerecord={onRerecord}
         top={
           <header className="-mx-2.5 flex items-center justify-between gap-2">
-            <BackLink href={back} prefetch={false} />
+            <BackLink href={back} prefetch={false} reload={baseline} />
           </header>
         }
       />
@@ -376,7 +376,7 @@ function Stopped({
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink href={back} prefetch={false} />
+        <BackLink href={back} prefetch={false} reload={baseline} />
       </header>
       <section className="flex flex-col gap-3 pt-6">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
@@ -464,11 +464,11 @@ function SaveStatus({ state }: { state: SaveState }) {
 }
 
 // `onVideo`: on the Record screen a video's sound can still be the take (#93), mic or not.
-export function MicBlocked({ onVideo }: { onVideo?: (take: Take) => void } = {}) {
+export function MicBlocked({ onVideo, firstTake = false }: { onVideo?: (take: Take) => void; firstTake?: boolean } = {}) {
   return (
     <main className="flex min-h-dvh flex-col px-6 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center">
-        <BackLink prefetch={false} />
+        <BackLink prefetch={false} reload={firstTake} />
       </header>
       <div className="flex-1" />
       <section className="flex flex-col gap-3.5">
