@@ -336,6 +336,7 @@ function Stopped({
   onRerecord: () => void;
 }) {
   const d = take.durationS;
+  // Back here is never a full page load: that would lose a take that isn't sent yet.
   const back = talk ? "/green-room/prep" : "/";
   const tooShort = d < MIN_SECONDS;
   const rangeLabel = tooShort
@@ -361,7 +362,7 @@ function Stopped({
         onRerecord={onRerecord}
         top={
           <header className="-mx-2.5 flex items-center justify-between gap-2">
-            <BackLink href={back} prefetch={false} reload={baseline} />
+            <BackLink href={back} prefetch={false} />
           </header>
         }
       />
@@ -376,7 +377,7 @@ function Stopped({
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-10">
       <header className="-mx-2.5 flex items-center justify-between gap-2">
-        <BackLink href={back} prefetch={false} reload={baseline} />
+        <BackLink href={back} prefetch={false} />
       </header>
       <section className="flex flex-col gap-3 pt-6">
         <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">
