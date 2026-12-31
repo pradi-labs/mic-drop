@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Result } from "@/app/exercise/[id]/ExerciseScreen";
 import { SirenCards } from "@/app/exercise/[id]/Siren";
-import { TwisterGame, TwisterResult } from "@/app/exercise/[id]/TwisterGame";
+import { TwisterScreen } from "@/app/exercise/[id]/Twister";
+import { TwisterResult } from "@/app/exercise/[id]/TwisterResult";
 import { type ExerciseRow, type Figure, outcomeFrom } from "@/lib/exercise/model";
 import { CARDS } from "@/lib/exercise/rush";
 import { cardsFor } from "@/lib/exercise/slides";
@@ -18,12 +18,12 @@ const FIGURE: Record<string, Figure | null> = {
 };
 
 // The tongue twister (#123), as the analysis replies.
-const TWISTER_GOAL = "Goal 85% at 110+ words a minute";
-const TWISTER: Record<string, Figure | null> = {
-  pass: { number: "95%", unit: "of the words clear", goal: TWISTER_GOAL, tip: "At 128 words a minute." },
-  fail: { number: "71%", unit: "of the words clear", goal: TWISTER_GOAL, tip: "Tripped on: sells, surely. Slow down for those." },
-  lastfail: { number: "92%", unit: "of the words clear", goal: TWISTER_GOAL, tip: "Clear, but slow: 90 words a minute. Try it a little faster." },
-  unmeasured: null,
+const TWISTER_GOAL = { min_clear_pct: 85, min_pace_wpm: 110 };
+const TWISTER: Record<string, Record<string, unknown>> = {
+  pass: { ...TWISTER_GOAL, clear_pct: 95, pace_wpm: 128, tip: "At 128 words a minute." },
+  fail: { ...TWISTER_GOAL, clear_pct: 71, pace_wpm: 142, tip: "Tripped on: sells, surely. Slow down for those." },
+  lastfail: { ...TWISTER_GOAL, clear_pct: 92, pace_wpm: 90, tip: "Clear, but slow: 90 words a minute. Try it a little faster." },
+  unmeasured: { summary: "No tongue twister heard. Try again a little closer to the mic." },
 };
 
 // Rush and Land (#134), as the analysis replies.
@@ -83,12 +83,12 @@ function sirens(width: number): (number | null)[] {
 export function ResultPreview({ exercise, state, ownStory = false }: { exercise: ExerciseRow; ownStory?: boolean; state: "pass" | "fail" | "lastfail" | "unmeasured" }) {
   const passed = state === "pass" ? true : state === "unmeasured" ? null : false;
   const sung = exercise.check_type === "pitch_range";
-  if (passed && exercise.check_type === "tongue_twister")
-    return <TwisterResult exercise={exercise} outcome={{ passed, summary: "", figure: TWISTER.pass }} paces={[96, 128, 164]} streak={6} />;
+  if (exercise.check_type === "tongue_twister")
+    return <TwisterResult exercise={exercise} outcome={outcomeFrom({ exercise: { passed, result: TWISTER[state] } })} tryNumber={state === "lastfail" ? 3 : 1} onAgain={() => location.reload()} />;
   return (
     <Result
       exercise={exercise}
-      outcome={ownStory && passed !== null ? own(passed) : exercise.check_type === "rush_and_land" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : exercise.check_type === "tongue_twister" ? TWISTER[state] : null }}
+      outcome={ownStory && passed !== null ? own(passed) : exercise.check_type === "rush_and_land" ? rush(state) : { passed, summary: state === "unmeasured" ? "Couldn't hear enough voice to measure." : "", figure: sung ? FIGURE[state] : null }}
       track={sung && passed !== null ? sirens(passed ? 6.5 : 3.5) : null}
       tryNumber={state === "lastfail" ? 3 : 1}
       today={{ triesUsed: 0, streak: 5, doneToday: false }}
@@ -97,12 +97,11 @@ export function ResultPreview({ exercise, state, ownStory = false }: { exercise:
   );
 }
 
-/** The games mid-take (#136), without a mic: one of the Siren's sentences, or round 2 of the twister. */
+/** The games mid-take (#136), without a mic: one of the Siren's sentences, or the twister. */
 export function PlayingPreview({ exercise, text, at = 0 }: { exercise: ExerciseRow; text: string; at?: number }) {
-  const [rounds, setRounds] = useState([5.2]);
   const nothing = () => {};
   if (exercise.check_type === "tongue_twister")
-    return <TwisterGame exercise={exercise} text={text} rounds={rounds} elapsed={9} live onRound={() => setRounds((r) => [...r, 8])} onStop={nothing} />;
+    return <TwisterScreen exercise={exercise} text={text} status="recording" elapsed={9} tryNumber={1} onTap={nothing} />;
   const cards = cardsFor("2026-12-29");
   const card = cards[Math.min(at, cards.length - 1)] ?? cards[0];
   return <SirenCards exercise={exercise} cards={cards} elapsed={card.start + 2} live tryNumber={1} onStop={nothing} />;

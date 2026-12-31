@@ -32,7 +32,7 @@ const BLURB: Record<string, string> = {
   "M1-siren": "Slide up one sentence, down the next.",
   "R5-rush-and-land": "Rush the details, land the big moments.",
   "V5-spotlight-flight": "Your voice flies the light.",
-  "A1-tongue-twister": "Fast, crisp, no tangles.",
+  "A1-tongue-twister": "Say it 3 times, clearly.",
   "P1-swap-the-um": "Swap every um for a silent beat.",
   "T5-emotion-range": "Same lines, three different moods.",
   "V2-land-the-last-word": "Full energy to the very last word.",

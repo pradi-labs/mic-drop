@@ -93,7 +93,7 @@ function Mirror({ href, text, day }: { href: string; text: string; day: string }
       </div>
       <p className={`relative font-voice italic leading-[1.2] ${size}`}>&ldquo;{text}&rdquo;</p>
       <div className="relative flex items-center justify-between gap-3">
-        <span className="text-xs leading-[1.3] text-ink-2">Say it 3 times, faster each time</span>
+        <span className="text-xs leading-[1.3] text-ink-2">Say it 3 times</span>
         <Link
           href={href}
           aria-label="Try the twister of the day"

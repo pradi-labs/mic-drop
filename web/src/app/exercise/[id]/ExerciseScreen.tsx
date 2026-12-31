@@ -10,27 +10,24 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import { LevelMeter, MicBlocked } from "@/app/record/RecordScreen";
 import { Failed } from "@/app/record/submit";
-import { TwisterGame, TwisterResult } from "./TwisterGame";
+import { TwisterResult } from "./TwisterResult";
 import { fromSubmit, type Failure } from "@/lib/analysis/failure";
 import { SubmitError, requestAnalysis, uploadTake } from "@/lib/analysis/submit";
 import { saveOnDevice, deleteRecording, getDevice, saveRecording } from "@/lib/device/store";
 import { GROUP_LABEL, type ExerciseRow, type Outcome, cue, durationText, outcomeFrom, paceShare } from "@/lib/exercise/model";
 import type { Marks } from "@/lib/exercise/rush";
-import { roundPaces } from "@/lib/game/rounds";
 import { formatShort, type Take } from "@/lib/recorder/take";
 import { useRecorder } from "@/lib/recorder/useRecorder";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { ExerciseBack } from "./ExerciseBack";
 
-/** `label` is the card's heading when it isn't a question to answer ("Today's twister"). */
-export type Prompt = { id: string; text: string; label?: string };
+export type Prompt = { id: string; text: string };
 
 /** Where today stands: takes already used of this exercise, and the streak before today. */
 export type Today = {
   triesUsed: number;
   streak: number;
   doneToday: boolean;
-  twisterStreak?: number; // the tongue twister's own: days in a row up to yesterday
 };
 
 const MIN_TAKE_S = 3; // shorter than this is a mis-tap, not an attempt
@@ -42,9 +39,6 @@ export function ExerciseScreen({ exercise, prompt, today }: { exercise: Exercise
   // Which take this is today, counting the ones redone on this screen.
   const [used, setUsed] = useState(today.triesUsed);
 
-  const twister = exercise.check_type === "tongue_twister" && prompt ? prompt.text : null;
-  const [rounds, setRounds] = useState<number[]>([]); // the twister's "next round" taps, in seconds
-
   if (rec.status === "blocked") return <MicBlocked />;
   if (rec.status === "stopped" && rec.take)
     return (
@@ -53,22 +47,14 @@ export function ExerciseScreen({ exercise, prompt, today }: { exercise: Exercise
         exercise={exercise}
         take={rec.take}
         track={null}
-        paces={twister ? roundPaces(twister, rounds, rec.take.durationS) : null}
         tryNumber={used + 1}
         today={today}
         onAgain={() => {
           setUsed((u) => u + 1);
-          setRounds([]);
           rec.reset();
         }}
       />
     );
-
-  // The Green Room's games (#136): what you see while recording. The check is the same.
-  const stop = () => rec.elapsed >= MIN_TAKE_S && rec.stop();
-  const live = rec.status === "recording";
-  if (recording && twister)
-    return <TwisterGame exercise={exercise} text={twister} rounds={rounds} elapsed={rec.elapsed} live={live} onRound={() => setRounds((r) => [...r, rec.elapsed])} onStop={stop} />;
 
   return (
     <Screen exercise={exercise}>
@@ -143,7 +129,7 @@ export function Intro({ exercise, prompt }: { exercise: ExerciseRow; prompt: Pro
       </ol>
       {prompt && (
         <div className="mt-5 rounded-[14px] border border-line bg-card px-4 py-3.5">
-          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">{prompt.label ?? "Your prompt"}</p>
+          <p className="text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-ink-2">Your prompt</p>
           <p className="mt-2 font-display text-lg font-medium leading-[1.3]">{prompt.text}</p>
         </div>
       )}
@@ -222,7 +208,6 @@ export function Check({
   take,
   marks,
   track,
-  paces = null,
   tryNumber,
   today,
   onAgain,
@@ -231,7 +216,6 @@ export function Check({
   take: Take;
   marks?: Marks; // Rush and Land: when each card was tapped, and its words
   track: (number | null)[] | null;
-  paces?: number[] | null; // the twister: words a minute in each round
   tryNumber: number;
   today: Today;
   onAgain: () => void;
@@ -284,12 +268,12 @@ export function Check({
     return <Failed failure={failure} onRetry={() => void run()} onRerecord={again} />;
   // Today's first pass: the streak moment, then Stage (#79). A later pass shows the result.
   // Rush and Land shows its eight cards, or your story, first: they're the point of the exercise. The twister
-  // shows its stars first (#136).
+  // shows how clear and how quick it was first (#165).
   const firstPass = outcome?.passed === true && !today.doneToday;
   const twister = exercise.check_type === "tongue_twister";
   if (phase === "result" && firstPass && (seen || !(outcome.cards || outcome.story || twister))) return <StreakMoment days={today.streak + 1} />;
-  if (phase === "result" && outcome?.passed && twister)
-    return <TwisterResult exercise={exercise} outcome={outcome} paces={paces} streak={(today.twisterStreak ?? 0) + 1} onDone={firstPass ? () => setSeen(true) : undefined} />;
+  if (phase === "result" && outcome && twister)
+    return <TwisterResult exercise={exercise} outcome={outcome} tryNumber={tryNumber} onAgain={again} onDone={firstPass ? () => setSeen(true) : undefined} />;
   if (phase === "result" && outcome)
     return <Result exercise={exercise} outcome={outcome} track={track} tryNumber={tryNumber} today={today} onAgain={again} onDone={firstPass ? () => setSeen(true) : undefined} />;
   return <Checking exercise={exercise} phase={phase} />;

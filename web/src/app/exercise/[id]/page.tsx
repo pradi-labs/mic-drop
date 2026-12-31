@@ -7,10 +7,11 @@ import { ExerciseDone } from "./ExerciseDone";
 import { ExerciseScreen, type Prompt, type Today } from "./ExerciseScreen";
 import { TRIES_PER_DAY } from "@/lib/stage/model";
 import { twisterFor } from "@/lib/stage/twisters";
-import { twisterStreak } from "@/lib/greenroom/lineup";
+import { twisterOf } from "@/lib/exercise/twister";
 import { localDate } from "@/lib/home/model";
 import { RushAndLand } from "./RushAndLand";
 import { Siren } from "./Siren";
+import { Twister } from "./Twister";
 import { cardsOf, storyOf, tapsNote } from "@/lib/exercise/rush";
 import { GameExercise } from "./GameExercise";
 import { Failed } from "@/app/record/submit";
@@ -67,7 +68,7 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
     const pass = takes.find((t) => t.passed) ?? takes[0];
     const result = pass?.result as Record<string, unknown> | null | undefined;
     const summary = result?.summary;
-    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} story={storyOf(result)} note={tapsNote(result)} />;
+    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} story={storyOf(result)} note={tapsNote(result)} twister={twisterOf(result)} />;
   }
 
   // An old link to a library exercise (#58): the analysis would refuse the take, so say so before
@@ -104,20 +105,12 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   // Siren (#158): the day's sentences, one at a time.
   if (exercise.check_type === "pitch_range") return <Siren exercise={exercise} day={day} today={today} />;
 
+  // The tongue twister (#123, #165): the day's, the same one Stage shows.
+  if (exercise.check_type === "tongue_twister") return <Twister exercise={exercise} text={twisterFor(day)} today={today} />;
+
   // Exercises without a script answer a prompt (P1 "Swap the um").
-  // The tongue twister (#123) is the day's, the same one Stage shows.
   let prompt: Prompt | null = null;
-  if (exercise.check_type === "tongue_twister") {
-    prompt = { id: "", text: twisterFor(day), label: "Today’s twister" };
-    const { data: passes } = await supabase
-      .from("exercise_sessions")
-      .select("local_date, passed")
-      .eq("user_id", userId)
-      .eq("exercise_id", exercise.id)
-      .eq("passed", true)
-      .order("local_date", { ascending: false });
-    today.twisterStreak = twisterStreak(passes ?? [], day);
-  } else if (!exercise.script) {
+  if (!exercise.script) {
     const { data: prompts } = await supabase.from("prompts").select("id, text");
     prompt = pickOne(prompts ?? []) ?? { id: "", text: "Tell me about yourself." };
   }

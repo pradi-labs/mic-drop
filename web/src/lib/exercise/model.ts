@@ -2,6 +2,7 @@
 // it reads the check that /analyze returns for a `kind = 'exercise'` take (#40, #45).
 
 import { type PaceRow, type StoryLine, cardsOf, storyOf, tapsNote } from "./rush";
+import { type TwisterScore, twisterOf } from "./twister";
 import { LABEL, type Metric } from "@/lib/scorecard/model";
 
 /** What an exercise practises: a scored metric, or Articulation (#123), which has exercises but no score. */
@@ -21,7 +22,7 @@ export type ExerciseRow = {
 };
 
 /** passed: true or false, or null when nothing could be measured ("try again", not "failed"). */
-export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null; cards?: PaceRow[] | null; story?: StoryLine[] | null; note?: string | null };
+export type Outcome = { passed: boolean | null; summary: string; figure?: Figure | null; cards?: PaceRow[] | null; story?: StoryLine[] | null; twister?: TwisterScore | null; note?: string | null };
 
 export const PACE_WPM = 140; // R1: the bar shows where you should be at this pace
 
@@ -38,6 +39,7 @@ export function outcomeFrom(reply: Record<string, unknown>): Outcome {
     figure: figureOf(resultFrom(reply)),
     cards: cardsOf(resultFrom(reply)),
     story: storyOf(resultFrom(reply)),
+    twister: twisterOf(resultFrom(reply)),
     note: tapsNote(resultFrom(reply)),
   };
 }
