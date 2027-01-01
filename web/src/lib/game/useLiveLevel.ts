@@ -18,6 +18,7 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const bufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
+  const visitRef = useRef(0); // goes up each time the screen goes away
   const simRef = useRef<"soft" | "normal" | "loud">("soft");
 
   const stop = useCallback(() => {
@@ -28,7 +29,15 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
     analyserRef.current = null;
   }, []);
 
-  useEffect(() => stop, [stop]);
+  // The screen went away: let the mic go, and forget a start that's still waiting for it.
+  useEffect(
+    () => () => {
+      visitRef.current += 1;
+      stop();
+      setStatus((s) => (s === "starting" || s === "live" ? "idle" : s));
+    },
+    [stop],
+  );
 
   useEffect(() => {
     if (!simulate) return;
@@ -60,14 +69,20 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
     }
     if (analyserRef.current) return true;
     setStatus("starting");
+    const visit = visitRef.current;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: false, channelCount: 1 },
       });
     } catch (e) {
+      if (visit !== visitRef.current) return false;
       const name = (e as DOMException)?.name;
       setStatus(name === "NotAllowedError" || name === "SecurityError" ? "blocked" : "error");
+      return false;
+    }
+    if (visit !== visitRef.current) {
+      stream.getTracks().forEach((t) => t.stop());
       return false;
     }
     streamRef.current = stream;
@@ -76,6 +91,7 @@ export function useLiveLevel({ simulate = false }: { simulate?: boolean } = {}) 
     const ctx = new Ctx();
     ctxRef.current = ctx;
     if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+    if (visit !== visitRef.current) return false;
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024; // about 21 ms at 48 kHz: quick enough to steer by
     ctx.createMediaStreamSource(stream).connect(analyser);

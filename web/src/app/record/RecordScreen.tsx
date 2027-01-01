@@ -52,6 +52,7 @@ export function RecordScreen({ prompts, talk = null, baseline = false }: { promp
       if (rec.elapsed < MIN_SECONDS) setConfirmShort(true);
       else rec.stop();
     } else {
+      setConfirmShort(false); // still open if you left from it
       rec.start(prompt.id || null);
     }
   }
