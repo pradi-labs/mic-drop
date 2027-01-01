@@ -41,6 +41,12 @@ def test_slips_fail_and_are_named():
     assert r["result"]["tip"] == "Tripped on: sells, surely. Slow down for those."
 
 
+def test_slips_at_a_slow_pace_dont_say_to_slow_down():
+    slipped = SHELLS.replace("sells", "shells").replace("surely", "sorely")
+    r = say(" ".join([slipped] * 3), wpm=85)
+    assert r["passed"] is False and r["result"]["tip"] == "Tripped on: sells, surely."
+
+
 def test_one_slip_in_three_goes_still_passes():
     r = say(f"{SHELLS} {SHELLS} {SHELLS.replace('surely', 'sorely')}")
     assert r["passed"] is True and r["result"]["clear_pct"] < 100

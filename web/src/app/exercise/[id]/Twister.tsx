@@ -87,7 +87,7 @@ export function TwisterScreen({ exercise, text, status, error = "", elapsed, try
                 ? "Allow the microphone to start"
                 : recording
                   ? "Listening. Tap when you’ve said it 3 times"
-                  : "Tap and say it 3 times"}
+                  : "Tap, then say it 3 times in a row, clearly and quickly"}
         </p>
       </div>
     </GameScreen>

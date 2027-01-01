@@ -1,8 +1,8 @@
 import { GROUP_LABEL, type ExerciseRow } from "@/lib/exercise/model";
 import { ExerciseBack } from "./ExerciseBack";
 
-// The Green Room's game screens (#136): the title and one line on how to play, a green board
-// with its numbers along the top, and whatever goes under it.
+// The Green Room's game screens (#136): the title and one line on how to play, a green board,
+// and whatever goes under it.
 
 export function GameScreen({ exercise, title, line, children }: { exercise: ExerciseRow; title: string; line?: string; children: React.ReactNode }) {
   return (
@@ -28,14 +28,5 @@ export function Board({ className = "", children }: { className?: string; childr
     >
       {children}
     </div>
-  );
-}
-
-export function Stat({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <span className="inline-flex flex-col gap-[3px] rounded-[12px] border border-white/16 bg-white/12 px-2.5 py-2">
-      <span className="text-[10px] uppercase leading-none tracking-[0.08em] text-cream/80">{label}</span>
-      <span className="tabular font-display text-base font-medium leading-none text-cream">{children}</span>
-    </span>
   );
 }

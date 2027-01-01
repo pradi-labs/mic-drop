@@ -128,7 +128,9 @@ def tongue_twister(params: dict, m: dict, baseline: dict | None = None) -> dict:
     if said["heard"] < said["words"] * 0.75:
         tip = f"Say it {times} times in a row."
     elif clear < goal * 100:
-        tip = f"Tripped on: {', '.join(said['missed'][:3])}. Slow down for those."
+        tip = f"Tripped on: {', '.join(said['missed'][:3])}."
+        if pace >= pace_goal:  # under it, "slow down" would go against the speed goal
+            tip += " Slow down for those."
     elif pace < pace_goal:
         tip = f"Clear, but slow: {pace} words a minute. Try it a little faster."
     else:

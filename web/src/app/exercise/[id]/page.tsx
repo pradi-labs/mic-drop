@@ -67,8 +67,10 @@ async function WithExercise({ params }: { params: Promise<{ id: string }> }) {
   if (passedThis || takes.length >= TRIES_PER_DAY) {
     const pass = takes.find((t) => t.passed) ?? takes[0];
     const result = pass?.result as Record<string, unknown> | null | undefined;
-    const summary = result?.summary;
-    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} story={storyOf(result)} note={tapsNote(result)} twister={twisterOf(result)} />;
+    const twister = twisterOf(result);
+    // A twister nobody heard: its summary says to try again, which waits for tomorrow now.
+    const summary = exercise.check_type === "tongue_twister" && !twister ? "We couldn’t hear the twister this time." : result?.summary;
+    return <ExerciseDone exercise={exercise} passed={passedThis} summary={typeof summary === "string" ? summary : null} cards={cardsOf(result)} story={storyOf(result)} note={tapsNote(result)} twister={twister} />;
   }
 
   // An old link to a library exercise (#58): the analysis would refuse the take, so say so before

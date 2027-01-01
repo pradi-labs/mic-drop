@@ -8,8 +8,9 @@ import { GameScreen } from "./GameBoard";
 export function TwisterResult({ exercise, outcome, tryNumber, onAgain, onDone }: { exercise: ExerciseRow; outcome: Outcome; tryNumber: number; onAgain: () => void; onDone?: () => void }) {
   const { passed, twister, figure, summary } = outcome;
   const left = Math.max(0, TRIES_PER_DAY - tryNumber);
-  const title = passed ? "Clean and quick." : passed === null ? "Let’s try that again." : left ? "So close." : "That’s it for today.";
-  const note = passed ? null : (figure?.tip ?? summary);
+  const title = passed ? "Clean and quick." : !left ? "That’s it for today." : passed === null ? "Let’s try that again." : "So close.";
+  // Nothing was heard: the summary says to try again, which the last try can't.
+  const note = passed ? null : passed === null && !left ? "We couldn’t hear the twister this time." : (figure?.tip ?? summary);
   return (
     <GameScreen exercise={exercise} title={title}>
       <div role="status" className="flex flex-col gap-4 pt-5">
