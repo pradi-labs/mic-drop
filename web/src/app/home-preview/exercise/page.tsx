@@ -8,6 +8,7 @@ import { StreakMoment } from "@/components/StreakMoment";
 import { TWISTERS } from "@/lib/stage/twisters";
 import { RushAndLand } from "@/app/exercise/[id]/RushAndLand";
 import { Siren } from "@/app/exercise/[id]/Siren";
+import { Twister } from "@/app/exercise/[id]/Twister";
 import { PlayingPreview, ResultPreview } from "./ResultPreview";
 
 // Development and Vercel previews only (lib/previews.ts): the exercise screen (#43) with example rows.
@@ -15,7 +16,7 @@ import { PlayingPreview, ResultPreview } from "./ResultPreview";
 // without the recorder, for a browser with the mic blocked) | pass | fail | lastfail | unmeasured
 // r5 takes &days=0 (default: the example first) | 1 or 2 (with the words) | 3 (your own story, also with
 // state=pass|fail)
-// | playing (m1 and a1: the game mid-take, #136; m1 takes &at=0 to 23, the sentence on screen)
+// | playing (m1 and a1: mid-take, #136; a1 takes &twister=0 to 39, 4 is the longest, and &used=0 to 2; m1 takes &at=0 to 23, the sentence on screen)
 // | moment (today's first pass: the streak moment, #79, which goes back to /home-preview)
 const ROWS: Record<string, ExerciseRow> = {
   r5: {
@@ -92,8 +93,9 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
   if (state === "loading") return q.ex === "record" ? <RecordSkeleton /> : <ExerciseSkeleton />;
   if (state === "moment") return <StreakMoment days={6} home="/home-preview" />;
   if (state === "pass" || state === "fail" || state === "lastfail" || state === "unmeasured") return <ResultPreview exercise={exercise} state={state} ownStory={exercise.id === "R5-rush-and-land" && Number(q.days) >= 3} />;
-  const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : exercise.id === "A1-tongue-twister" ? { id: "", text: TWISTERS[Number(q.twister ?? 0) % TWISTERS.length], label: "Today’s twister" } : null;
-  if (state === "playing" && (exercise.check_type === "pitch_range" || prompt?.label)) return <PlayingPreview exercise={exercise} text={prompt?.text ?? ""} at={Number(q.at ?? 0)} />;
+  const prompt = exercise.id === "P1-swap-the-um" ? { id: "", text: "What's a small thing that made your week better?" } : null;
+  const twister = exercise.check_type === "tongue_twister" ? TWISTERS[Number(q.twister ?? 0) % TWISTERS.length] : null;
+  if (state === "playing" && (exercise.check_type === "pitch_range" || twister)) return <PlayingPreview exercise={exercise} text={twister ?? ""} at={Number(q.at ?? 0)} />;
   if (state === "steps")
     return (
       <main className="flex min-h-dvh flex-col px-5 pt-[52px] pb-8">
@@ -102,5 +104,6 @@ async function WithState({ searchParams }: { searchParams: Promise<Record<string
     );
   if (exercise.check_type === "rush_and_land") return <RushAndLand exercise={exercise} day="2026-12-24" today={{ triesUsed: 0, streak: 5, doneToday: false }} daysDone={Number(q.days ?? 0)} />;
   if (exercise.check_type === "pitch_range") return <Siren exercise={exercise} day="2026-12-29" today={{ triesUsed: 0, streak: 5, doneToday: false }} />;
+  if (twister) return <Twister exercise={exercise} text={twister} today={{ triesUsed: Number(q.used ?? 0), streak: 5, doneToday: false }} />;
   return <ExerciseScreen exercise={exercise} prompt={prompt} today={{ triesUsed: 1, streak: 5, doneToday: false }} />;
 }
