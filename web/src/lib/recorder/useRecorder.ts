@@ -68,6 +68,7 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
   const startedAtRef = useRef(0);
   const startedIsoRef = useRef("");
   const promptIdRef = useRef<string | null>(null);
+  const visitRef = useRef(0); // goes up each time the screen goes away
 
   // Before the first tap: is the mic already blocked? Not every browser can answer this
   // (older Safari throws), and then we find out when recording starts.
@@ -111,16 +112,22 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
     audioCtxRef.current = null;
   }, []);
 
-  // Stop everything if the screen goes away mid-recording.
+  // Stop everything if the screen goes away mid-recording. Next keeps the screen alive (hidden)
+  // for when you come back, so it also goes back to the start: otherwise it would still say
+  // "recording", with nothing to stop. A finished take stays.
   useEffect(
     () => () => {
+      visitRef.current += 1;
       const r = recorderRef.current;
       if (r && r.state !== "inactive") {
         r.ondataavailable = null;
         r.onstop = null;
         r.stop();
+        setElapsed(0);
+        setLevels(Array(METER_BARS).fill(0));
       }
       releaseMic();
+      setStatus((s) => (s === "recording" || s === "starting" ? "ready" : s));
     },
     [releaseMic],
   );
@@ -140,6 +147,7 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
       setTake(null);
       setStatus("starting");
       promptIdRef.current = promptId;
+      const visit = visitRef.current;
 
       let stream: MediaStream;
       try {
@@ -154,6 +162,7 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
           },
         });
       } catch (e) {
+        if (visit !== visitRef.current) return;
         const name = (e as DOMException)?.name;
         if (name === "NotAllowedError" || name === "SecurityError") setStatus("blocked");
         else {
@@ -166,6 +175,11 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
         }
         return;
       }
+      // Left while the phone was asking for the mic: don't record a screen nobody sees.
+      if (visit !== visitRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
 
       // Level meter. The AudioContext is created inside the tap so iPhone Safari lets it run.
@@ -175,6 +189,7 @@ export function useRecorder({ pitch = false, maxSeconds = HARD_STOP_SECONDS }: {
       const ctx = new Ctx();
       audioCtxRef.current = ctx;
       if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+      if (visit !== visitRef.current) return; // left just now: the mic is already released
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       ctx.createMediaStreamSource(stream).connect(analyser);
