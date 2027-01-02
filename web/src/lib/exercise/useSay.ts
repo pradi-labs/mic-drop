@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 const RATE = 0.8; // a little slower than talking, so each sound can be heard
 const START_WITHIN_MS = 5000; // some phones never start and never say why
+const MS_PER_LETTER = 150; // about twice as long as a sentence takes: past that, the voice has died
 
 type Saying = { state: "idle" | "waiting" | "failed" } | { state: "speaking"; from: number; to: number }; // the word being said
 
@@ -62,6 +63,7 @@ export function useSay(text: string) {
       u.onstart = () => {
         if (mine !== run.current) return;
         clearTimeout(timer.current);
+        timer.current = setTimeout(fail, START_WITHIN_MS + part[0].length * MS_PER_LETTER);
         setSaying({ state: "speaking", from: 0, to: 0 });
       };
       u.onboundary = (e) => {
