@@ -88,6 +88,14 @@ export function SpotlightFlight({
   const [saved, setSaved] = useState<"saving" | "saved" | "failed" | null>(null);
   const [played, setPlayed] = useState(0); // rounds that count from this visit (saving or saved)
 
+  // Leaving mid-round ends it: the mic is gone, so the round would play on without hearing you,
+  // and could use a try. Coming back starts from the intro. A result stays.
+  useEffect(
+    () => () =>
+      setPhase((p) => (p.name === "soft" || p.name === "loud" || p.name === "countdown" || p.name === "play" ? { name: "intro" } : p)),
+    [],
+  );
+
   const begin = useCallback(async () => {
     setSaved(null);
     if (demo) {
