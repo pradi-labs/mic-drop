@@ -173,10 +173,15 @@ body {
 .title-card[data-leaving] { animation: fade-out 150ms ease-out both; }
 .curtains-up { animation: fade-in 180ms ease-out 100ms both; }
 .rope-back { animation: fade-in 300ms ease-out 200ms both; }
+/* The Performance's controls, as the stage is lit: each piece fades, never a group holding glass. */
+.live-ui[data-in] > :not([data-group]),
+.live-ui[data-in] > [data-group] > * { animation: fade-in var(--live-ui) ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .title-card,
   .rope-back,
-  .curtains-up { animation: none; }
+  .curtains-up,
+  .live-ui[data-in] > :not([data-group]),
+  .live-ui[data-in] > [data-group] > * { animation: none; }
   .title-card[data-leaving] { display: none; }
 }
 

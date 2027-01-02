@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { RecordButton } from "@/components/ui/RecordButton";
 import { Applause } from "@/components/stage/Applause";
@@ -175,10 +175,13 @@ export function PerformanceScreen({
       {/* Stays through the opening so it can fade out as the curtains part (#119). */}
       {(phase === "closed" || (phase === "opening" && held01 === null)) && <TitleCard name={name} week={week} leaving={phase === "opening"} />}
 
-      {/* The live UI: close, timer, prompt or meter, record. Fades in once the stage is lit. */}
+      {/* The live UI: close, timer, prompt or meter, record. Fades in once the stage is lit.
+          Each piece fades by itself (globals.css): while a group fades, the glass inside it can't
+          blur the stage behind, so the blur used to snap on at the end. */}
       <div
-        className="absolute inset-0 z-[8] text-[#FFF7EE] transition-opacity ease-out motion-reduce:transition-none"
-        style={{ opacity: uiShown ? 1 : 0, visibility: uiShown ? "visible" : "hidden", transitionDuration: `${LIVE_UI_MS}ms` }}
+        className="live-ui absolute inset-0 z-[8] text-[#FFF7EE]"
+        data-in={phase === "ready" || undefined}
+        style={{ visibility: uiShown ? "visible" : "hidden", "--live-ui": `${LIVE_UI_MS}ms` } as CSSProperties}
       >
         <button
           type="button"
@@ -199,7 +202,7 @@ export function PerformanceScreen({
         {phase === "bow" && set && <ShortSet take={set} onAgain={again} />}
 
         {(phase === "ready" || phase === "live") && (
-          <div className="absolute inset-x-0 bottom-[30px] flex flex-col items-center gap-2.5">
+          <div data-group className="absolute inset-x-0 bottom-[30px] flex flex-col items-center gap-2.5">
             <span className="rounded-full shadow-[0_0_0_10px_rgba(255,200,61,0.12),0_0_40px_6px_rgba(255,200,61,0.35)]">
               <RecordButton
                 size={76}
