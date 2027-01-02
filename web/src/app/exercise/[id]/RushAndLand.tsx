@@ -237,7 +237,7 @@ function Dots({ at }: { at: number }) {
   );
 }
 
-/** The example: the text looks like its speed. Fast is tight and slanted, slow is big with a line per sentence. */
+/** The example: the text looks like its speed. Fast is tight and slanted, slow is upright with a line per sentence. */
 function ReadStory({ exercise, onDone }: { exercise: ExerciseRow; onDone: (seconds: number[]) => void }) {
   const [at, setAt] = useState(0);
   const seconds = useRef<number[]>([]);
@@ -265,7 +265,7 @@ function ReadStory({ exercise, onDone }: { exercise: ExerciseRow; onDone: (secon
         ) : (
           <div className="flex flex-col gap-4">
             {part.text.split(/(?<=[.!?]”?)\s+/).map((line, i) => (
-              <p key={i} className="font-display text-[27px] font-medium leading-[1.3] tracking-[0.02em] [word-spacing:0.12em]">
+              <p key={i} className="text-[25px] leading-[1.35]">
                 {line}
               </p>
             ))}

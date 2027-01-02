@@ -102,11 +102,12 @@ export function Valance({ lit = 0 }: { lit?: number }) {
  */
 export function ClosedCurtains() {
   return (
+    // Each panel is 1px over half: on a 393px iPhone, exact halves left a light line down the middle.
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3]">
-      <div data-panel="left" className="absolute inset-y-0 left-0 w-1/2">
+      <div data-panel="left" className="absolute inset-y-0 left-0 w-[calc(50%+1px)]">
         <StraightPanel />
       </div>
-      <div data-panel="right" className="absolute inset-y-0 right-0 w-1/2 -scale-x-100">
+      <div data-panel="right" className="absolute inset-y-0 right-0 w-[calc(50%+1px)] -scale-x-100">
         <StraightPanel />
       </div>
     </div>
